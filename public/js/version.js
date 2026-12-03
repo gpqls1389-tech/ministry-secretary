@@ -2,13 +2,14 @@
 // 규칙: 사용자가 따로 말하기 전까지는 사이트를 고칠 때마다 번호를 하나씩 올립니다(MB11 → MB11.1 → MB11.2 …).
 //   1) 아래 CHANGELOG 맨 앞에 새 항목을 추가하고  2) VERSION 을 그 항목의 v 와 같게 바꿉니다(테스트가 둘이 같은지 확인합니다).
 // items 는 교사가 읽기 쉬운 짧은 문장으로 씁니다.
-export const VERSION = 'MB12.41';
+export const VERSION = 'MB12.42';
 
 // 데스크톱 프로그램(Windows 설치 파일). 사이트를 고칠 때마다 사이트 버전(MB11.N)과 같은 번호로 올립니다(MB11.5 ↔ 11.5.0).
 // desktop/package.json 의 version 과 같아야 하고, main 에 합쳐지면 GitHub Actions 가 설치 파일을 만들어 Release 로 올립니다(테스트가 세 값이 같은지 확인).
-export const DESKTOP = { version: '12.41.0', macFile: 'PHONE-Mac.dmg', macDownload: 'https://github.com/gpqls1389-tech/ministry-secretary/releases/latest/download/PHONE-Mac.dmg', file: 'PHONE-Setup.exe', download: 'https://github.com/gpqls1389-tech/ministry-secretary/releases/latest/download/PHONE-Setup.exe', page: 'https://github.com/gpqls1389-tech/ministry-secretary/releases/latest', sizeMB: 116 };
+export const DESKTOP = { version: '12.42.0', macFile: 'PHONE-Mac.dmg', macDownload: 'https://github.com/gpqls1389-tech/ministry-secretary/releases/latest/download/PHONE-Mac.dmg', file: 'PHONE-Setup.exe', download: 'https://github.com/gpqls1389-tech/ministry-secretary/releases/latest/download/PHONE-Setup.exe', page: 'https://github.com/gpqls1389-tech/ministry-secretary/releases/latest', sizeMB: 116 };
 
 export const CHANGELOG = [
+  { v: 'MB12.42', date: '2026-12-03', items: ['로그인해서 쓸 때(설치 프로그램 포함) 설정 화면이 빈 화면으로 열리던 오류를 고쳤어요.', '어떤 화면에서 오류가 나도 빈 화면 대신 안내와 새로 고침 버튼이 보여요.'] },
   { v: 'MB12.41', date: '2026-12-03', items: ['낮은 화면에서도 설정·도움말이 왼쪽 메뉴 아래에 늘 보이게 고쳤어요.', '설정에서 화면 색상을 12가지 중에서 골라 모든 화면에 적용할 수 있어요.', '예배 목록에서 골라 삭제하거나 목록 전체를 삭제할 수 있어요.', '일정과 행사에 달력 색을 정할 수 있어요.', '홈 화면의 돌봄 위에서 통합 검색을 바로 할 수 있어요.', '자료실을 사역 자료 포털로 넓혔어요: 6개 대분류, 새 사이트 추가, 검색·부서·언어 필터, 즐겨찾기, 최근 방문, 내 태그. 목록은 제목과 낱말 설명만 보이고 누르면 사이트가 열려요.', '설교 연구·예배·행사·회계·심방 화면에서 관련 자료를 바로 열 수 있어요.'] },
   { v: 'MB12.40', date: '2026-12-03', items: ['설교 작업대를 10단계(시작→관찰→연구→신학적 해석→중심 메시지→구성→원고→검토·연습→진행→평가)로 새로 구성. 초보자·전문가 모드, 제목은 나중에', '본문 표기 확인(여러 장·여러 본문·약어), 문학 형식별 연구 질문, 설교 형식 10가지(‘정식 설교’는 ‘세 대지 설교’로), 시간 자동 배분. 형식을 바꿔도 쓴 원고는 남음', '개인 주석 서가: 파일·폴더 등록(PDF·EPUB·TXT·DOCX·HWPX), 서지·분류·태그, 본문별 위치와 낱말 검색, 원문 쪽 보기. 파일과 색인은 이 기기에만 보관', '주석 연구 카드·여러 주석 비교·직접 인용/간접 인용/요약/내 생각 기록, 원고 수정 이력과 복구, 낭독 연습, 강단 모드, 문서 출력(인쇄·PDF·한글), 설교 뒤 기록과 검색'] },
   { v: 'MB12.39', date: '2026-12-03', items: ['출석: 예배 당시 재적을 남기고 출석·결석·미기록, 출석률과 기록 완료율을 따로 표시. 전체 현황은 이번 주·지난주를 나눠 집계', '교인 중복 확인: 자동으로 합치지 않고 확인해서 연결, 한 사람을 여러 부서에 소속', '주간 보고서: 본문 수정, 평가·특이사항·다음 주 계획, 임시 저장·확정·지난 보고서, A4 인쇄', '회계: 예산 미배정 부서의 지출을 따로 표시. 일정: 장소·담당자·물품이 겹치는 경우만 ‘조정’', '통합 검색, 예배·행사 평가와 지난 평가 참고, 휴대폰 부서 현황 접고 펼치기'] },

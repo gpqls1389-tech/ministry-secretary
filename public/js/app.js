@@ -235,11 +235,14 @@ function render() {
   paintSave();
   overview(); const V = { checkin: vCheckin, home: vHome, allwork: vAllWork, weekrep: vWeekRep, dups: vDups, search: vSearch, plan: vPlan, events: vEvents, event: vEvent, services: vServices, service: vService, worship: vWorship, att: vAtt, sermon: vSermon, shelf: vShelf, schedule: vSchedule, assets: vAssets, asset: vAsset, admin: vAdmin, doc: vDoc, report: vReport, annual: vAnnual, ministry: vMinistry, curricula: vCurricula, curriculum: vCurriculum, resources: vResources, guides: vGuides, season: vSeason, people: vPeople, money: vMoney, settings: vSettings, handover: vHandover, brief: vBrief, community: vCommunity, post: vPost, dm: vDm, chat: vChat, 'login-preview': vLoginPreview }[view] || vHome;
   document.body.dataset.view = V[view] ? view : 'home'; // 화면별 모양(홈은 달력 중심)
-  $('#main').innerHTML = ''; $('#main').classList.toggle('attmode', view === 'att'); V(id ? Number(id) : null); addRelated(view, id ? Number(id) : null); document.body.classList.remove('nav-open');
+  $('#main').innerHTML = ''; $('#main').classList.toggle('attmode', view === 'att');
+  try { V(id ? Number(id) : null); addRelated(view, id ? Number(id) : null); } catch (e) { console.error(e); screenError(); } // 한 화면의 오류가 빈 화면이 되지 않게
+  document.body.classList.remove('nav-open');
   $('#crumb').textContent = (view === 'att' || view === 'checkin' ? '출석 체크' : NAV_LABEL[base] || NAV_LABEL.home) + (UI.dept === 'all' ? '' : ' · ' + (store.dept(did()) || {}).name);
   restore(); a11yPass();
   if (moved) { const m = $('#main'); m.classList.remove('enter'); void m.offsetWidth; m.classList.add('enter'); }
 }
+function screenError() { $('#main').innerHTML = `<div class="callout warn" role="alert"><div class="sp"><b>이 화면을 여는 중에 문제가 생겼어요.</b> 데이터는 그대로예요. 새로 고침해도 같으면 알려 주세요.</div><button data-act="reloadApp">새로 고침</button></div>`; }
 // 키보드로도 쓸 수 있게: 링크 모양인데 주소가 없는 곳(탭·이름·메뉴)과 눌러서 여는 표 행에 포커스와 Enter·Space를 준다(MB12.7)
 function a11yPass(root = document) {
   root.querySelectorAll('input:not([type=hidden]), select, textarea').forEach(el => { if (el.closest('label') || el.getAttribute('aria-label') || el.placeholder || el.title || (el.id && root.querySelector(`label[for="${el.id}"]`))) return; const td = el.closest('td'); const th = td && td.closest('table').querySelectorAll('thead th')[td.cellIndex]; const row = td && td.parentElement.cells[0]; const name = el.matches('[data-year]') ? '연도' : [row && row !== td ? row.textContent.trim().slice(0, 30) : '', th ? th.textContent.trim() : ''].filter(Boolean).join(' ') || (el.type === 'checkbox' ? '선택' : '입력'); el.setAttribute('aria-label', name); });
@@ -982,7 +985,7 @@ function vSettings() {
   const S = store.get(); const acct = A.mode === 'account'; const ds = store.daysSinceExport();
   const where = acct ? `<b>${esc(A.user.email)}</b> 계정의 서버 저장소에 저장됩니다. 같은 사이트를 써도 계정마다 데이터가 따로이고, 다른 기기에서 같은 계정으로 로그인하면 같은 데이터를 볼 수 있어요.` : `<b>이 브라우저(이 기기)</b>에만 저장되며 서버로 전송되지 않습니다. 다른 기기와 자동으로 공유되지 않으므로 아래 ‘내보내기’로 백업하세요.${A.reason === 'not-configured' ? ' (로그인 서버가 아직 연결되지 않았어요. README의 ‘로그인 켜기’를 따라 하면 사용자별 로그인이 켜져요.)' : ''}`;
   page('⚙️', '설정', '데이터 관리와 배포 정보', `
-  ${acct ? `<h2 style="margin-top:0">내 계정</h2><div class="card"><div class="row"><div class="sp"><b>${esc(A.user.name || A.user.email)}</b><br><span class="mute small">${esc(A.user.email)}</span></div><button data-act="logout">로그아웃</button><button data-act="changePw">비밀번호 변경</button><button data-act="history">이전 저장본으로 되돌리기</button><button data-act="logoutAll">모든 기기에서 로그아웃</button><button class="dng" data-act="deleteAcct">계정 삭제</button></div><p class="mute small" style="margin:10px 0 0">가입 상태: ${A.signup ? '<span class="tag warn">열려 있음</span> (초대 코드를 아는 사람은 가입할 수 있어요. 필요한 사람이 모두 가입했다면 관리자가 Cloudflare에서 INVITE_CODE를 삭제하고 다시 배포하면 닫혀요)' : '<span class="tag ok">닫힘</span>'}<br>저장 상태: ${(SAVE_TXT[A.status] || SAVE_TXT.saved)[0]} · 계정을 삭제하면 서버의 내 데이터가 모두 지워져요(되돌릴 수 없음). 삭제 전에 ‘내보내기’로 백업하세요.</p></div>` : ''}
+  ${acct ? `<h2 style="margin-top:0">내 계정</h2><div class="card"><div class="row"><div class="sp"><b>${esc(A.user.name || A.user.email)}</b><br><span class="mute small">${esc(A.user.email)}</span></div><button data-act="logout">로그아웃</button><button data-act="changePw">비밀번호 변경</button><button data-act="history">이전 저장본으로 되돌리기</button><button data-act="logoutAll">모든 기기에서 로그아웃</button><button class="dng" data-act="deleteAcct">계정 삭제</button></div><p class="mute small" style="margin:10px 0 0">가입 상태: ${A.signup ? '<span class="tag warn">열려 있음</span> (초대 코드를 아는 사람은 가입할 수 있어요. 필요한 사람이 모두 가입했다면 관리자가 Cloudflare에서 INVITE_CODE를 삭제하고 다시 배포하면 닫혀요)' : '<span class="tag ok">닫힘</span>'}<br>저장 상태: ${esc(saveInfo().title || saveInfo().text)} · 계정을 삭제하면 서버의 내 데이터가 모두 지워져요(되돌릴 수 없음). 삭제 전에 ‘내보내기’로 백업하세요.</p></div>` : ''}
   ${acct ? offlineCard() : ''}
   ${acct ? `<h2>간편 로그인·로그인 정보 저장</h2><div class="box pad" id="pinbox"><p class="mute small">확인 중…</p></div>` : ''}
   ${storageCard()}
@@ -1571,6 +1574,7 @@ const ACT = {
   moveTodo: d => { guard(() => store.moveTodoToToday(Number(d.id)), '오늘로 옮겼어요.'); render(); },
   enableNotif: async () => { const r = await askNotifyPermission(); toast(r === 'granted' ? '바탕화면 알림을 켰어요.' : '알림을 켜지 않았어요. 화면 팝업으로는 계속 알려요.'); render(); },
   installApp: async () => { const r = await promptInstall(); if (r === 'accepted') toast('설치했어요. 바탕화면·시작 메뉴에서 ‘포네’를 열어 보세요.'); else if (r === 'unavailable') toast('이 브라우저에서는 설치 버튼을 쓸 수 없어요. 아래 설치 방법을 보세요.', true); render(); },
+  reloadApp: () => location.reload(),
   checkUpdate: async () => { const v = await fetchLatestVersion(); if (!v) { toast('새 버전을 확인하지 못했어요. 인터넷 연결을 확인하세요.', true); return; } if (v !== VERSION) showUpdateBar(v); else toast(`최신 버전이에요 (${VERSION}).`); },
   settle: d => { guard(() => store.setSettled(Number(d.id), d.on === '1')); render(); },
   finishEvent: d => { const e = store.ev(Number(d.id)); if (e) guard(() => store.saveEvent({ ...e, status: 'done' }), '행사를 완료로 표시했어요.'); render(); },
