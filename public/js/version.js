@@ -2,13 +2,14 @@
 // 규칙: 사용자가 따로 말하기 전까지는 사이트를 고칠 때마다 번호를 하나씩 올립니다(MB11 → MB11.1 → MB11.2 …).
 //   1) 아래 CHANGELOG 맨 앞에 새 항목을 추가하고  2) VERSION 을 그 항목의 v 와 같게 바꿉니다(테스트가 둘이 같은지 확인합니다).
 // items 는 교사가 읽기 쉬운 짧은 문장으로 씁니다.
-export const VERSION = 'MB12.37';
+export const VERSION = 'MB12.38';
 
 // 데스크톱 프로그램(Windows 설치 파일). 사이트를 고칠 때마다 사이트 버전(MB11.N)과 같은 번호로 올립니다(MB11.5 ↔ 11.5.0).
 // desktop/package.json 의 version 과 같아야 하고, main 에 합쳐지면 GitHub Actions 가 설치 파일을 만들어 Release 로 올립니다(테스트가 세 값이 같은지 확인).
-export const DESKTOP = { version: '12.37.0', macFile: 'PHONE-Mac.dmg', macDownload: 'https://github.com/gpqls1389-tech/ministry-secretary/releases/latest/download/PHONE-Mac.dmg', file: 'PHONE-Setup.exe', download: 'https://github.com/gpqls1389-tech/ministry-secretary/releases/latest/download/PHONE-Setup.exe', page: 'https://github.com/gpqls1389-tech/ministry-secretary/releases/latest', sizeMB: 116 };
+export const DESKTOP = { version: '12.38.0', macFile: 'PHONE-Mac.dmg', macDownload: 'https://github.com/gpqls1389-tech/ministry-secretary/releases/latest/download/PHONE-Mac.dmg', file: 'PHONE-Setup.exe', download: 'https://github.com/gpqls1389-tech/ministry-secretary/releases/latest/download/PHONE-Setup.exe', page: 'https://github.com/gpqls1389-tech/ministry-secretary/releases/latest', sizeMB: 116 };
 
 export const CHANGELOG = [
+  { v: 'MB12.38', date: '2026-12-03', items: ['부서 선택의 ‘전체’를 ‘전체 사역 현황’으로: 요약 수치, 부서별 현황 비교, 오늘의 예배, 확인이 필요한 사역', '통합 업무·통합 일정(월·주, 부서·종류 필터, 겹침 표시)·출석 통계·통합 회계·주간 사역 보고(복사·인쇄·CSV)', '전체 모드의 목록에 부서 필터와 소속 부서 표시, 새로 등록할 때 부서 선택, 교회 공통 일정 추가'] },
   { v: 'MB12.37', date: '2026-12-03', items: ['홈을 업무 대시보드로: 오늘의 예배·출석 → 오늘 일정과 급한 일 → 내가 적은 할 일 → 돌봄·연락 → 확인이 필요한 사역 → 행사 준비 업무 → 달력 → 예산. 긴 목록은 ‘나머지 N건 보기’', '모든 ‘출석 체크’를 하나로: 오늘 예배가 하나면 바로 출석부, 여럿이면 고르기, 없으면 날짜 선택·예배 등록. 출석 마감과 현황(결석·새가족) 보기', '메뉴를 업무별로 묶고, 휴대폰 아래 탭에 출석', '저장 상태를 모든 화면에 표시(실패하면 눌러서 다시 시도), 입력 중인 대화상자가 실수로 닫히지 않게', '시작 화면은 약 2초 안에, 오래 걸리면 진행 상황 안내', '올리브 브랜드색으로 정리, 그림문자 아이콘 제거, 명단 이름 찾기, 전원 출석·마감 저장을 한 번에'] },
   { v: 'MB12.36', date: '2026-12-03', items: ['설치한 Windows 프로그램을 두 번째로 열면 ‘인터넷에 연결할 수 없어요’가 나오던 문제를 고침(다시 설치하지 않아도 돼요)', '설치 프로그램 12.36.0'] },
   { v: 'MB12.35', date: '2026-12-03', items: ['Mac용 프로그램 추가(PHONE-Mac.dmg, Intel·Apple 실리콘 겸용). 설정에서 Windows와 Mac을 나눠 내려받아요', '설치 프로그램 12.35.0'] },

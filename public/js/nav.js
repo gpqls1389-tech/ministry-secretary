@@ -11,6 +11,6 @@ export const NAV_ICON = { plan: 'calendar', events: 'event', services: 'service'
 export const TABS = [['home', '홈'], ['plan', '일정'], ['checkin', '출석'], ['services', '예배']]; // 휴대폰 아래 탭(자주 쓰는 것) + 더보기
 
 // 화면 이름 → 메뉴에서 켜 둘 항목
-const BASE = { shelf: 'sermon', event: 'events', guides: 'events', season: 'events', service: 'services', worship: 'services', att: 'services', checkin: 'services', curricula: 'services', curriculum: 'services', brief: 'services', schedule: 'plan', annual: 'plan', asset: 'admin', assets: 'admin', doc: 'admin', report: 'money', handover: 'settings', post: 'community', dm: 'community', chat: 'community' };
+const BASE = { shelf: 'sermon', event: 'events', guides: 'events', season: 'events', service: 'services', worship: 'services', att: 'services', checkin: 'services', curricula: 'services', curriculum: 'services', brief: 'services', schedule: 'plan', annual: 'plan', asset: 'admin', assets: 'admin', doc: 'admin', report: 'money', handover: 'settings', post: 'community', dm: 'community', chat: 'community', allwork: 'home', weekrep: 'home' };
 export const baseOf = view => BASE[view] || view;
 export const tabOf = view => (view === 'att' || view === 'checkin' ? 'checkin' : baseOf(view));

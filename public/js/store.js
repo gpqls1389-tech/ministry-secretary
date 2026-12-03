@@ -57,7 +57,7 @@ export function validateState(j) {
   for (const v of (j.visits || [])) if (!isId(v.id) || !pids.has(v.person_id) || !isDate(v.date) || typeof v.note !== 'string') bad('심방 기록');
   for (const l of (j.links || [])) if (!isId(l.id) || typeof l.name !== 'string' || typeof l.url !== 'string' || !/^https?:\/\//.test(l.url) || !(l.dept_id === 0 || dids.has(l.dept_id))) bad('내 사이트');
   for (const a of (j.assets || [])) if (!isId(a.id) || typeof a.name !== 'string' || !dids.has(a.dept_id) || (a.repairs !== undefined && !Array.isArray(a.repairs))) bad('비품');
-  for (const s of (j.schedules || [])) if (!isId(s.id) || typeof s.title !== 'string' || !dids.has(s.dept_id) || !isDate(s.date)) bad('일정');
+  for (const s of (j.schedules || [])) if (!isId(s.id) || typeof s.title !== 'string' || !(s.dept_id === 0 || dids.has(s.dept_id)) || !isDate(s.date)) bad('일정');
   for (const t of j.tasks) if (!isId(t.id) || !eids.has(t.event_id) || typeof t.title !== 'string') bad('준비 업무');
   for (const p of j.participants) if (!eids.has(p.event_id) || !pids.has(p.person_id) || !['applied', 'attended', 'cancelled'].includes(p.status)) bad('참가');
   for (const a of j.attendance) if (!sids.has(a.service_id) || !pids.has(a.person_id)) bad('출석');
@@ -201,7 +201,7 @@ export function createStore(storage, today = kstToday) {
     // 공과: 예배를 함께 보면 예배 항목에 공과 이름(lesson)을 붙이고, 예배를 숨기면 공과만 따로 보여 준다(type 'lesson', id는 예배 id).
     calendar(deptId, from, to, { services = true, lessons = true } = {}) {
       const out = []; const les = s => (s.lesson ? lessonLabel(s.lesson) : s.lesson_hold ? '공과 쉼' : '');
-      for (const s of (S.schedules || [])) if ((!deptId || s.dept_id === deptId) && (s.end || s.date) >= from && s.date <= to) out.push({ type: 'schedule', id: s.id, date: s.date, end: s.end || s.date, title: s.title, time: s.time, dept_id: s.dept_id, kind: s.type });
+      for (const s of (S.schedules || [])) if ((!deptId || s.dept_id === deptId || s.dept_id === 0) && (s.end || s.date) >= from && s.date <= to) out.push({ type: 'schedule', id: s.id, date: s.date, end: s.end || s.date, title: s.title, time: s.time, dept_id: s.dept_id, kind: s.type });
       if (services) for (const s of S.services) if ((!deptId || s.dept_id === deptId) && s.date >= from && s.date <= to) out.push({ type: 'service', id: s.id, date: s.date, end: s.date, title: s.title, time: s.time, dept_id: s.dept_id, lesson: lessons ? les(s) : '' });
       if (!services && lessons) for (const s of S.services) if ((!deptId || s.dept_id === deptId) && s.date >= from && s.date <= to && (s.lesson || s.lesson_hold)) out.push({ type: 'lesson', id: s.id, date: s.date, end: s.date, title: les(s), time: s.time, dept_id: s.dept_id, hold: !s.lesson, cname: s.lesson ? s.lesson.cname : '' });
       for (const e of S.events) if ((!deptId || e.dept_id === deptId) && e.end_date >= from && e.start_date <= to && e.status !== 'cancelled') out.push({ type: 'event', id: e.id, date: e.start_date, end: e.end_date, title: e.title, dept_id: e.dept_id });
@@ -266,7 +266,7 @@ export function createStore(storage, today = kstToday) {
       S.events = S.events.filter(e => e.id !== id); S.tasks = S.tasks.filter(t => t.event_id !== id); S.supplies = (S.supplies || []).filter(x => x.event_id !== id); save();
     },
     addTask(eventId, title, due, assignee = '') { if (due) reqDate(due, '마감일'); const id = nid(); S.tasks.push({ id, event_id: eventId, title: reqText(title, '업무'), due: due || null, assignee, status: 'todo' }); save(); return id; },
-    setTaskStatus(id, status) { S.tasks.find(t => t.id === id).status = status; save(); },
+    setTaskStatus(id, status) { const k = S.tasks.find(t => t.id === id); k.status = status; if (status === 'done') k.done_at = today(); else delete k.done_at; save(); }, // done_at: 주간 보고의 ‘완료한 업무’
     supplies: eventId => (S.supplies || []).filter(x => x.event_id === eventId),
     addSupply(eventId, name) { S.supplies = S.supplies || []; const id = nid(); S.supplies.push({ id, event_id: eventId, name: reqText(name, '준비물'), done: false }); save(); return id; },
     toggleSupply(id, done) { const x = (S.supplies || []).find(v => v.id === id); if (x) { x.done = !!done; save(); } },
@@ -442,7 +442,7 @@ export function createStore(storage, today = kstToday) {
       const prev = s.id ? (S.schedules || []).find(x => x.id === s.id) : null; // 고치는 일정은 지금 구분(지운 내 구분 포함)을 유지할 수 있다
       const rec = { dept_id: Number(s.dept_id), title: reqText(s.title, '일정 이름'), type: api.scheduleTypes().includes(s.type) || (prev && prev.type === s.type) ? s.type : '기타', date: reqDate(s.date), time: s.time || '', place: s.place || '', note: s.note || '', end: s.end ? reqDate(s.end, '끝나는 날') : '' };
       if (rec.end && rec.end < rec.date) throw new ValidationError('끝나는 날이 시작보다 앞서요.'); if (rec.end === rec.date) rec.end = '';
-      if (!dept(rec.dept_id)) throw new ValidationError('부서를 선택하세요.');
+      if (rec.dept_id !== 0 && !dept(rec.dept_id)) throw new ValidationError('부서를 선택하세요.'); // 0 = 교회 공통 일정
       S.schedules = S.schedules || [];
       if (s.id) { Object.assign(S.schedules.find(x => x.id === s.id), rec); save(); return s.id; }
       return addSeries(S.schedules, rec, s);
@@ -499,7 +499,7 @@ export function createStore(storage, today = kstToday) {
       const p = api.plan(Number(deptId), year); const next = { ...p.themes }; for (const k of ks) { const m = Number(k); if (!Number.isInteger(m) || m < 1 || m > 12) throw new ValidationError('달은 1~12여야 해요.'); next[m] = reqText(themes[k], `${m}월 주제`).slice(0, 60); }
       S.plans[`${Number(deptId)}-${year}`] = { ...p, goal: p.goal, themes: next }; save(); return ks.length;
     },    schedule: id => (S.schedules || []).find(s => s.id === id),
-    schedules(deptId) { return (S.schedules || []).filter(s => !deptId || s.dept_id === deptId).sort((a, b) => a.date.localeCompare(b.date) || (a.time || '').localeCompare(b.time || '')); },
+    schedules(deptId) { return (S.schedules || []).filter(s => !deptId || s.dept_id === deptId || s.dept_id === 0).sort((a, b) => a.date.localeCompare(b.date) || (a.time || '').localeCompare(b.time || '')); },
     deleteSchedule(id) { S.schedules = (S.schedules || []).filter(s => s.id !== id); save(); },
     cloneService(id, newDate) { const s = S.services.find(x => x.id === id); return api.saveService({ ...s, id: undefined, date: newDate }); }, // 순서·담당만 복제, 출석은 복제 안 함
     service: id => S.services.find(s => s.id === id),
@@ -518,6 +518,8 @@ export function createStore(storage, today = kstToday) {
         n++; }
       if (n) save(); return n;
     },
+    today: () => today(),
+    attendanceOf: serviceId => attIndex().get(serviceId) || new Map(),
     attendanceCount(serviceId) { let present = 0, recorded = 0; for (const a of (attIndex().get(serviceId) || new Map()).values()) { recorded++; if (a.present) present++; } return { present, recorded }; },
     // 출석부: 행=사람, 열=최근 회차. 부서 이동·명단 제외 후에도 과거 기록이 있는 사람은 포함한다.
     attendanceMatrix(deptId, { last = 8 } = {}) {
@@ -843,7 +845,7 @@ export function createStore(storage, today = kstToday) {
       for (const p of S.people) if (p.dept_id === deptId && p.status === 'active' && !rows.has(p.id)) rows.set(p.id, { person: p, counts: {}, points: 0 });
       return { checks, services: svc.size, rows: [...rows.values()].filter(r => r.person).sort((a, b) => (a.person.class_name || '').localeCompare(b.person.class_name || '', 'ko') || a.person.name.localeCompare(b.person.name, 'ko')) };
     },
-    examPeriods(deptId, from = '0000-01-01', to = '9999-12-31') { return (S.schedules || []).filter(s => s.type === EXAM_TYPE && (!deptId || s.dept_id === deptId) && (s.end || s.date) >= from && s.date <= to).sort((a, b) => a.date.localeCompare(b.date)); },
+    examPeriods(deptId, from = '0000-01-01', to = '9999-12-31') { return (S.schedules || []).filter(s => s.type === EXAM_TYPE && (!deptId || s.dept_id === deptId || s.dept_id === 0) && (s.end || s.date) >= from && s.date <= to).sort((a, b) => a.date.localeCompare(b.date)); },
     examOverlap(deptId, from, to) { return api.examPeriods(deptId, from, to); },
     // 장기 부재: 사유·기간·연락 주기. 마지막 연락은 심방·돌봄 기록에서 찾는다.
     setAway(personId, a) {
