@@ -7,7 +7,7 @@ const read = p => fs.readFileSync(new URL('../' + p, import.meta.url));
 const text = p => read(p).toString('utf8').replace(/\r\n/g, '\n'); // 윈도우 줄바꿈(CRLF)으로 내려받아도 같게 비교
 
 test('MB12.14 시각 자산: 아이콘 15종·그림 8종은 팔레트 안의 색만 쓰고 대체 글이 있다', () => {
-  const allowed = new Set(Object.values(PALETTE).map(c => c.toLowerCase()).concat(['#7a4f10'])); const colors = s => [...s.matchAll(/#[0-9a-fA-F]{6}\b/g)].map(m => m[0].toLowerCase());
+  const allowed = new Set(Object.values(PALETTE).map(c => c.toLowerCase()).concat(['#7a4f10', '#43512e', '#303b23', '#ffffff'])); const colors = s => [...s.matchAll(/#[0-9a-fA-F]{6}\b/g)].map(m => m[0].toLowerCase());
   assert.equal(Object.keys(IC).length, 15); for (const [k, svg] of Object.entries(IC)) { assert.match(svg, /aria-hidden="true"/, k); assert.ok(!/#[0-9a-f]{6}/i.test(svg), `${k}: 글자색을 따라간다`); }
   assert.deepEqual(Object.keys(ILLUS).sort(), ['advent', 'christmas', 'easter', 'epiphany', 'lent', 'notebook', 'people', 'thanksgiving']);
   for (const [k, svg] of Object.entries(ILLUS)) { assert.match(svg, /role="img"/, k); assert.match(svg, /aria-label="[^"]{4,}"/, k); for (const c of colors(svg)) assert.ok(allowed.has(c), `${k} ${c}`); assert.ok(!/Gradient|filter=|<image/.test(svg), `${k}: 그라데이션·그림자·이미지 없음`); }
@@ -29,6 +29,13 @@ test('화면 연결: 메뉴는 icons.js의 아이콘, 홈은 7일 흐름, 강조
   assert.ok(app.includes('class="week"') && app.includes('data-day="${ds}"') && app.includes('href="#season"'), '홈의 7일 흐름과 절기 링크');
   assert.ok(app.includes('document.body.dataset.litu = i.color') && css.includes('body[data-litu="보라"]'), '전례 색이 강조색');
   assert.ok(html.includes('id="tabbar"') && app.includes('function paintTabs') && css.includes('#tabbar'), '아래 탭');
-  assert.ok(html.includes('content="#285540"') && man.includes('"theme_color": "#285540"'));
+  assert.ok(html.includes('content="#43512e"') && man.includes('"theme_color": "#43512e"'));
   assert.ok(css.includes('조용한 목록') && /--kid:#1d7565/.test(css) && /--yth:#405385/.test(css), '디자인 기준');
+});
+
+test('로그인 화면: 소개 문장과 큰 로고가 하나씩 나타나고, 쓰는 함수는 가져온다', () => {
+  const au = text('public/js/auth.js'); const css = text('public/style.css');
+  assert.ok(au.includes('포네(헬라어로)는 사역자를 돕는 사이트입니다.') && au.includes('class="auth-logo"') && au.includes('lp lp8'));
+  assert.match(au, /import \{[^}]*loadImages[^}]*\} from '\.\/images\.js'/);
+  assert.ok(css.includes('@keyframes piece') && css.includes('.auth-hero.intro .lp1'));
 });

@@ -1,4 +1,4 @@
-// 목회 비서 데이터 로직. 브라우저(localStorage)와 Node 테스트 양쪽에서 동작하도록 저장소를 주입받는다.
+// 포네 데이터 로직. 브라우저(localStorage)와 Node 테스트 양쪽에서 동작하도록 저장소를 주입받는다.
 import { makeSeed } from './seed.js';
 import { DEFAULT_CHECKS, MAX_CHECKS, NEWCOMER_STEPS, AWAY_REASONS, AWAY_EVERY, EXAM_TYPE, guessDeptKind, DEPT_KINDS, KIND_ORDER, DEPT_MAX, LEARNER_KINDS, SELF_CONTACT } from './ministry.js';
 import { LESSON_KEYS, FIELD_MAX, MAX_LESSONS, MAX_CURRICULA, CURRICULUM_PRESETS, PICK_PRESETS, blankLessons, cleanLesson, sundaysBetween, lessonLabel } from './curriculum.js';
@@ -662,7 +662,7 @@ export function createStore(storage, today = kstToday) {
     },
     deleteDoc(id) { S.docs = (S.docs || []).filter(d => d.id !== id); save(); },
 
-    // 서식 초안: 목회 비서 기록으로 칸을 미리 채운다(ctx: { event_id, year, month, date })
+    // 서식 초안: 포네 기록으로 칸을 미리 채운다(ctx: { event_id, year, month, date })
     formDraft(key, deptId, ctx = {}, t = today()) {
       const f = formByKey(key); if (!f) throw new ValidationError('서식을 찾을 수 없습니다.'); const d = dept(deptId) || { name: '' }; const v = blankValues(f);
       const won = n => Math.round(n || 0).toLocaleString('ko-KR'); const mdd = x => `${Number(x.slice(5, 7))}/${Number(x.slice(8))}`;
@@ -787,11 +787,11 @@ export function createStore(storage, today = kstToday) {
       if (staff.length) out.people.push(...staff.map(p => `${p.name} (${p.kind === 'teacher' ? '교사' : '봉사자'}${p.class_name ? ', ' + p.class_name : ''}${p.info && p.info.role ? ', ' + p.info.role : ''})${mainPhone(p.info) ? ' ' + mainPhone(p.info) : ''}`));
       const hp = learners.filter(p => p.info && p.info.health); if (hp.length) out.care.push(...hp.map(p => `건강 주의 — ${p.name}: ${p.info.health}`));
       const classes = [...new Set(learners.map(p => p.class_name).filter(Boolean))]; if (classes.length) out.people.push(`반: ${classes.join(', ')}`);
-      if (learners.length) out.people.push(`학생 명단·연락처: 목회 비서 ‘인원·출석 → 명단’(${learners.length}명 중 연락처를 적은 사람 ${learners.filter(p => mainPhone(p.info)).length}명).`);
+      if (learners.length) out.people.push(`학생 명단·연락처: 포네 ‘인원·출석 → 명단’(${learners.length}명 중 연락처를 적은 사람 ${learners.filter(p => mainPhone(p.info)).length}명).`);
       const upLessons = api.lessonPlan(deptId, t, until).filter(s => s.lesson); const doneLessons = api.lessonPlan(deptId, `${year}-01-01`, addDays(t, -1)).filter(s => s.lesson);
       if (doneLessons.length) { const x = doneLessons[doneLessons.length - 1].lesson; out.worship.push(`공과: ‘${x.cname}’ ${lessonLabel(x)}까지 진행(${doneLessons.length}주).`); }
       if (upLessons.length) out.worship.push(`다음 공과: ${upLessons.slice(0, 3).map(s => `${s.date.slice(5).replace('-', '/')} ${lessonLabel(s.lesson)}`).join(', ')}`);
-      if (last && last.order_text) out.worship.push('예배 순서는 목회 비서 ‘예배’ 화면에 저장되어 있어요.');
+      if (last && last.order_text) out.worship.push('예배 순서는 포네 ‘예배’ 화면에 저장되어 있어요.');
       const evs = S.events.filter(e => e.dept_id === deptId && e.status !== 'cancelled' && e.end_date >= t && e.start_date <= until).sort((a, b) => a.start_date.localeCompare(b.start_date));
       for (const e of evs) { const open = S.tasks.filter(k => k.event_id === e.id && k.status !== 'done'); out.schedule.push(`${e.start_date.slice(5).replace('-', '/')} ${e.title}${open.length ? ` — 남은 준비 ${open.length}개(${open.slice(0, 3).map(k => k.title).join(', ')}${open.length > 3 ? ' 등' : ''})` : ' — 준비 업무 모두 끝남'}`); }
       const sch = (S.schedules || []).filter(s => s.dept_id === deptId && s.date >= t && s.date <= until); const byType = {}; sch.forEach(s => (byType[s.title] = (byType[s.title] || 0) + 1));
@@ -799,7 +799,7 @@ export function createStore(storage, today = kstToday) {
       const m = api.deptSummary(deptId, year);
       if (m.budget || m.expense || m.income) out.money.push(`${year}년 예산 ${won(m.budget)}, 지출 ${won(m.expense)}, 수입 ${won(m.income)}, 예산 잔액 ${won(m.budget_remaining)}.`);
       const noRcpt = api.transactions({ deptId, year }).filter(x => x.kind === 'expense' && !x.receipt && !(x.receipts && x.receipts.length)).length; if (noRcpt) out.money.push(`영수증이 연결되지 않은 지출 ${noRcpt}건 — 인계 전에 확인하세요.`);
-      const as = (S.assets || []).filter(a => a.dept_id === deptId); if (as.length) { out.assets.push(`비품 ${as.length}종(목회 비서 ‘비품’ 목록).`); const fix = as.filter(a => a.status === '수리 중'); if (fix.length) out.assets.push(`수리 중: ${fix.map(a => a.name).join(', ')}`); }
+      const as = (S.assets || []).filter(a => a.dept_id === deptId); if (as.length) { out.assets.push(`비품 ${as.length}종(포네 ‘비품’ 목록).`); const fix = as.filter(a => a.status === '수리 중'); if (fix.length) out.assets.push(`수리 중: ${fix.map(a => a.name).join(', ')}`); }
       const nc = api.newcomers(deptId, t), away = api.awayList(deptId, t); if (nc.length) out.care.push(`정착 중인 새가족: ${nc.map(n => n.person.name + (n.next ? `(다음: ${n.next[1]})` : '')).join(', ')}`); if (away.length) out.care.push(`장기 부재로 연락 중: ${away.map(a => `${a.person.name}(${a.person.away ? a.person.away.reason : ''})`).join(', ')}`);
       const vis = (S.visits || []).filter(v => v.follow_up && v.follow_up >= t && (person(v.person_id) || {}).dept_id === deptId); if (vis.length) out.care.push(`다음 연락할 심방: ${vis.map(v => `${(person(v.person_id) || {}).name} ${v.follow_up.slice(5).replace('-', '/')}`).join(', ')}`);
       const cm = learners.filter(p => p.info && p.info.care); if (cm.length) out.care.push(...cm.map(p => `돌봄 메모 — ${p.name}: ${p.info.care}`));
@@ -881,7 +881,7 @@ export function createStore(storage, today = kstToday) {
     },
     // 교재 파일(JSON): 교회 안에서 교재 목차를 나눠 쓰기. 형식이 맞지 않으면 아무것도 바꾸지 않는다.
     importCurriculum(obj) {
-      if (!obj || obj.type !== 'mokhoe-curriculum' || !Array.isArray(obj.lessons)) throw new ValidationError('목회 비서 교재 파일이 아니에요.');
+      if (!obj || obj.type !== 'mokhoe-curriculum' || !Array.isArray(obj.lessons)) throw new ValidationError('포네 교재 파일이 아니에요.');
       return api.saveCurriculum({ name: obj.name, publisher: obj.publisher, dept_id: 0, years: obj.years, lessons: obj.lessons, note: obj.note, source: obj.source });
     },
     exportCurriculum(id) { const c = api.curriculum(id); if (!c) throw new ValidationError('교재를 찾을 수 없습니다.'); return { type: 'mokhoe-curriculum', version: 1, name: c.name, publisher: c.publisher, years: c.years, note: c.note, source: c.source, lessons: c.lessons }; },
