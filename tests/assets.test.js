@@ -23,11 +23,12 @@ test('사이트 이미지 파일: 로고·파비콘은 새 앱 아이콘, 절기
   const ico = read('desktop/build/icon.ico'); assert.equal(ico.readUInt16LE(2), 1); assert.equal(ico.readUInt16LE(4), 7);
 });
 
-test('화면 연결: 메뉴는 icons.js의 아이콘, 절기 띠는 5개 절기, 테마 색이 새 초록', () => {
+test('화면 연결: 메뉴는 icons.js의 아이콘, 홈은 7일 흐름, 강조색은 전례 색, 휴대폰 아래 탭', () => {
   const app = text('public/js/app.js'); const html = text('public/index.html'); const man = text('public/manifest.webmanifest'); const css = text('public/style.css');
   assert.ok(app.includes("import { IC, ILLUS } from './icons.js'") && app.includes('IC[NAV_ICON[k] || k]'), '메뉴 아이콘 연결');
-  for (const s of ['대림절', '성탄절', '주현절', '사순절', '부활절']) assert.ok(new RegExp(`${s}: \\['`).test(app), `${s} 절기 띠`);
-  assert.ok(app.includes('${seasonBand}${seasonCard}'), '홈에 절기 띠'); assert.ok(html.includes('content="#285540"') && man.includes('"theme_color": "#285540"'));
-  assert.ok(css.includes('MB12.14 작업대 디자인') && /--radius-md:3px/.test(css) && /--kid:#1d7565/.test(css) && /--yth:#405385/.test(css), '디자인 층');
-  assert.ok(css.lastIndexOf('MB12.14 작업대 디자인') > css.lastIndexOf('MB11.7 디자인 정리'), '맨 아래에 두어 우선');
+  assert.ok(app.includes('class="week"') && app.includes('data-day="${ds}"') && app.includes('href="#season"'), '홈의 7일 흐름과 절기 링크');
+  assert.ok(app.includes('document.body.dataset.litu = i.color') && css.includes('body[data-litu="보라"]'), '전례 색이 강조색');
+  assert.ok(html.includes('id="tabbar"') && app.includes('function paintTabs') && css.includes('#tabbar'), '아래 탭');
+  assert.ok(html.includes('content="#285540"') && man.includes('"theme_color": "#285540"'));
+  assert.ok(css.includes('조용한 목록') && /--kid:#1d7565/.test(css) && /--yth:#405385/.test(css), '디자인 기준');
 });
