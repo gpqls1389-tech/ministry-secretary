@@ -17,6 +17,8 @@ const SMOKE = !app.isPackaged && process.env.MB_SMOKE; // 개발 중 시험용(�
 // 이름이 ‘목회 비서’에서 ‘포네’로 바뀌었어도 로그인 상태·저장해 둔 로그인 정보가 이어지도록 프로그램 데이터 폴더는 예전 자리를 그대로 쓴다.
 if (process.platform === 'win32') app.setPath('userData', path.join(app.getPath('appData'), '목회 비서'));
 app.setAppUserModelId('app.ministry-secretary.desktop');
+// 서버에 보내는 브라우저 표식(User-Agent)에 한글 프로그램 이름이 들어가면 일부 요청이 실패하므로 영문만 남긴다.
+app.userAgentFallback = app.userAgentFallback.replace(/ [^ ]*[^\x00-\x7F][^ ]*\/[\d.]+/g, '');
 if (!app.requestSingleInstanceLock()) { app.quit(); }
 
 let win = null;
