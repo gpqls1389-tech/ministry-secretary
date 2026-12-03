@@ -1,7 +1,7 @@
 import { createStore, kstToday } from './store.js';
-import { EVENT_TEMPLATES, SERVICE_TEMPLATES, BUDGET_SUGGESTIONS, GUIDE_STEPS, TIPS, GLOSSARY, FAQ, churchInfo, churchLabel, churchYear, REPEAT_RULES, SCHEDULE_TYPES, VISIT_TYPES, ASSET_CATEGORIES, ASSET_STATUS, eventNotice, serviceNotice, weekNotice } from './templates.js';
+import { EVENT_TEMPLATES, SERVICE_TEMPLATES, BUDGET_SUGGESTIONS, GUIDE_STEPS, TIPS, GLOSSARY, FAQ, churchInfo, churchLabel, churchYear, REPEAT_RULES, VISIT_TYPES, ASSET_CATEGORIES, ASSET_STATUS, eventNotice, serviceNotice, weekNotice } from './templates.js';
 import { toCsv, parseTable, decodeText } from './csv.js';
-import { IC, ILLUS } from './icons.js';
+import { IC } from './icons.js';
 import * as FC from './fonts-catalog.js';
 // 글꼴 선택(MB12.15): 본문·제목 글꼴을 따로 고른다. 내장 글꼴(모두 SIL OFL 1.1)은 고른 것의 CSS만 그때 불러오고, 글자 조각 단위로 받는다.
 const fontPref = k => { try { return localStorage.getItem(k); } catch { return null; } };
@@ -40,24 +40,24 @@ import { buildHwpx, HWPX_BASE_FILES } from './hwpx.js';
 import { orderTimes, orderTotal, parseOrderText } from './order.js';
 import * as WS from './worship.js';
 import * as SMN from './sermon.js';
-import { offlineEnabled, setOfflineEnabled, readCopy, lastUser } from './offline.js';
+import { offlineEnabled, setOfflineEnabled, readCopy } from './offline.js';
 import { desktopFile, STORAGE_KEY, MIGRATE_KEY } from './localfile.js';
 import * as SC from './scripture.js';
 import { makeReceiptStore, compressImage } from './receipts.js';
 import { parsePlanLines, guessScheduleType } from './planparse.js';
 import { RESOURCES, RESOURCE_CATEGORIES, RESOURCES_CHECKED } from './resources.js';
 import { parsePeopleLines, parseBudgetLines, parseTxLines, parseAssetLines, parseThemeLines, parseServiceLines } from './pdfparsers.js';
-import { imgSrc, emptyImgFor, bannerFor } from './images.js';
+import { emptyImgFor, bannerFor } from './images.js';
 import { GUIDES, GUIDE_CHECKED, guideKeyFor, guideTasks } from './guides.js';
 import { VERSION, CHANGELOG, DESKTOP } from './version.js';
 import { DEPT_KINDS, NEWCOMER_STEPS, AWAY_REASONS, AWAY_EVERY, EXAM_TYPE, MAX_CHECKS, KIND_INFO, PRESET_DEPTS, personKindOf, starterKeyOf, sermonKeyOf, SELF_CONTACT, DEPT_MAX } from './ministry.js';
 import { CURRICULUM_PRESETS, PICK_PRESETS, LESSON_FIELDS, parseLessonText, lessonLabel, bundleItems, guessCurriculumDept } from './curriculum.js';
-import { enhanceDates, ganttChart, lineChart, escapeHtml } from './ui.js';
+import { enhanceDates, ganttChart, lineChart } from './ui.js';
 import { isStandalone, canPromptInstall, promptInstall, fetchLatestVersion, watchUpdates, desktopVersion, cmpSemver } from './install.js';
 import { kstNow, startReminders, snoozeTodo, notifyPermission, askNotifyPermission, desktopNotify } from './reminders.js';
 // 오래 켜 둔 창이 옛 버전에 머물지 않게, 새 버전이 올라오면 알려 준다.
 function showUpdateBar(v) { if (document.getElementById('update-bar')) return; const b = document.createElement('div'); b.id = 'update-bar'; b.className = 'update-bar noprint'; b.setAttribute('role', 'status'); b.innerHTML = `새 버전 <b>${esc(v)}</b>이 나왔어요. <button class="sm pri" id="update-go">새로 고침</button> <button class="sm ghost" id="update-x" aria-label="닫기">✕</button>`; document.body.appendChild(b); b.querySelector('#update-go').onclick = () => location.reload(); b.querySelector('#update-x').onclick = () => b.remove(); }
-const A = await initAuth(); { const lg = document.getElementById('logo'); if (lg && imgSrc('logo')) lg.src = imgSrc('logo'); } // 로그인 서버가 있으면 로그인 후 '내' 데이터를 불러오고, 없으면 이 브라우저(localStorage)에 저장
+const A = await initAuth(); // 로그인 서버가 있으면 로그인 후 '내' 데이터를 불러오고, 없으면 이 브라우저(localStorage)에 저장
 let store;
 try { store = createStore(A.storage); }
 catch { // 저장소를 쓸 수 없는 환경(사생활 보호 모드 등): 이번 방문 동안만 메모리에 보관
@@ -72,7 +72,7 @@ const today = () => kstToday();
 const KIND = { child: '아동', teen: '청소년', youth: '청년', adult: '장년', teacher: '교사', volunteer: '봉사자' };
 const DK_CLASS = { kid: 'kid', teen: 'teen', youth: 'yth', toddler: 'toddler', elem: 'elem', adult: 'adult' }; const dk = id => store.deptKind(id); const allScope = () => store.depts().map(d => d.name).join('·');
 const PST = { applied: '신청', attended: '참석', cancelled: '취소' };
-const TST = { todo: '대기', doing: '진행', done: '완료' };
+
 const UI = { dept: 'all', year: Number(today().slice(0, 4)), month: today().slice(0, 7), planTab: 'cal', peopleTab: 'att', calSvc: false, calLes: true, resCat: '', psel: new Set(), asset: { place: '', status: '' }, rep: { month: today().slice(0, 7), rc: false } };
 try { UI.dept = localStorage.getItem('ms:dept') || 'all'; } catch { /* 저장소 사용 불가 */ }
 const did = () => (UI.dept === 'all' ? null : Number(UI.dept));
@@ -204,6 +204,7 @@ function render() {
 }
 // 키보드로도 쓸 수 있게: 링크 모양인데 주소가 없는 곳(탭·이름·메뉴)과 눌러서 여는 표 행에 포커스와 Enter·Space를 준다(MB12.7)
 function a11yPass(root = document) {
+  root.querySelectorAll('input:not([type=hidden]), select, textarea').forEach(el => { if (el.closest('label') || el.getAttribute('aria-label') || el.placeholder || el.title || (el.id && root.querySelector(`label[for="${el.id}"]`))) return; const td = el.closest('td'); const th = td && td.closest('table').querySelectorAll('thead th')[td.cellIndex]; const row = td && td.parentElement.cells[0]; const name = el.matches('[data-year]') ? '연도' : [row && row !== td ? row.textContent.trim().slice(0, 30) : '', th ? th.textContent.trim() : ''].filter(Boolean).join(' ') || (el.type === 'checkbox' ? '선택' : '입력'); el.setAttribute('aria-label', name); });
   root.querySelectorAll('a:not([href])').forEach(a => { if (!a.hasAttribute('tabindex')) a.tabIndex = 0; if (!a.getAttribute('role')) a.setAttribute('role', 'button'); });
   root.querySelectorAll('[data-open]:not(button):not(a)').forEach(el => { if (!el.hasAttribute('tabindex')) el.tabIndex = 0; if (el.tagName !== 'TR' && !el.getAttribute('role')) el.setAttribute('role', 'button'); });
 }
@@ -356,10 +357,7 @@ function eventForm(v = {}) {
 }
 // ----- AI 이미지 만들기(설정 화면, 로그인한 계정에서만) -----
 // [자리 이름(=img/ 파일 이름), 화면 표시, 서버에 보내는 종류]. 종류에 따라 크기가 정해진다(가로/정사각).
-const IMG_SLOTS = [['free', '자유(크기 직접 선택)', 'free'], ['login-hero', '로그인 큰 그림', 'hero'], ['logo', '로고', 'avatar'], ['banner-vbs', '행사 배너 · 성경학교', 'banner'], ['banner-retreat', '행사 배너 · 수련회', 'banner'], ['banner-christmas', '행사 배너 · 성탄', 'banner'], ['banner-outing', '행사 배너 · 소풍', 'banner'], ['banner-general', '행사 배너 · 일반', 'banner'],
-  ['season-advent', '절기 · 대림절', 'season'], ['season-christmas', '절기 · 성탄절', 'season'], ['season-lent', '절기 · 사순절', 'season'], ['season-easter', '절기 · 부활절', 'season'], ['season-thanksgiving', '절기 · 추수감사', 'season'],
-  ['empty-schedule', '빈 화면 · 일정', 'empty'], ['empty-tasks', '빈 화면 · 업무', 'empty'], ['empty-people', '빈 화면 · 인원', 'empty'], ['empty-attendance', '빈 화면 · 출석', 'empty'], ['empty-money', '빈 화면 · 회계', 'empty'], ['empty-events', '빈 화면 · 행사', 'empty'],
-  ['avatar-child', '아바타 · 아동', 'avatar'], ['avatar-teacher', '아바타 · 교사', 'avatar'], ['avatar-volunteer', '아바타 · 봉사자', 'avatar'], ['avatar-youth', '아바타 · 청년', 'avatar'], ['error-404', '오류 화면', 'empty']];
+const IMG_SLOTS = [['free', '자유(크기 직접 선택)', 'free'], ['banner-vbs', '행사 배너 · 성경학교', 'banner'], ['banner-retreat', '행사 배너 · 수련회', 'banner'], ['banner-christmas', '행사 배너 · 성탄', 'banner'], ['banner-outing', '행사 배너 · 소풍', 'banner'], ['banner-general', '행사 배너 · 일반', 'banner'], ['empty-schedule', '빈 화면 · 일정', 'empty'], ['empty-tasks', '빈 화면 · 업무', 'empty'], ['empty-people', '빈 화면 · 인원', 'empty'], ['empty-attendance', '빈 화면 · 출석', 'empty'], ['empty-money', '빈 화면 · 회계', 'empty'], ['empty-events', '빈 화면 · 행사', 'empty']];
 async function initImageBox() {
   const box = document.getElementById('imgbox'); if (!box) return; const $i = id => document.getElementById(id); const status = $i('imgstatus');
   let st; try { st = await imageApi.status(); } catch (e) { status.textContent = '이미지 만들기 상태를 확인하지 못했어요.'; return; }

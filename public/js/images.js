@@ -1,5 +1,5 @@
 // 이미지 관리: 기본 그림은 img/<이름>.svg(직접 만든 것). img/manifest.json에 파일이름을 적으면 그 이미지로 바뀐다.
-const DEFAULTS = { logo: 'logo.svg', 'login-hero': 'login-hero.svg', 'empty-schedule': 'empty-schedule.svg', 'empty-tasks': 'empty-tasks.svg', 'empty-people': 'empty-people.svg', 'empty-attendance': 'empty-attendance.svg', 'empty-money': 'empty-money.svg', 'empty-events': 'empty-events.svg', 'banner-vbs': 'banner-vbs.svg', 'banner-retreat': 'banner-retreat.svg', 'banner-christmas': 'banner-christmas.svg', 'banner-outing': 'banner-outing.svg', 'banner-general': 'banner-general.svg' };
+const DEFAULTS = { 'empty-schedule': 'empty-schedule.svg', 'empty-tasks': 'empty-tasks.svg', 'empty-people': 'empty-people.svg', 'empty-attendance': 'empty-attendance.svg', 'empty-money': 'empty-money.svg', 'empty-events': 'empty-events.svg', 'banner-vbs': 'banner-vbs.svg', 'banner-retreat': 'banner-retreat.svg', 'banner-christmas': 'banner-christmas.svg', 'banner-outing': 'banner-outing.svg', 'banner-general': 'banner-general.svg' };
 const custom = {};
 
 export async function loadImages() {

@@ -2,13 +2,14 @@
 // 규칙: 사용자가 따로 말하기 전까지는 사이트를 고칠 때마다 번호를 하나씩 올립니다(MB11 → MB11.1 → MB11.2 …).
 //   1) 아래 CHANGELOG 맨 앞에 새 항목을 추가하고  2) VERSION 을 그 항목의 v 와 같게 바꿉니다(테스트가 둘이 같은지 확인합니다).
 // items 는 교사가 읽기 쉬운 짧은 문장으로 씁니다.
-export const VERSION = 'MB12.31';
+export const VERSION = 'MB12.32';
 
 // 데스크톱 프로그램(Windows 설치 파일). 사이트를 고칠 때마다 사이트 버전(MB11.N)과 같은 번호로 올립니다(MB11.5 ↔ 11.5.0).
 // desktop/package.json 의 version 과 같아야 하고, main 에 합쳐지면 GitHub Actions 가 설치 파일을 만들어 Release 로 올립니다(테스트가 세 값이 같은지 확인).
-export const DESKTOP = { version: '12.31.0', file: 'MokhoeBiseo-Setup.exe', download: 'https://github.com/gpqls1389-tech/ministry-secretary/releases/latest/download/MokhoeBiseo-Setup.exe', page: 'https://github.com/gpqls1389-tech/ministry-secretary/releases/latest', sizeMB: 116 };
+export const DESKTOP = { version: '12.32.0', file: 'MokhoeBiseo-Setup.exe', download: 'https://github.com/gpqls1389-tech/ministry-secretary/releases/latest/download/MokhoeBiseo-Setup.exe', page: 'https://github.com/gpqls1389-tech/ministry-secretary/releases/latest', sizeMB: 116 };
 
 export const CHANGELOG = [
+  { v: 'MB12.32', date: '2026-12-03', items: ['쓰지 않는 그림·코드·스타일 정리(설정의 AI 이미지 자리에서 화면에 안 보이는 항목도 뺌)', '옅은 글자의 대비를 높이고, 이름 없던 입력칸에 화면 낭독기용 이름 추가'] },
   { v: 'MB12.31', date: '2026-12-03', items: ['처음 로그인할 때(로그인 화면)는 로딩 화면을 띄우지 않음. 로그인해 둔 기기에서 다시 열 때만 보여요', '인원 등록할 때 보호자 이름·보호자 연락처·교회 등록 여부·비고를 함께 입력(명단 표에 ‘교회 등록’ 열 추가)', '빈 화면의 성경책 그림을 포네 심볼 그림으로 교체'] },
   { v: 'MB12.30', date: '2026-12-03', items: ['화면의 긴 설명을 줄임: 설정 → ‘자세한 설명 보기’를 켜면 다시 보여요', '버전 기록은 큰 버전만 먼저 보이고, 소수점 버전은 ‘자세히 보기’에 모음', '글꼴 선택 목록에서 이름과 보기글이 그 글꼴로 보임'] },
   { v: 'MB12.29', date: '2026-12-03', items: ['시작할 때 로딩 화면: 가운데 로고가 하나씩 나타나고 ‘포네가 소리를 잇기 위해 최적화 작업 중입니다’ 안내', '화면 밝기를 한 단계 낮춤(로고와 어울리는 회녹색 바탕)', '로그인 화면 소개 문장에서 ‘(헬라어로)’를 뺌'] },
