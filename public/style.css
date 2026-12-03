@@ -816,3 +816,18 @@ button.ghost, #side #help-btn, #side .dept-box button, .whandle, .wact button, .
 #splash .lp4 { animation-delay:1.05s; } #splash .lp5 { animation-delay:1.16s; } #splash .lp6 { animation-delay:1.27s; } #splash .lp7 { animation-delay:1.38s; } #splash .lp8 { animation-delay:1.49s; }
 @keyframes splash-out { to { opacity:0; visibility:hidden; } }
 @media print { #splash { display:none; } }
+
+/* 간단히 보기(기본): 긴 설명은 숨기고, 설정의 ‘자세한 설명 보기’를 켜면 나타난다 */
+body:not(.detail) .help, body:not(.detail) .tip-min { display:none !important; }
+/* 버전 기록 */
+.vgroup { background:var(--card); border:1px solid var(--line); border-radius:12px; padding:14px 18px; margin:0 0 10px; } .vgroup ul { margin:8px 0; padding-left:20px; } .vmore { border:0; padding:4px 0 0; } .vmore > details { margin:6px 0 0; }
+/* 글꼴 선택: 이름과 보기글이 그 글꼴로 보인다 */
+.fontfield { min-width:0; margin-bottom:10px; } .fp-label { display:block; font-size:13px; color:var(--mute); margin-bottom:4px; }
+details.fontpick { border:0; padding:0; }
+.fontpick > summary { list-style:none; display:flex; align-items:center; gap:12px; padding:9px 12px; border:1px solid var(--field); border-radius:8px; background:var(--raised); cursor:pointer; font-weight:400; } .fontpick > summary::after { content:'▾'; margin-left:auto; color:var(--mute); } .fontpick > summary::-webkit-details-marker { display:none; }
+.fp-list { max-height:320px; overflow:auto; margin-top:6px; border:1px solid var(--field); border-radius:8px; background:var(--raised); padding:6px; }
+.fp-group { font-size:12px; color:var(--mute); padding:8px 8px 2px; }
+button.fp-item { display:flex; width:100%; align-items:center; justify-content:space-between; gap:12px; border:0; background:transparent; box-shadow:none; padding:8px; text-align:left; } button.fp-item:hover { background:var(--soft); } button.fp-item.on { background:var(--soft); outline:2px solid var(--ink); outline-offset:-2px; }
+.fp-name { font-size:1.1rem; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; } .fp-sample { font-size:.95rem; color:var(--mute); white-space:nowrap; }
+@media (max-width:600px) { .fp-sample { display:none; } }
+body:not(.detail) .res-desc, body:not(.detail) .res-note, body:not(.detail) .recs .mute.small { display:none !important; } /* 자료실 소개·알림 풀이도 간단히 보기에서는 접는다 */

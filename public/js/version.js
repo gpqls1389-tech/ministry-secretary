@@ -2,13 +2,14 @@
 // 규칙: 사용자가 따로 말하기 전까지는 사이트를 고칠 때마다 번호를 하나씩 올립니다(MB11 → MB11.1 → MB11.2 …).
 //   1) 아래 CHANGELOG 맨 앞에 새 항목을 추가하고  2) VERSION 을 그 항목의 v 와 같게 바꿉니다(테스트가 둘이 같은지 확인합니다).
 // items 는 교사가 읽기 쉬운 짧은 문장으로 씁니다.
-export const VERSION = 'MB12.29';
+export const VERSION = 'MB12.30';
 
 // 데스크톱 프로그램(Windows 설치 파일). 사이트를 고칠 때마다 사이트 버전(MB11.N)과 같은 번호로 올립니다(MB11.5 ↔ 11.5.0).
 // desktop/package.json 의 version 과 같아야 하고, main 에 합쳐지면 GitHub Actions 가 설치 파일을 만들어 Release 로 올립니다(테스트가 세 값이 같은지 확인).
-export const DESKTOP = { version: '12.29.0', file: 'MokhoeBiseo-Setup.exe', download: 'https://github.com/gpqls1389-tech/ministry-secretary/releases/latest/download/MokhoeBiseo-Setup.exe', page: 'https://github.com/gpqls1389-tech/ministry-secretary/releases/latest', sizeMB: 116 };
+export const DESKTOP = { version: '12.30.0', file: 'MokhoeBiseo-Setup.exe', download: 'https://github.com/gpqls1389-tech/ministry-secretary/releases/latest/download/MokhoeBiseo-Setup.exe', page: 'https://github.com/gpqls1389-tech/ministry-secretary/releases/latest', sizeMB: 116 };
 
 export const CHANGELOG = [
+  { v: 'MB12.30', date: '2026-12-03', items: ['화면의 긴 설명을 줄임: 설정 → ‘자세한 설명 보기’를 켜면 다시 보여요', '버전 기록은 큰 버전만 먼저 보이고, 소수점 버전은 ‘자세히 보기’에 모음', '글꼴 선택 목록에서 이름과 보기글이 그 글꼴로 보임'] },
   { v: 'MB12.29', date: '2026-12-03', items: ['시작할 때 로딩 화면: 가운데 로고가 하나씩 나타나고 ‘포네가 소리를 잇기 위해 최적화 작업 중입니다’ 안내', '화면 밝기를 한 단계 낮춤(로고와 어울리는 회녹색 바탕)', '로그인 화면 소개 문장에서 ‘(헬라어로)’를 뺌'] },
   { v: 'MB12.28', date: '2026-12-03', items: ['새 이름과 로고 PHŌNĒ(포네): 메뉴·앱 아이콘·로그인 화면. 로그인 화면은 소개 문장 아래 큰 로고가 하나씩 나타나요', '홈은 이번 달 달력 중심(왼쪽에 오늘 할 일·챙길 일), 모든 화면의 단추·표·입력창을 흰 패널·가는 선·검정 단추로 통일', '화면 디자인을 새로 정리: 밝은 왼쪽 메뉴, 글꼴 하나(제목 기본도 Pretendard), 강조색은 오늘의 교회력 전례 색', '홈 추가 버튼은 ‘새로 만들기’ 하나로. 휴대폰 홈은 오늘부터 7일 목록', '휴대폰에는 아래 탭(홈·일정·예배·출석·더보기)', '그림문자(이모지) 아이콘을 덜어내고, 화면 사용법은 눌렀을 때만 펼침'] },
   { v: 'MB12.27', date: '2026-11-26', items: ['설치형 앱(Windows)에 ‘내 컴퓨터에만 저장’ 추가: 시작(로그인) 화면의 ‘내 컴퓨터에만 저장하고 쓰기’를 고르면 서버·로그인 없이 내 문서\\목회비서\\data.json 파일에 저장해요. 다음부터는 바로 열려요', '저장은 안전하게: 임시 파일에 쓴 뒤 바꿔치기(중간에 꺼져도 옛 파일 유지), 그날 처음 저장하기 전 상태를 backup 폴더에 자동 보관(30일치), 앱을 닫는 순간에도 마지막 변경을 저장해요', '설정 → 저장 방식: 저장 위치·크기·마지막 저장, 폴더 열기, 지금 백업, 백업에서 되돌리기(되돌리기 전 상태는 자동 백업)', '서버 계정 ↔ 이 컴퓨터를 서로 옮길 수 있어요: ‘서버 계정으로 옮기기’는 새 계정이면 컴퓨터 데이터를 그대로 올리고(이미 데이터가 있는 계정이면 건드리지 않아요), ‘이 컴퓨터에만 저장으로 바꾸기’는 지금 데이터를 파일로 저장해요', '이 기능은 새 설치 프로그램(12.27.0)이 필요해요. GitHub Releases에서 새로 내려받아 설치하면 기존 데이터는 그대로예요. 다른 기기와 동기화되지 않으니 폴더를 다른 곳에도 복사해 두세요'] },
