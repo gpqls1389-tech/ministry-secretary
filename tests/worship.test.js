@@ -76,6 +76,6 @@ test('끌어서 옮기기 도우미: 손잡이가 아닌 곳은 무시, 놓을 �
 test('화면 연결: 예배 메뉴에서 열기, 라우트, 자동 저장·떠날 때 저장, 키보드 이동, 인쇄 스타일', () => {
   const app = fs.readFileSync(path.join(PUB, 'js/app.js'), 'utf8'); const css = fs.readFileSync(path.join(PUB, 'style.css'), 'utf8');
   for (const k of ["import * as WS from './worship.js'", 'worship: vWorship', 'data-go="#worship"', 'orderNew:', 'orderApply:', 'orderCopy:', 'orderUnlink:', 'flushWorship()', "addEventListener('pagehide', flushWorship)", "e.key === 'ArrowUp'", 'WS.enableDrag(', 'data-lib=', 'data-part=', 'whandle']) assert.ok(app.includes(k), k);
-  assert.ok(/view === 'worship'/.test(app), '예배 메뉴 아래에 표시'); assert.ok(!/function orderEditor/.test(app), '예전 표 편집은 대체');
+  assert.ok(/worship: 'services'/.test(fs.readFileSync(path.join(PUB, 'js/nav.js'), 'utf8')), '예배 메뉴 아래에 표시'); assert.ok(!/function orderEditor/.test(app), '예전 표 편집은 대체');
   for (const k of ['.wblk.dragging', 'touch-action:none', '.wgrid', '@media print { .wgrid']) assert.ok(css.includes(k), k);
 });

@@ -60,7 +60,8 @@ test('서비스 워커 설치: 미리 저장 목록이 모든 화면 파일을 �
 test('오프라인 계정 시작·표시·로그아웃 정리: 코드 연결', () => {
   const au = text('js/auth.js'); const app = text('js/app.js');
   for (const k of ['function offlineStart', 'if (e.offline) { const off = offlineStart(); if (off) return off; }', "AUTH.status = 'offline'", 'makeAdapter(usePend ? pend.state : copy.state, copy.state, usePend)', "if (e.offline) { set('offline'", 'AUTH.clearOffline', 'AUTH.mirrorNow', 'makeAdapter(initial, st.state)']) assert.ok(au.includes(k), k);
-  for (const k of ['data-offline', 'offline: [\'◌ 오프라인 · 연결되면 저장\'', 'offlineOn() || navigator.onLine === false', 'A.clearOffline(); await accountApi.logout()', 'A.clearOffline(); await accountApi.logoutAll()', '(A.clearOffline(), accountApi.deleteAccount(o.pw))', 'function paintBar', "bar.dataset.kind = off ? 'offline'"]) assert.ok(app.includes(k), k);
+  assert.ok(text('js/savestate.js').includes('오프라인 · 기기에 저장됨'));
+  for (const k of ['data-offline', 'offlineOn() || navigator.onLine === false', 'A.clearOffline(); await accountApi.logout()', 'A.clearOffline(); await accountApi.logoutAll()', '(A.clearOffline(), accountApi.deleteAccount(o.pw))', 'function paintBar', "bar.dataset.kind = off ? 'offline'"]) assert.ok(app.includes(k), k);
   assert.ok(!/makeAdapter\(initial\);/.test(au), '서버 내용(st.state)을 넘기지 않으면 되살린 변경이 올라가지 않는다(MB12.23 오류)');
 });
 

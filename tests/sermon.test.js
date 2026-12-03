@@ -55,5 +55,5 @@ test('저장소: 만들기·고치기·복제·삭제·검사, 예배 연결은 
 test('화면 연결: 예배 메뉴·예배 상세 버튼, 5단계 탭, 자동 저장·떠날 때 저장, 점검표, 인쇄 스타일', () => {
   const app = text('js/app.js'); const css = text('style.css');
   for (const k of ["import * as SMN from './sermon.js'", 'sermon: vSermon', 'data-go="#sermon"', 'sermonForService', 'flushSermon()', "addEventListener('pagehide', flushSermon)", 'data-tab=', 'paintSCheck', 'data-ck=', 'SMN.sermonText', 'sermonNew:']) assert.ok(app.includes(k), k);
-  assert.ok(/view === 'sermon'/.test(app)); for (const k of ['.stabs', '.spanel.on', '.chk .ok', '.stabs { display:none; }']) assert.ok(css.includes(k), k);
+  assert.ok(/'sermon', '설교'|sermon: '설교'/.test(text('js/nav.js'))); for (const k of ['.stabs', '.spanel.on', '.chk .ok', '.stabs { display:none; }']) assert.ok(css.includes(k), k);
 });

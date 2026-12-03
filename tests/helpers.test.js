@@ -162,7 +162,7 @@ test('MB12.9 커뮤니티 화면 도우미: 시간 표시, 개인정보 꼴 감�
   assert.ok(c.hasPersonalInfo('문의 010-1234-5678')); assert.ok(c.hasPersonalInfo('01012345678')); assert.ok(c.hasPersonalInfo('주민 900101-1234567')); assert.ok(!c.hasPersonalInfo('2026-11-29 대림절 첫째 주, 1부 9시 예배')); assert.ok(!c.hasPersonalInfo('요한복음 1:14 · 누가복음 2:1-7'));
   assert.equal(c.badgeText(3), '3'); assert.equal(c.badgeText(100), '99+');
   const app = fs.readFileSync(new URL('../public/js/app.js', import.meta.url), 'utf8'); const ui = fs.readFileSync(new URL('../public/js/community.js', import.meta.url), 'utf8');
-  assert.ok(app.includes("['community', '💬', '커뮤니티']") && app.includes('community: vCommunity, post: vPost') && app.includes("view === 'post' || view === 'dm' || view === 'chat' ? 'community'") && app.includes('dm: vDm, chat: vChat') && app.includes('COMM.startBadge()'));
+  const nav = await import('../public/js/nav.js'); assert.ok(nav.NAV_LABEL.community === '커뮤니티' && ['post', 'dm', 'chat'].every(v => nav.baseOf(v) === 'community') && app.includes('community: vCommunity, post: vPost') && app.includes('dm: vDm, chat: vChat') && app.includes('COMM.startBadge()'));
   assert.ok(!/\$\{(?!esc\()[a-z]+\.(title|body|author|excerpt|preview|reason|message)\}/i.test(ui), '글·댓글·작성자 글자는 ${esc()} 없이 그대로 화면에 넣지 않는다(값만 들어가는 보간 검사)');
   assert.ok((ui.match(/\$\{esc\(/g) || []).length > 20, '화면 글자는 esc()를 거친다');
 });
@@ -189,5 +189,5 @@ test('MB12.11 대화방 화면 코드 점검: 조용할수록 느리게·10분 �
   assert.ok(ui.includes('chatCleanup') && ui.includes("if (!here('#chat/'))") && ui.includes('stopChat()'), '대화방을 떠나면 타이머와 리스너를 치운다');
   assert.ok(/\[hidden\]\s*\{\s*display:\s*none\s*!important/.test(css), '.callout 같은 display 규칙에 밀려 hidden 요소가 보이던 문제를 막는다');
   assert.ok(ui.includes('${body(x.body)}') && ui.includes('${esc(x.last.author)}') && ui.includes('${esc(x.topic)}'), '대화방 글·마지막 글·소개는 esc를 거친다');
-  assert.ok(app.includes("view === 'chat' ? 'community'") && app.includes('chat: vChat') && app.includes('const { vCommunity, vPost, vDm, vChat } = COMM'));
+  assert.ok(app.includes('chat: vChat') && app.includes('const { vCommunity, vPost, vDm, vChat } = COMM'));
 });

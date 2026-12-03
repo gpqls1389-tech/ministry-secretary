@@ -7,10 +7,10 @@ import { fileURLToPath } from 'node:url';
 const PUB = path.join(path.dirname(fileURLToPath(import.meta.url)), '..', 'public');
 const text = p => fs.readFileSync(path.join(PUB, p), 'utf8').replace(/\r\n/g, '\n');
 
-test('MB12.21 메뉴: 설교는 행정 바로 아래 메뉴이고 설교 화면에서 켜진다', () => {
+test('MB12.21 메뉴: 설교는 행정 바로 아래 메뉴이고 설교 화면에서 켜진다', async () => {
   const app = text('js/app.js'); const i = app.indexOf("const NAV = ["); const nav = app.slice(i, app.indexOf('\n', i));
-  assert.ok(nav.indexOf("['admin'") >= 0 && nav.indexOf("['sermon', '✍️', '설교']") === nav.indexOf("['admin', '🗂️', '행정'], ") + "['admin', '🗂️', '행정'], ".length, '행정 다음');
-  assert.ok(app.includes("view === 'sermon' || view === 'shelf' ? 'sermon'"), '서가도 설교 메뉴 아래'); assert.ok(!/view === 'att' \|\| view === 'sermon'/.test(app), '예배 메뉴에 묶지 않는다');
+  const { NAV_GROUPS, baseOf } = await import('../public/js/nav.js'); assert.ok(NAV_GROUPS[0][1].includes('sermon'), '설교는 사역 관리 묶음의 메뉴');
+  assert.equal(baseOf('shelf'), 'sermon', '서가도 설교 메뉴 아래'); assert.equal(baseOf('sermon'), 'sermon', '예배 메뉴에 묶지 않는다'); assert.ok(app.includes('paintNav'));
 });
 
 test('MB12.21 회계: 수입 빨강 · 지출 파랑(색+글자+부호), 수입만·지출만 보기', () => {

@@ -15,24 +15,64 @@
 <link rel="stylesheet" href="vendor/open-props/shadows.min.css">
 <link rel="stylesheet" href="style.css">
 <script src="js/splash.js"></script>
+<link rel="modulepreload" href="js/admin.js">
+<link rel="modulepreload" href="js/attsearch.js">
+<link rel="modulepreload" href="js/auth.js">
+<link rel="modulepreload" href="js/community.js">
+<link rel="modulepreload" href="js/csv.js">
+<link rel="modulepreload" href="js/curriculum.js">
+<link rel="modulepreload" href="js/dashboard.js">
+<link rel="modulepreload" href="js/fonts-catalog.js">
+<link rel="modulepreload" href="js/guides.js">
+<link rel="modulepreload" href="js/handover.js">
+<link rel="modulepreload" href="js/home-view.js">
+<link rel="modulepreload" href="js/hwpx.js">
+<link rel="modulepreload" href="js/icons.js">
+<link rel="modulepreload" href="js/images.js">
+<link rel="modulepreload" href="js/install.js">
+<link rel="modulepreload" href="js/localfile.js">
+<link rel="modulepreload" href="js/ministry.js">
+<link rel="modulepreload" href="js/nav.js">
+<link rel="modulepreload" href="js/offline.js">
+<link rel="modulepreload" href="js/order.js">
+<link rel="modulepreload" href="js/pdfparsers.js">
+<link rel="modulepreload" href="js/pending.js">
+<link rel="modulepreload" href="js/people.js">
+<link rel="modulepreload" href="js/planparse.js">
+<link rel="modulepreload" href="js/receipts.js">
+<link rel="modulepreload" href="js/reminders.js">
+<link rel="modulepreload" href="js/resources.js">
+<link rel="modulepreload" href="js/savedelay.js">
+<link rel="modulepreload" href="js/savestate.js">
+<link rel="modulepreload" href="js/scripture.js">
+<link rel="modulepreload" href="js/seed.js">
+<link rel="modulepreload" href="js/sermon.js">
+<link rel="modulepreload" href="js/store.js">
+<link rel="modulepreload" href="js/templates.js">
+<link rel="modulepreload" href="js/ui.js">
+<link rel="modulepreload" href="js/version.js">
+<link rel="modulepreload" href="js/weekly.js">
+<link rel="modulepreload" href="js/worship.js">
 </head>
 <body>
 <div id="splash" role="status">
-  <div class="splash-in"><svg class="splash-logo" viewBox="0 0 1000 1100" role="img" aria-label="PHŌNĒ 포네"><g transform="translate(-141 -60)"><g fill="#43512E"><path class="lp lp1" d="M365 410 Q365 388 380 376 L482 293 V523 L571 577 V692 Q471 666 379 599 Q365 588 365 566Z"/><path class="lp lp2" d="M571 336 Q571 317 586 302 L785 147 Q807 130 827 143 L899 193 Q918 206 918 229 V480 Q918 501 901 515 L810 582 V339 Q810 327 799 320 L690 260 V792 L571 893Z"/><path class="lp lp3" fill="#303B23" d="M379 599 L482 523 L571 577 V692 Q474 665 379 599Z M690 582 H810 L690 680Z"/></g></g><g transform="translate(95 890)"><g fill="#43512E" fill-rule="evenodd"><path class="lp lp4" d="M0 20H51Q100 20 100 60Q100 100 51 100H24V146H0Z M24 40V80H49Q76 80 76 60Q76 40 49 40Z"/><path class="lp lp5" d="M168 20H192V70H256V20H280V146H256V91H192V146H168Z"/><path class="lp lp6" d="M459 83A67 67 0 1 1 325 83A67 67 0 1 1 459 83Z M435 83A43 47 0 1 0 349 83A43 47 0 1 0 435 83Z M357 0H427V14H357Z"/><path class="lp lp7" d="M528 20H551L619 106V20H642V146H620L551 57V146H528Z"/><path class="lp lp8" d="M718 20H810V41H742V70H801V91H742V125H810V146H718Z M730 0H798V14H730Z"/></g></g></svg><p>포네가 소리를 잇기 위해 최적화 작업 중입니다</p></div>
+  <div class="splash-in"><svg class="splash-logo" viewBox="0 0 1000 1100" role="img" aria-label="PHŌNĒ 포네"><g transform="translate(-141 -60)"><g fill="#43512E"><path class="lp lp1" d="M365 410 Q365 388 380 376 L482 293 V523 L571 577 V692 Q471 666 379 599 Q365 588 365 566Z"/><path class="lp lp2" d="M571 336 Q571 317 586 302 L785 147 Q807 130 827 143 L899 193 Q918 206 918 229 V480 Q918 501 901 515 L810 582 V339 Q810 327 799 320 L690 260 V792 L571 893Z"/><path class="lp lp3" fill="#303B23" d="M379 599 L482 523 L571 577 V692 Q474 665 379 599Z M690 582 H810 L690 680Z"/></g></g><g transform="translate(95 890)"><g fill="#43512E" fill-rule="evenodd"><path class="lp lp4" d="M0 20H51Q100 20 100 60Q100 100 51 100H24V146H0Z M24 40V80H49Q76 80 76 60Q76 40 49 40Z"/><path class="lp lp5" d="M168 20H192V70H256V20H280V146H256V91H192V146H168Z"/><path class="lp lp6" d="M459 83A67 67 0 1 1 325 83A67 67 0 1 1 459 83Z M435 83A43 47 0 1 0 349 83A43 47 0 1 0 435 83Z M357 0H427V14H357Z"/><path class="lp lp7" d="M528 20H551L619 106V20H642V146H620L551 57V146H528Z"/><path class="lp lp8" d="M718 20H810V41H742V70H801V91H742V125H810V146H718Z M730 0H798V14H730Z"/></g></g></svg><div class="boot"><p id="boot-msg">사역의 목소리를 잇는 중입니다.</p><small id="boot-step"></small><button id="boot-retry" type="button" hidden>다시 시도</button></div></div>
 </div>
 <div id="demo-bar" hidden></div>
+<a class="skip" href="#main">본문으로 건너뛰기</a>
 <div id="app">
   <aside id="side" aria-label="왼쪽 메뉴">
     <a class="brand" href="#home"><img class="wordmark" src="img/logo-horizontal.svg" alt="포네" width="144" height="40"></a>
     <div id="season"></div>
     <div class="dept-box" id="dept-box" role="group" aria-label="부서 선택"></div>
     <nav id="nav" aria-label="주 메뉴"></nav>
-    <div class="side-foot"><div id="acct"></div><button id="help-btn" data-act="help">도움말 · 사용법</button></div>
+    <div class="side-foot"><div id="acct"></div></div>
   </aside>
   <div id="scrim"></div>
   <section id="content">
-    <header id="topbar"><button id="menu-btn" aria-label="메뉴 열기">☰ 메뉴</button><span id="crumb"></span></header>
-    <main id="main"></main>
+    <header id="topbar"><button id="menu-btn" aria-label="메뉴 열기">메뉴</button><span id="crumb"></span></header>
+    <button type="button" id="save-state" class="noprint" aria-live="polite" hidden></button>
+    <main id="main" tabindex="-1"></main>
   </section>
 </div>
 <nav id="tabbar" aria-label="아래 메뉴"></nav>

@@ -31,11 +31,11 @@ export function makeCommunity({ $, $$, esc, page, toast, ask, modal, A, UI, api,
   const here = h => (location.hash || '').startsWith(h);
   const fail = e => toast(e && e.message ? e.message : '문제가 생겼어요. 잠시 뒤에 다시 해 주세요.', true);
   const catTag = c => `<span class="tag ccat">${CAT_ICON[c] || ''} ${esc(c)}</span>`;
-  const staffTag = s => (s ? '<span class="tag ok" title="관리자 계정">🛡️ 관리자</span>' : '');
+  const staffTag = s => (s ? '<span class="tag ok" title="관리자 계정">관리자</span>' : '');
   const body = t => linkify(esc(t));
-  const rules = () => `<details class="guide commguide noprint"><summary>📋 이용 안내</summary><ul class="small">${COMMUNITY_RULES.map(r => `<li>${esc(r)}</li>`).join('')}</ul></details>`;
-  const offline = (msg, retry) => `<div class="callout bad"><span>📡</span><div class="sp">${esc(msg)}</div><button class="sm" ${retry}>다시 불러오기</button></div>`;
-  const needLogin = () => page('💬', '커뮤니티', '', `<div class="callout"><span>🔐</span><div class="sp">커뮤니티는 <b>로그인한 계정</b>에서만 쓸 수 있어요. 지금은 이 브라우저에만 저장하는 모드라서 열 수 없어요.</div></div>`);
+  const rules = () => `<details class="guide commguide noprint"><summary>이용 안내</summary><ul class="small">${COMMUNITY_RULES.map(r => `<li>${esc(r)}</li>`).join('')}</ul></details>`;
+  const offline = (msg, retry) => `<div class="callout bad"><div class="sp">${esc(msg)}</div><button class="sm" ${retry}>다시 불러오기</button></div>`;
+  const needLogin = () => page('💬', '커뮤니티', '', `<div class="callout"><div class="sp">커뮤니티는 <b>로그인한 계정</b>에서만 쓸 수 있어요. 지금은 이 브라우저에만 저장하는 모드라서 열 수 없어요.</div></div>`);
   const authorBtn = p => (p.mid && !p.mine ? `<button class="authorbtn" data-mid="${p.mid}" title="이 사람 보기">${esc(p.author)}</button>` : `<b>${esc(p.author)}${p.mine ? ' (나)' : ''}</b>`) + staffTag(p.staff);
   const bindAuthors = root => $$('[data-mid]', root).forEach(b => { b.onclick = () => openCard(Number(b.dataset.mid)); });
   const run = async (fn, ok) => { try { await fn(); if (ok) toast(ok); } catch (e) { fail(e); } };
@@ -60,14 +60,14 @@ export function makeCommunity({ $, $$, esc, page, toast, ask, modal, A, UI, api,
   // ----- 사람 카드 · 차단 -----
   async function openCard(mid) {
     let c; try { c = (await api.card(mid)).card; } catch (e) { return fail(e); }
-    const d = modal(`<div class="dlg"><h3>🧑 ${esc(c.name)} ${staffTag(c.staff)}</h3>${c.listed ? `${c.church || c.role ? `<p class="small" style="margin:4px 0">${esc([c.church, c.role].filter(Boolean).join(' · '))}</p>` : ''}${c.bio ? `<p class="cbody">${esc(c.bio)}</p>` : ''}` : '<p class="mute small">소개를 공개하지 않은 분이에요.</p>'}
-      ${c.mine ? '<p class="mute small">나예요. ‘내 소개’ 탭에서 고칠 수 있어요.</p>' : ''}<div class="err"></div><div class="dlg-foot"><button data-x>닫기</button>${c.mine ? '' : `<button class="ghost" data-block>${c.blocked ? '차단 풀기' : '차단'}</button>${c.dm_ok ? '<button class="pri" data-dm>✉️ 쪽지 보내기</button>' : '<span class="mute small">쪽지를 받지 않는 분이에요</span>'}`}</div></div>`);
+    const d = modal(`<div class="dlg"><h3>${esc(c.name)} ${staffTag(c.staff)}</h3>${c.listed ? `${c.church || c.role ? `<p class="small" style="margin:4px 0">${esc([c.church, c.role].filter(Boolean).join(' · '))}</p>` : ''}${c.bio ? `<p class="cbody">${esc(c.bio)}</p>` : ''}` : '<p class="mute small">소개를 공개하지 않은 분이에요.</p>'}
+      ${c.mine ? '<p class="mute small">나예요. ‘내 소개’ 탭에서 고칠 수 있어요.</p>' : ''}<div class="err"></div><div class="dlg-foot"><button data-x>닫기</button>${c.mine ? '' : `<button class="ghost" data-block>${c.blocked ? '차단 풀기' : '차단'}</button>${c.dm_ok ? '<button class="pri" data-dm>쪽지 보내기</button>' : '<span class="mute small">쪽지를 받지 않는 분이에요</span>'}`}</div></div>`);
     $('[data-x]', d).onclick = () => d.close(); const dm = $('[data-dm]', d); if (dm) dm.onclick = () => { d.close(); location.hash = `#dm/${mid}`; };
     const bl = $('[data-block]', d); if (bl) bl.onclick = async () => { if (!c.blocked && !(await ask('이 분을 차단할까요? 차단하면 이 분은 나에게 쪽지를 보낼 수 없어요(차단했다는 사실은 알려지지 않아요). 언제든 풀 수 있어요.', '차단'))) return; try { await api.block(mid, !c.blocked); d.close(); toast(c.blocked ? '차단을 풀었어요.' : '차단했어요.'); } catch (e) { $('.err', d).textContent = e.message; } };
   }
 
   // ----- 게시판 목록 -----
-  const postCard = p => `<a class="cpost${p.pinned ? ' pinned' : ''}${p.hidden ? ' hiddenpost' : ''}" href="#post/${p.id}"><div class="ctop">${p.pinned ? '<span class="tag warn">📌 고정</span>' : ''}${catTag(p.category)}${p.hidden ? '<span class="tag bad">숨김</span>' : ''}<b>${esc(p.title)}</b></div><p class="cprev">${esc(p.preview || '')}</p><div class="cmeta"><span>${esc(p.author)}${p.mine ? ' (나)' : ''}${p.staff ? ' 🛡️' : ''}</span><span>${esc(agoText(p.at))}</span><span aria-label="댓글">💬 ${p.comments}</span><span aria-label="도움이 돼요">👍 ${p.likes}</span></div></a>`;
+  const postCard = p => `<a class="cpost${p.pinned ? ' pinned' : ''}${p.hidden ? ' hiddenpost' : ''}" href="#post/${p.id}"><div class="ctop">${p.pinned ? '<span class="tag warn">고정</span>' : ''}${catTag(p.category)}${p.hidden ? '<span class="tag bad">숨김</span>' : ''}<b>${esc(p.title)}</b></div><p class="cprev">${esc(p.preview || '')}</p><div class="cmeta"><span>${esc(p.author)}${p.mine ? ' (나)' : ''}${p.staff ? ' 🛡️' : ''}</span><span>${esc(agoText(p.at))}</span><span aria-label="댓글">${p.comments}</span><span aria-label="도움이 돼요">${p.likes}</span></div></a>`;
   function drawList() {
     const box = $('#commlist'); if (!box) return;
     box.innerHTML = S.items.length ? S.items.map(postCard).join('') : `<div class="empty"><p><b>${S.q || S.mine ? '찾는 글이 없어요.' : '아직 글이 없어요.'}</b></p><p class="mute small">${S.q ? `‘${esc(S.q)}’ 낱말이 들어간 글이 없어요. 다른 낱말로 찾아 보세요.` : S.mine ? '아직 해당하는 글이 없어요.' : S.cat ? `‘${esc(S.cat)}’ 분류의 첫 글을 남겨 보세요.` : '첫 글을 남겨 보세요. 만든 활동지나 대본, 궁금한 점 무엇이든 좋아요.'}</p></div>`;
@@ -90,7 +90,7 @@ export function makeCommunity({ $, $$, esc, page, toast, ask, modal, A, UI, api,
       const reportActions = x => x.kind === 'dm' ? `<button class="sm dng" data-rdel="${x.id}">쪽지 지우기</button>`
         : x.kind === 'chat' ? `<a class="btnlike sm" href="#chat/${x.postId}">보기</a><button class="sm" data-rchat="${x.id}:${x.hidden ? 0 : 1}">${x.hidden ? '숨김 풀기' : '숨기기'}</button><button class="sm dng" data-rcdel="${x.id}">지우기</button>`
           : `<a class="btnlike sm" href="#post/${x.postId}">보기</a><button class="sm" data-rhide="${x.kind}:${x.id}:${x.hidden ? 0 : 1}">${x.hidden ? '숨김 풀기' : '숨기기'}</button>`;
-      box.innerHTML = `<details class="box reportbox" open><summary><b>🚩 신고된 글·댓글·쪽지·대화 ${r.items.length}건</b> <span class="help mute small">(관리자만 보여요 · 신고된 쪽지는 신고한 분이 보낸 그 쪽지만 보여요)</span></summary><div class="cardb">${r.items.map(x => `<div class="reportitem"><div><span class="tag ${x.kind === 'post' ? '' : 'warn'}">${KIND[x.kind]}</span> ${(x.kind === 'post' || x.kind === 'chat') && x.title ? `<b>${esc(x.title)}</b> ` : ''}<span class="mute small">${esc(x.author)} · 신고 ${x.count}건${x.hidden ? ' · 숨김 중' : ''}</span><p class="small" style="margin:4px 0">${esc(x.excerpt)}</p>${x.reasons.length ? `<p class="small mute" style="margin:0">사유: ${x.reasons.map(esc).join(' / ')}</p>` : ''}</div><div class="row">${reportActions(x)}<button class="sm ghost" data-rclear="${x.kind}:${x.id}">신고 지우기</button></div></div>`).join('')}</div></details>`;
+      box.innerHTML = `<details class="box reportbox" open><summary><b>신고된 글·댓글·쪽지·대화 ${r.items.length}건</b> <span class="help mute small">(관리자만 보여요 · 신고된 쪽지는 신고한 분이 보낸 그 쪽지만 보여요)</span></summary><div class="cardb">${r.items.map(x => `<div class="reportitem"><div><span class="tag ${x.kind === 'post' ? '' : 'warn'}">${KIND[x.kind]}</span> ${(x.kind === 'post' || x.kind === 'chat') && x.title ? `<b>${esc(x.title)}</b> ` : ''}<span class="mute small">${esc(x.author)} · 신고 ${x.count}건${x.hidden ? ' · 숨김 중' : ''}</span><p class="small" style="margin:4px 0">${esc(x.excerpt)}</p>${x.reasons.length ? `<p class="small mute" style="margin:0">사유: ${x.reasons.map(esc).join(' / ')}</p>` : ''}</div><div class="row">${reportActions(x)}<button class="sm ghost" data-rclear="${x.kind}:${x.id}">신고 지우기</button></div></div>`).join('')}</div></details>`;
       $$('[data-rchat]', box).forEach(b => { b.onclick = async () => { const [id, h] = b.dataset.rchat.split(':'); run(async () => { await api.hideChat(id, h === '1'); loadReports(); }, h === '1' ? '숨겼어요.' : '숨김을 풀었어요.'); }; });
       $$('[data-rcdel]', box).forEach(b => { b.onclick = async () => { if (!(await ask('이 대화방 글을 지울까요? 되돌릴 수 없어요.', '지우기'))) return; run(async () => { await api.delChat(b.dataset.rcdel); loadReports(); }, '지웠어요.'); }; });
       $$('[data-rhide]', box).forEach(b => { b.onclick = async () => { const [k, id, h] = b.dataset.rhide.split(':'); try { await (k === 'post' ? api.hidePost(id, h === '1') : api.hideComment(id, h === '1')); toast(h === '1' ? '숨겼어요.' : '숨김을 풀었어요.'); loadReports(); loadList(true); } catch (e) { fail(e); } }; });
@@ -100,7 +100,7 @@ export function makeCommunity({ $, $$, esc, page, toast, ask, modal, A, UI, api,
   }
   async function drawBoard() {
     const box = $('#commbody'); if (!box) return;
-    box.innerHTML = `<div class="row noprint" style="margin:10px 0"><button class="pri" data-cm="new">✏️ 글쓰기</button><form class="csearch" id="csearch" role="search"><input type="search" name="q" placeholder="글 찾기(제목·내용)" maxlength="30" value="${esc(S.q)}" aria-label="글 찾기"><button class="sm">찾기</button></form></div>${rules()}
+    box.innerHTML = `<div class="row noprint" style="margin:10px 0"><button class="pri" data-cm="new">글쓰기</button><form class="csearch" id="csearch" role="search"><input type="search" name="q" placeholder="글 찾기(제목·내용)" maxlength="30" value="${esc(S.q)}" aria-label="글 찾기"><button class="sm">찾기</button></form></div>${rules()}
       <div id="cnew"></div>
       <div class="tabs commchips" role="group" aria-label="보기">${[['', '전체 글'], ['1', '내가 쓴 글'], ['2', '내가 댓글 단 글']].map(([k, l]) => `<a data-cmine="${k}" class="${S.mine === k ? 'on' : ''}">${l}</a>`).join('')}</div>
       <div class="tabs commtabs" role="tablist"><a data-ccat="" class="${S.cat === '' ? 'on' : ''}">전체</a>${COMMUNITY_CATS.map(c => `<a data-ccat="${esc(c)}" class="${S.cat === c ? 'on' : ''}" title="${esc(CAT_HINT[c])}">${CAT_ICON[c]} ${esc(c)}</a>`).join('')}</div>
@@ -109,7 +109,7 @@ export function makeCommunity({ $, $$, esc, page, toast, ask, modal, A, UI, api,
     $$('[data-cmine]').forEach(a => { a.onclick = () => { S.mine = a.dataset.cmine; $$('[data-cmine]').forEach(x => x.classList.toggle('on', x === a)); loadList(true); }; });
     $('[data-cm=new]').onclick = () => openCompose(null); $('#csearch').onsubmit = e => { e.preventDefault(); S.q = e.target.elements.q.value.trim(); loadList(true); };
     try { const r = await api.summary(); S.mineNew = r.mine || 0; S.dm = r.dm; S.admin = r.admin; paintBadge(); } catch { /* 안내 띠 없이 진행 */ }
-    const strip = $('#cnew'); if (strip && S.mineNew > 0) { strip.innerHTML = `<div class="callout small noprint"><span>💬</span><div class="sp">내 글에 <b>새 댓글 ${S.mineNew}개</b>가 달렸어요.</div><button class="sm" data-cm="mymine">내가 쓴 글 보기</button></div>`; $('[data-cm=mymine]').onclick = () => { S.mine = '1'; S.mineNew = 0; drawBoard(); }; }
+    const strip = $('#cnew'); if (strip && S.mineNew > 0) { strip.innerHTML = `<div class="callout small noprint"><div class="sp">내 글에 <b>새 댓글 ${S.mineNew}개</b>가 달렸어요.</div><button class="sm" data-cm="mymine">내가 쓴 글 보기</button></div>`; $('[data-cm=mymine]').onclick = () => { S.mine = '1'; S.mineNew = 0; drawBoard(); }; }
     loadList(true);
   }
 
@@ -121,7 +121,7 @@ export function makeCommunity({ $, $$, esc, page, toast, ask, modal, A, UI, api,
       box.innerHTML = `<p class="mute small" style="margin:10px 0">쪽지는 보낸 사람과 받은 사람만 볼 수 있어요(서버 관리자는 기술적으로 열람할 수 있으니 민감한 이야기는 만나서 나누세요). 새 쪽지는 ‘사람 찾기’나 글쓴이 이름에서 보낼 수 있어요.</p>${r.items.length ? r.items.map(x => `<a class="cpost${x.unread ? ' unreadpost' : ''}" href="#dm/${x.mid}"><div class="ctop"><b>${esc(x.name)}</b>${x.unread ? `<span class="navbadge">${badgeText(x.unread)}</span>` : ''}${x.blocked ? '<span class="tag bad">차단함</span>' : ''}</div><p class="cprev">${x.lastMine ? '나: ' : ''}${esc(x.last)}</p><div class="cmeta"><span>${esc(agoText(x.at))}</span></div></a>`).join('') : '<div class="empty"><p><b>받은·보낸 쪽지가 없어요.</b></p><p class="help mute small">‘사람 찾기’에서 같은 사역을 하는 분을 찾아 첫 쪽지를 보내 보세요.</p></div>'}`;
     } catch (e) { box.innerHTML = offline(e.message, 'data-cm="retry"'); const b = $('[data-cm=retry]'); if (b) b.onclick = drawInbox; }
   }
-  const pcard = x => `<div class="pcard"><div><b>${esc(x.name)}</b> ${staffTag(x.staff)}${x.mine ? ' <span class="mute small">(나)</span>' : ''}<div class="small mute">${esc([x.church, x.role].filter(Boolean).join(' · '))}</div>${x.bio ? `<p class="small cbody" style="margin:4px 0">${esc(x.bio)}</p>` : ''}</div>${x.mine ? '' : x.dm_ok ? `<a class="btnlike sm" href="#dm/${x.mid}">✉️ 쪽지</a>` : '<span class="mute small">쪽지 받지 않음</span>'}</div>`;
+  const pcard = x => `<div class="pcard"><div><b>${esc(x.name)}</b> ${staffTag(x.staff)}${x.mine ? ' <span class="mute small">(나)</span>' : ''}<div class="small mute">${esc([x.church, x.role].filter(Boolean).join(' · '))}</div>${x.bio ? `<p class="small cbody" style="margin:4px 0">${esc(x.bio)}</p>` : ''}</div>${x.mine ? '' : x.dm_ok ? `<a class="btnlike sm" href="#dm/${x.mid}">쪽지</a>` : '<span class="mute small">쪽지 받지 않음</span>'}</div>`;
   async function drawPeople(reset = true) {
     const box = $('#commbody'); if (!box) return; const P = S.people = S.people || { q: '', items: [], next: 0 };
     if (reset) { P.items = []; P.next = 0; box.innerHTML = `<form class="csearch" id="psearch" role="search" style="margin:12px 0"><input type="search" name="q" placeholder="이름·교회·맡은 사역·소개로 찾기" maxlength="30" value="${esc(P.q)}" aria-label="사람 찾기"><button class="sm">찾기</button></form><p class="help mute small">소개를 공개한 분만 보여요. 내 소개는 ‘내 소개’ 탭에서 공개할 수 있어요.</p><div id="plist"><p class="mute small">불러오는 중…</p></div><div id="pmore" class="row" style="justify-content:center"></div>`; $('#psearch').onsubmit = e => { e.preventDefault(); P.q = e.target.elements.q.value.trim(); drawPeople(true); }; }
@@ -150,7 +150,7 @@ export function makeCommunity({ $, $$, esc, page, toast, ask, modal, A, UI, api,
   }
   function vCommunity() {
     if (A.mode !== 'account') return needLogin();
-    page('💬', '커뮤니티', '같은 포네를 쓰는 선생님·교역자가 자료와 이야기를 나누고 서로 만나는 공간이에요.', `<div class="tabs commmain" role="tablist">${[['board', '📋 게시판'], ['chat', '🗨️ 대화방'], ['dm', '✉️ 쪽지'], ['people', '🧑‍🤝‍🧑 사람 찾기'], ['me', '🙋 내 소개']].map(([k, l]) => `<a data-ctab="${k}" class="${S.tab === k ? 'on' : ''}">${l}<span class="navbadge ctabbadge" hidden></span></a>`).join('')}</div><div id="commbody"></div>`);
+    page('💬', '커뮤니티', '같은 포네를 쓰는 선생님·교역자가 자료와 이야기를 나누고 서로 만나는 공간이에요.', `<div class="tabs commmain" role="tablist">${[['board', '게시판'], ['chat', '대화방'], ['dm', '쪽지'], ['people', '사람 찾기'], ['me', '내 소개']].map(([k, l]) => `<a data-ctab="${k}" class="${S.tab === k ? 'on' : ''}">${l}<span class="navbadge ctabbadge" hidden></span></a>`).join('')}</div><div id="commbody"></div>`);
     $$('[data-ctab]').forEach(a => { a.onclick = () => { S.tab = a.dataset.ctab; showTab(); }; }); paintBadge(); showTab();
   }
 
@@ -167,7 +167,7 @@ export function makeCommunity({ $, $$, esc, page, toast, ask, modal, A, UI, api,
     const box = $('#commbody'); if (!box) return; box.innerHTML = '<p class="mute small" style="margin-top:12px">불러오는 중…</p>';
     try {
       const r = await api.rooms(); if (!here('#community') || S.tab !== 'chat') return; S.admin = r.admin; setCounts(S.feed, S.dm, r.items.reduce((a, x) => a + x.unread, 0));
-      box.innerHTML = `<p class="help mute small" style="margin:10px 0">같은 방에 있는 분들과 바로 이야기해요. 새 글은 몇 초마다 확인해요(실시간 연결이 아니라서 몇 초 늦을 수 있어요). 글은 방마다 최근 500개만 남고, 이 포네에 로그인한 모든 계정이 볼 수 있어요.</p>${r.admin ? '<div class="row" style="margin-bottom:8px"><button class="sm" data-cm="newroom">+ 대화방 만들기</button></div>' : ''}${r.items.map(x => `<div class="roomrow"><a class="cpost${x.unread ? ' unreadpost' : ''}" href="#chat/${x.id}"><div class="ctop"><b>${esc(x.name)}</b>${x.closed ? '<span class="tag bad">닫힘</span>' : ''}${x.unread ? `<span class="navbadge">${badgeText(x.unread)}</span>` : ''}${x.active ? `<span class="tag ok">🟢 최근 5분 ${x.active}명</span>` : ''}</div><p class="cprev">${esc(x.topic)}</p><div class="cmeta">${x.last ? `<span>${esc(x.last.author)}: ${esc(x.last.excerpt)}</span><span>${esc(agoText(x.last.at))}</span>` : '<span>아직 글이 없어요. 첫 인사를 남겨 보세요.</span>'}</div></a>${r.admin ? `<div class="row adminrow noprint"><span class="mute small">관리자</span><button class="sm" data-roomedit="${x.id}">고치기</button><button class="sm dng" data-roomdel="${x.id}">지우기</button></div>` : ''}</div>`).join('')}`;
+      box.innerHTML = `<p class="help mute small" style="margin:10px 0">같은 방에 있는 분들과 바로 이야기해요. 새 글은 몇 초마다 확인해요(실시간 연결이 아니라서 몇 초 늦을 수 있어요). 글은 방마다 최근 500개만 남고, 이 포네에 로그인한 모든 계정이 볼 수 있어요.</p>${r.admin ? '<div class="row" style="margin-bottom:8px"><button class="sm" data-cm="newroom">+ 대화방 만들기</button></div>' : ''}${r.items.map(x => `<div class="roomrow"><a class="cpost${x.unread ? ' unreadpost' : ''}" href="#chat/${x.id}"><div class="ctop"><b>${esc(x.name)}</b>${x.closed ? '<span class="tag bad">닫힘</span>' : ''}${x.unread ? `<span class="navbadge">${badgeText(x.unread)}</span>` : ''}${x.active ? `<span class="tag ok">최근 5분 ${x.active}명</span>` : ''}</div><p class="cprev">${esc(x.topic)}</p><div class="cmeta">${x.last ? `<span>${esc(x.last.author)}: ${esc(x.last.excerpt)}</span><span>${esc(agoText(x.last.at))}</span>` : '<span>아직 글이 없어요. 첫 인사를 남겨 보세요.</span>'}</div></a>${r.admin ? `<div class="row adminrow noprint"><span class="mute small">관리자</span><button class="sm" data-roomedit="${x.id}">고치기</button><button class="sm dng" data-roomdel="${x.id}">지우기</button></div>` : ''}</div>`).join('')}`;
       const nr = $('[data-cm=newroom]'); if (nr) nr.onclick = () => openRoomForm(null);
       $$('[data-roomedit]', box).forEach(b => { b.onclick = () => openRoomForm(r.items.find(x => String(x.id) === b.dataset.roomedit)); });
       $$('[data-roomdel]', box).forEach(b => { b.onclick = async () => { if (!(await ask('이 대화방을 지울까요? 방의 모든 글이 사라지고 되돌릴 수 없어요.', '지우기'))) return; run(async () => { await api.delRoom(b.dataset.roomdel); drawRooms(); }, '지웠어요.'); }; });
@@ -179,14 +179,14 @@ export function makeCommunity({ $, $$, esc, page, toast, ask, modal, A, UI, api,
     if (A.mode !== 'account') return needLogin(); stopChat(); stopDmTimer();
     let T = { room: null, items: [], last: 0, active: 0, admin: false }; let quiet = 0, lastAct = Date.now(), paused = false, busy = false;
     page('🗨️', '대화방', '', `<div class="row noprint" style="margin-bottom:8px;align-items:center"><a class="btnlike" href="#community" id="chatback">◀ 대화방</a><div><b id="chatname"></b><div class="small mute" id="chattopic"></div></div><span class="sp"></span><span class="small mute" id="chatactive"></span><button class="sm ghost" id="chatrefresh">새로 고침</button></div>
-      <div id="chatpause" class="callout warn small noprint" hidden><span>⏸️</span><div class="sp">한동안 아무것도 하지 않아 자동 새로 고침을 멈췄어요.</div><button class="sm" id="chatresume">다시 켜기</button></div>
+      <div id="chatpause" class="callout warn small noprint" hidden><div class="sp">한동안 아무것도 하지 않아 자동 새로 고침을 멈췄어요.</div><button class="sm" id="chatresume">다시 켜기</button></div>
       <div id="chatlist" class="chatlist" aria-live="polite" tabindex="0"><p class="mute small">불러오는 중…</p></div>
       <form id="chatform" class="chatform noprint"><textarea name="body" rows="2" maxlength="500" placeholder="메시지 (Enter로 보내기, Shift+Enter로 줄바꿈 · 500자까지)" aria-label="메시지" required></textarea><button class="pri">보내기</button></form>
       <p class="mute small noprint">새 글은 몇 초마다 확인해요. 아이들의 개인정보와 저작권이 있는 자료는 올리지 마세요. 이 방의 글은 로그인한 모든 계정이 볼 수 있어요.</p>`);
     $('#chatback').onclick = () => { S.tab = 'chat'; };
     const list = $('#chatlist');
     const draw = stick => {
-      if (!T.room) return; $('#chatname').textContent = T.room.name; $('#chattopic').textContent = T.room.topic; $('#chatactive').textContent = T.active ? `🟢 최근 5분 ${T.active}명이 이야기했어요` : '';
+      if (!T.room) return; $('#chatname').textContent = T.room.name; $('#chattopic').textContent = T.room.topic; $('#chatactive').textContent = T.active ? `최근 5분 ${T.active}명이 이야기했어요` : '';
       const f = $('#chatform'); const closed = T.room.closed; f.elements.body.disabled = closed; f.querySelector('button').disabled = closed; f.elements.body.placeholder = closed ? '닫힌 방이라 글을 보낼 수 없어요' : '메시지 (Enter로 보내기, Shift+Enter로 줄바꿈 · 500자까지)';
       const near = list.scrollHeight - list.scrollTop - list.clientHeight < 80;
       list.innerHTML = T.items.length ? T.items.map((x, i) => chatMsg(x, T.items[i - 1], T.admin)).join('') : '<p class="mute small">아직 글이 없어요. 첫 인사를 남겨 보세요.</p>'; bindAuthors(list);
@@ -201,7 +201,7 @@ export function makeCommunity({ $, $$, esc, page, toast, ask, modal, A, UI, api,
         const r = await api.roomMessages(rid, initial ? 0 : T.last); if (!here('#chat/' + rid)) return; T.room = r.room; T.active = r.active; T.admin = !!r.admin; S.admin = T.admin;
         if (initial) T.items = r.items; else if (r.items.length) T.items = [...T.items, ...r.items].slice(-300); T.last = Math.max(T.last, r.last); quiet = r.items.length ? 0 : quiet + 1;
         draw(initial); if (initial) api.summary().then(s => setCounts(S.feed, s.dm, s.chat || 0)).catch(() => {});
-      } catch (e) { if (initial) list.innerHTML = `<div class="callout bad"><span>🙈</span><div class="sp">${esc(e.message)}</div></div>`; } finally { busy = false; }
+      } catch (e) { if (initial) list.innerHTML = `<div class="callout bad"><div class="sp">${esc(e.message)}</div></div>`; } finally { busy = false; }
     };
     const delay = () => (quiet < 5 ? 4000 : quiet < 15 ? 8000 : quiet < 30 ? 15000 : 30000); // 조용할수록 천천히(서버 요청을 아낀다)
     const tick = async () => {
@@ -237,13 +237,13 @@ export function makeCommunity({ $, $$, esc, page, toast, ask, modal, A, UI, api,
       $$('[data-ddel]', box).forEach(b => { b.onclick = async () => { if (!(await ask('이 쪽지를 지울까요? 받은 사람에게서도 사라져요.', '지우기'))) return; run(async () => { await api.delDm(b.dataset.ddel); T.items = T.items.filter(x => String(x.id) !== b.dataset.ddel); draw(); }); }; });
       $$('[data-drep]', box).forEach(b => { b.onclick = () => reportDm(b.dataset.drep); });
       if (!keepScroll) window.scrollTo(0, document.body.scrollHeight); };
-    const load = async quiet => { try { const r = await api.thread(mid); if (!here('#dm/' + mid)) return; const changed = quiet && JSON.stringify(r.items.map(x => [x.id, x.read])) === JSON.stringify(T.items.map(x => [x.id, x.read])); T = { with: r.with, items: r.items, more: r.more }; if (!changed) draw(quiet); if (!quiet) setCounts(S.feed, Math.max(0, S.dm - 1)); } catch (e) { if (!quiet) { const box = $('#dmbox'); if (box) box.innerHTML = `<div class="callout bad"><span>🙈</span><div class="sp">${esc(e.message)}</div></div>`; } } };
+    const load = async quiet => { try { const r = await api.thread(mid); if (!here('#dm/' + mid)) return; const changed = quiet && JSON.stringify(r.items.map(x => [x.id, x.read])) === JSON.stringify(T.items.map(x => [x.id, x.read])); T = { with: r.with, items: r.items, more: r.more }; if (!changed) draw(quiet); if (!quiet) setCounts(S.feed, Math.max(0, S.dm - 1)); } catch (e) { if (!quiet) { const box = $('#dmbox'); if (box) box.innerHTML = `<div class="callout bad"><div class="sp">${esc(e.message)}</div></div>`; } } };
     load(false); dmTimer = setInterval(() => { if (document.visibilityState === 'visible' && here('#dm/' + mid)) load(true); }, 10e3); // 열려 있는 동안 10초마다 새 쪽지 확인
     const f = $('#dmform'); const ta = f.elements.body; ta.oninput = () => { $('#dmcount').textContent = `${ta.value.length}/1000`; };
     f.onsubmit = async e => { e.preventDefault(); const text = ta.value.trim(); if (!text) return; if (hasPersonalInfo(text) && !(await ask('쪽지에 전화번호나 주민등록번호처럼 보이는 숫자가 들어 있어요. 그래도 보낼까요?', '보내기'))) return; const btn = f.querySelector('button.pri'); btn.disabled = true; try { await api.sendDm(mid, text); ta.value = ''; $('#dmcount').textContent = ''; await load(false); } catch (er) { fail(er); } btn.disabled = false; };
   }
   function reportDm(id) {
-    const d = modal(`<form method="dialog" class="dlg"><h3>🚩 쪽지 신고</h3><p class="mute small">광고, 불쾌한 내용, 개인정보 요구처럼 신고하고 싶은 쪽지만 관리자에게 알려요. <b>신고한 이 쪽지의 내용만</b> 관리자에게 보이고, 나머지 대화는 보이지 않아요.</p><label class="f">사유 (선택)<input name="reason" maxlength="200"></label><div class="err"></div><div class="dlg-foot"><button type="button" data-x>취소</button><button class="pri">신고하기</button></div></form>`);
+    const d = modal(`<form method="dialog" class="dlg"><h3>쪽지 신고</h3><p class="mute small">광고, 불쾌한 내용, 개인정보 요구처럼 신고하고 싶은 쪽지만 관리자에게 알려요. <b>신고한 이 쪽지의 내용만</b> 관리자에게 보이고, 나머지 대화는 보이지 않아요.</p><label class="f">사유 (선택)<input name="reason" maxlength="200"></label><div class="err"></div><div class="dlg-foot"><button type="button" data-x>취소</button><button class="pri">신고하기</button></div></form>`);
     $('[data-x]', d).onclick = () => d.close();
     $('form', d).onsubmit = async e => { e.preventDefault(); try { await api.report('dm', Number(id), e.target.elements.reason.value); d.close(); toast('신고했어요. 관리자가 확인해요.'); } catch (er) { $('.err', d).textContent = er.message; } };
   }
@@ -254,9 +254,9 @@ export function makeCommunity({ $, $$, esc, page, toast, ask, modal, A, UI, api,
     : `<div class="ccomment${c.hidden ? ' hiddenc' : ''}" data-cid="${c.id}"><div class="cmeta">${authorBtn(c)}<span>${esc(agoText(c.at))}</span>${c.hidden ? '<span class="tag bad">숨김</span>' : ''}<span class="sp"></span>${c.mine || admin ? `<button class="sm ghost" data-cdel="${c.id}">지우기</button>` : `<button class="sm ghost" data-crep="${c.id}">신고</button>`}${admin ? `<button class="sm ghost" data-chide="${c.id}:${c.hidden ? 0 : 1}">${c.hidden ? '숨김 풀기' : '숨기기'}</button>` : ''}</div><p class="cbody">${body(c.body)}</p></div>`;
   function drawPost() {
     const box = $('#postbox'); if (!box || !cur) return; const p = cur.post; const admin = !!p.admin;
-    box.innerHTML = `<article class="box cfull${p.hidden ? ' hiddenpost' : ''}"><div class="cardb"><div class="ctop">${p.pinned ? '<span class="tag warn">📌 고정</span>' : ''}${catTag(p.category)}${p.hidden ? '<span class="tag bad">숨김</span>' : ''}</div><h2 class="ctitle">${esc(p.title)}</h2><div class="cmeta">${authorBtn(p)}<span>${esc(agoText(p.at))}${p.edited ? ' · 수정됨' : ''}</span></div>${p.hidden ? '<div class="callout warn small"><span>🙈</span><div class="sp">관리자가 이 글을 숨겼어요. 다른 사람에게는 보이지 않아요.</div></div>' : ''}<div class="cbody cfulltext">${body(p.body)}</div>
-      <div class="row noprint" style="margin-top:12px"><button class="${p.liked ? 'pri' : ''}" data-pm="like" aria-pressed="${p.liked}">👍 도움이 돼요 ${p.likes}</button><span class="sp"></span>${p.mine ? '<button data-pm="edit">고치기</button><button class="dng" data-pm="del">지우기</button>' : '<button class="ghost" data-pm="report">🚩 신고</button>'}</div>
-      ${admin ? `<div class="row noprint adminrow"><span class="mute small">관리자</span><button class="sm" data-pm="pin">${p.pinned ? '고정 풀기' : '📌 고정'}</button><button class="sm" data-pm="hide">${p.hidden ? '숨김 풀기' : '숨기기'}</button>${p.mine ? '' : '<button class="sm dng" data-pm="del">지우기</button>'}</div>` : ''}</div></article>
+    box.innerHTML = `<article class="box cfull${p.hidden ? ' hiddenpost' : ''}"><div class="cardb"><div class="ctop">${p.pinned ? '<span class="tag warn">고정</span>' : ''}${catTag(p.category)}${p.hidden ? '<span class="tag bad">숨김</span>' : ''}</div><h2 class="ctitle">${esc(p.title)}</h2><div class="cmeta">${authorBtn(p)}<span>${esc(agoText(p.at))}${p.edited ? ' · 수정됨' : ''}</span></div>${p.hidden ? '<div class="callout warn small"><div class="sp">관리자가 이 글을 숨겼어요. 다른 사람에게는 보이지 않아요.</div></div>' : ''}<div class="cbody cfulltext">${body(p.body)}</div>
+      <div class="row noprint" style="margin-top:12px"><button class="${p.liked ? 'pri' : ''}" data-pm="like" aria-pressed="${p.liked}">도움이 돼요 ${p.likes}</button><span class="sp"></span>${p.mine ? '<button data-pm="edit">고치기</button><button class="dng" data-pm="del">지우기</button>' : '<button class="ghost" data-pm="report">신고</button>'}</div>
+      ${admin ? `<div class="row noprint adminrow"><span class="mute small">관리자</span><button class="sm" data-pm="pin">${p.pinned ? '고정 풀기' : '고정'}</button><button class="sm" data-pm="hide">${p.hidden ? '숨김 풀기' : '숨기기'}</button>${p.mine ? '' : '<button class="sm dng" data-pm="del">지우기</button>'}</div>` : ''}</div></article>
       <h3 style="margin:16px 0 8px">댓글 ${cur.comments.filter(c => !c.hidden).length}</h3><div id="ccomments">${cur.comments.length ? cur.comments.map(c => commentHtml(c, admin)).join('') : '<p class="mute small">아직 댓글이 없어요. 첫 댓글을 남겨 보세요.</p>'}</div>
       <form class="cform noprint" id="cform"><label class="f">댓글 쓰기<textarea name="body" rows="3" maxlength="1000" placeholder="따뜻한 말 한마디를 남겨 주세요(1000자까지)" required></textarea></label><div class="row"><button class="pri">댓글 달기</button><span class="mute small" id="ccount2"></span></div></form>`;
     bindPost(); bindAuthors(box);
@@ -277,7 +277,7 @@ export function makeCommunity({ $, $$, esc, page, toast, ask, modal, A, UI, api,
     f.onsubmit = async e => { e.preventDefault(); const text = ta.value.trim(); if (!text) return; if (hasPersonalInfo(text) && !(await ask('댓글에 전화번호나 주민등록번호처럼 보이는 숫자가 들어 있어요. 그래도 올릴까요?', '올리기'))) return; const btn = f.querySelector('button.pri'); btn.disabled = true; try { await api.comment(id, text); ta.value = ''; await reload(); } catch (er) { fail(er); } btn.disabled = false; };
   }
   function report(kind, id) {
-    const d = modal(`<form method="dialog" class="dlg"><h3>🚩 신고하기</h3><p class="mute small">광고, 개인정보 노출, 저작권 침해, 비방처럼 모두에게 보여서는 안 되는 내용을 관리자에게 알려요. 신고한 사람은 알려지지 않아요.</p><label class="f">사유 (선택)<input name="reason" maxlength="200" placeholder="예: 연락처가 적혀 있어요"></label><div class="err"></div><div class="dlg-foot"><button type="button" data-x>취소</button><button class="pri">신고하기</button></div></form>`);
+    const d = modal(`<form method="dialog" class="dlg"><h3>신고하기</h3><p class="mute small">광고, 개인정보 노출, 저작권 침해, 비방처럼 모두에게 보여서는 안 되는 내용을 관리자에게 알려요. 신고한 사람은 알려지지 않아요.</p><label class="f">사유 (선택)<input name="reason" maxlength="200" placeholder="예: 연락처가 적혀 있어요"></label><div class="err"></div><div class="dlg-foot"><button type="button" data-x>취소</button><button class="pri">신고하기</button></div></form>`);
     $('[data-x]', d).onclick = () => d.close();
     $('form', d).onsubmit = async e => { e.preventDefault(); try { await api.report(kind, Number(id), e.target.elements.reason.value); d.close(); toast('신고했어요. 관리자가 확인해요.'); } catch (er) { $('.err', d).textContent = er.message; } };
   }
@@ -285,17 +285,17 @@ export function makeCommunity({ $, $$, esc, page, toast, ask, modal, A, UI, api,
     if (A.mode !== 'account') return needLogin(); cur = null;
     page('💬', '커뮤니티', '', `<div class="row noprint" style="margin-bottom:10px"><a class="btnlike" href="#community" id="pback">◀ 목록</a></div><div id="postbox"><p class="mute small">불러오는 중…</p></div>`); $('#pback').onclick = () => { S.tab = 'board'; };
     api.post(id).then(r => { if (!here('#post/' + id)) return; cur = { post: r.post, comments: r.comments }; drawPost(); setCounts(0, S.dm); })
-      .catch(e => { const box = $('#postbox'); if (box) box.innerHTML = `<div class="callout bad"><span>🙈</span><div class="sp">${esc(e.message)}</div></div>`; });
+      .catch(e => { const box = $('#postbox'); if (box) box.innerHTML = `<div class="callout bad"><div class="sp">${esc(e.message)}</div></div>`; });
   }
 
   // ----- 글쓰기·고치기 -----
   function openCompose(p) {
     const edit = !!p; const admin = S.admin; const cats = COMMUNITY_CATS.filter(c => c !== '공지' || admin || (edit && p.category === '공지'));
-    const d = modal(`<form method="dialog" class="dlg wide"><h3>${edit ? '글 고치기' : '✏️ 새 글 쓰기'}</h3>
+    const d = modal(`<form method="dialog" class="dlg wide"><h3>${edit ? '글 고치기' : '새 글 쓰기'}</h3>
       <label class="f">분류<select name="category">${cats.map(c => `<option value="${esc(c)}"${(edit ? p.category : '자유') === c ? ' selected' : ''}>${CAT_ICON[c]} ${esc(c)} — ${esc(CAT_HINT[c])}</option>`).join('')}</select></label>
       <label class="f">제목<input name="title" maxlength="60" required value="${esc(edit ? p.title : '')}" placeholder="2~60자"></label>
       <label class="f">내용<textarea name="body" rows="10" maxlength="4000" required placeholder="4000자까지 쓸 수 있어요. 웹 주소(https://…)는 눌러서 열 수 있게 보여요.">${esc(edit ? p.body : '')}</textarea><span class="hint" id="ccount">0/4000</span></label>
-      <div class="callout warn small"><span>🔒</span><div class="sp">아이들의 이름·사진·연락처, 저작권이 있는 찬양 가사·교재 본문·이미지는 올리지 마세요. 이 글은 로그인한 모든 계정과 서버 관리자에게 보여요.</div></div>
+      <div class="callout warn small"><div class="sp">아이들의 이름·사진·연락처, 저작권이 있는 찬양 가사·교재 본문·이미지는 올리지 마세요. 이 글은 로그인한 모든 계정과 서버 관리자에게 보여요.</div></div>
       <div class="err"></div><div class="dlg-foot"><button type="button" data-x>취소</button><button class="pri">${edit ? '저장' : '올리기'}</button></div></form>`);
     const f = $('form', d); const ta = f.elements.body; const count = () => { $('#ccount', d).textContent = `${ta.value.length}/4000`; }; ta.oninput = count; count();
     $('[data-x]', d).onclick = () => d.close();
