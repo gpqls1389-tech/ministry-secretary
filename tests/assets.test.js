@@ -45,3 +45,9 @@ test('시작(로딩) 화면: 정중앙 로고와 안내 문구, 앱이 열리면
   assert.ok(html.includes('id="splash"') && html.includes('class="splash-logo"') && html.includes('lp lp8') && html.includes('포네가 소리를 잇기 위해 최적화 작업 중입니다'));
   assert.ok(app.includes("sp.classList.add('done')") && au.includes("getElementById('splash')?.remove()") && css.includes('splash-out') && !au.includes('헬라어로'));
 });
+
+test('간단히 보기·버전 기록·글꼴 목록', () => {
+  const app = text('public/js/app.js'); const css = text('public/style.css');
+  for (const k of ['data-detail', "'ms:detail'", 'function changelogHtml', '자세히 보기 (소수점 버전', 'class="fp-item', 'font-family:${esc(f.stack)}']) assert.ok(app.includes(k), k);
+  assert.ok(css.includes('body:not(.detail) .help'));
+});
