@@ -705,3 +705,44 @@ dialog::backdrop { background:rgba(24,28,36,.4); }
 .more, .more[open] { border:0; padding:0; }
 .home-head + .tip-min { display:none; }
 @media (max-width:860px) { .home-head { align-items:flex-start; gap:10px; } .addmenu > summary { padding:6px 12px; font-size:.9rem; } }
+
+/* ===== 홈: 달력 중심(시안 1+2) =====
+   구성은 밝은 달력 대시보드(왼쪽에 할 일, 오른쪽에 큰 달력, 연한 일정 칩), 부품은 shadcn/ui 식의 흑백·가는 선. 홈에만 적용해 비교해요. */
+.calhome { display:grid; grid-template-columns:300px minmax(0,1fr); grid-template-areas:'rail month' 'below below'; gap:16px; align-items:start; }
+.rail { grid-area:rail; display:grid; gap:16px; min-width:0; } .monthp { grid-area:month; min-width:0; } .below { grid-area:below; display:grid; grid-template-columns:minmax(0,1.35fr) minmax(0,1fr); gap:16px; align-items:start; min-width:0; }
+body[data-view="home"] { --zl:#e4e4e7; --zm:#71717a; --zi:#09090b; --zs:#f4f4f5; background:#f1f4f6; color:var(--zi); }
+body[data-view="home"] #main { max-width:1240px; padding-inline:32px; }
+body[data-view="home"] .home-head .title { font-size:28px; }
+body[data-view="home"] .addmenu > summary { background:#18181b; border-color:#18181b; border-radius:8px; }
+body[data-view="home"] .panel, body[data-view="home"] .lst { background:#fff; border:1px solid var(--zl); border-radius:12px; box-shadow:0 1px 2px rgba(0,0,0,.05); }
+body[data-view="home"] .lst { margin:0; padding:14px 16px; min-width:0; }
+body[data-view="home"] .lh { border-bottom:0; padding-bottom:2px; } body[data-view="home"] .lh h2 { font-size:16px; } body[data-view="home"] .lh .n { font-size:12px; color:var(--zi); background:var(--zs); border-radius:6px; padding:0 7px; align-self:center; }
+body[data-view="home"] .lst .todo + .todo, body[data-view="home"] .care + .care, body[data-view="home"] .bud + .bud { border-top-color:var(--zl); }
+body[data-view="home"] .lst .todo input[type=checkbox] { border-color:#a1a1aa; border-radius:4px; width:17px; height:17px; } body[data-view="home"] .lst .todo input[type=checkbox]:checked { background:#18181b; border-color:#18181b; }
+body[data-view="home"] .lst .todoadd { display:grid; grid-template-columns:minmax(0,1fr) auto; gap:6px; } body[data-view="home"] .lst .todoadd input[name=title] { grid-column:1 / -1; }
+body[data-view="home"] .lst .todoadd input { background:#fff; border:1px solid var(--zl); border-radius:8px; width:100%; }
+body[data-view="home"] .lst .todoadd button { background:#18181b; border-color:#18181b; color:#fff; border-radius:8px; }
+body[data-view="home"] .blank { font-size:.9rem; margin:10px 0; }
+body[data-view="home"] .tag { border:1px solid var(--zl); background:#fff; border-radius:6px; } body[data-view="home"] .tag.bad { background:#fef2f2; border-color:#fecaca; } body[data-view="home"] .tag.warn { background:#fffbeb; border-color:#fde68a; }
+body[data-view="home"] .bar { background:var(--zs); height:6px; } body[data-view="home"] .bar > i { background:#18181b; } body[data-view="home"] .bar.over > i { background:var(--orange); }
+.ph { display:flex; align-items:center; justify-content:space-between; gap:12px; padding:14px 16px; flex-wrap:wrap; } .ph h2 { margin:0; font-size:19px; } .ph p { margin:0; font-size:13px; color:var(--mute); }
+.mgrid { display:grid; grid-template-columns:repeat(7,minmax(0,1fr)); border-top:1px solid #e4e4e7; }
+.mh { padding:8px 0; text-align:center; font-size:12px; font-weight:600; color:#71717a; }
+.mc { min-height:94px; padding:6px; border-top:1px solid #e4e4e7; border-left:1px solid #e4e4e7; cursor:pointer; min-width:0; } .mc:nth-child(7n+1) { border-left:0; }
+.mc:hover { background:#fafafa; } .mc:focus-visible { outline:2px solid var(--accent); outline-offset:-2px; } .mc.out { cursor:default; background:#fafafa; }
+.mc > b { display:inline-grid; place-items:center; min-width:24px; height:24px; border-radius:999px; font-size:13px; font-weight:600; font-variant-numeric:tabular-nums; }
+.mc.sun > b { color:var(--accent); } .mc.today { background:color-mix(in srgb, var(--accent) 6%, #fff); } .mc.today > b { background:var(--accent); color:#fff; }
+.chipev { --c:#52525b; display:block; margin-top:4px; padding:2px 7px; border-radius:6px; font-size:12px; font-weight:600; line-height:1.45; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; background:color-mix(in srgb, var(--c) 13%, #fff); color:color-mix(in srgb, var(--c) 72%, #000); }
+.chipev.dk-toddler { --c:var(--tdl); } .chipev.dk-kid { --c:var(--kid); } .chipev.dk-elem { --c:var(--elm); } .chipev.dk-teen { --c:var(--teen); } .chipev.dk-youth { --c:var(--yth); } .chipev.dk-adult { --c:var(--adl); }
+.mcmore { display:block; margin-top:3px; font-size:11.5px; color:#71717a; }
+.mlegend { display:flex; gap:4px 14px; flex-wrap:wrap; align-items:center; margin:0; padding:10px 16px; border-top:1px solid #e4e4e7; font-size:12.5px; color:#71717a; }
+.mlegend .lg { display:inline-block; width:10px; height:10px; border-radius:3px; margin-right:-9px; background:#52525b; }
+.mlegend .lg.dk-toddler { background:var(--tdl); } .mlegend .lg.dk-kid { background:var(--kid); } .mlegend .lg.dk-elem { background:var(--elm); } .mlegend .lg.dk-teen { background:var(--teen); } .mlegend .lg.dk-youth { background:var(--yth); } .mlegend .lg.dk-adult { background:var(--adl); }
+@media (min-width:861px) { .week { display:none; } }
+@media (max-width:1180px) { .calhome { grid-template-columns:minmax(0,1fr); grid-template-areas:'month' 'rail' 'below'; } .rail { grid-template-columns:repeat(2,minmax(0,1fr)); align-items:start; } }
+@media (max-width:860px) {
+  .monthp { display:none; } .calhome { grid-template-areas:'rail' 'below'; gap:12px; } .rail, .below { grid-template-columns:minmax(0,1fr); gap:12px; }
+  body[data-view="home"] #main { padding-inline:14px; }
+  body[data-view="home"] .week { display:block; background:#fff; border:1px solid var(--zl); border-radius:12px; padding:0 10px; margin-bottom:12px; }
+}
+@media print { .week { display:grid; } .monthp { display:none; } body[data-view="home"] { background:#fff; } }

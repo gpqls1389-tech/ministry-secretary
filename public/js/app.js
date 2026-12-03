@@ -186,6 +186,7 @@ function render() {
   document.body.dataset.theme = UI.dept === 'all' ? 'all' : (Object.hasOwn(DEPT_KINDS, dk(did())) ? dk(did()) : 'all'); // 아동부 노랑 · 중고등부 빨강 · 청년부 파랑 · 전체 초록
   paintBar();
   const V = { home: vHome, plan: vPlan, events: vEvents, event: vEvent, services: vServices, service: vService, worship: vWorship, att: vAtt, sermon: vSermon, shelf: vShelf, schedule: vSchedule, assets: vAssets, asset: vAsset, admin: vAdmin, doc: vDoc, report: vReport, annual: vAnnual, ministry: vMinistry, curricula: vCurricula, curriculum: vCurriculum, resources: vResources, guides: vGuides, season: vSeason, people: vPeople, money: vMoney, settings: vSettings, handover: vHandover, brief: vBrief, community: vCommunity, post: vPost, dm: vDm, chat: vChat, 'login-preview': vLoginPreview }[view] || vHome;
+  document.body.dataset.view = V[view] ? view : 'home'; // 화면별 모양(홈은 달력 중심)
   $('#main').innerHTML = ''; $('#main').classList.toggle('attmode', view === 'att'); V(id ? Number(id) : null); document.body.classList.remove('nav-open');
   $('#crumb').textContent = (NAV.find(n => n[0] === base) || NAV[0])[2] + (UI.dept === 'all' ? '' : ' · ' + (store.dept(did()) || {}).name);
   a11yPass();
@@ -246,6 +247,13 @@ function vHome() {
     return `<div class="${['wday', n === 0 ? 'today' : '', dow(ds) === '일' ? 'sun' : '', list.length ? '' : 'none'].filter(Boolean).join(' ')}" data-day="${ds}" tabindex="0" role="button" aria-label="${md(ds)} 일정 ${list.length}건 보기"><div class="wh"><b>${Number(ds.slice(8))}</b><span>${n === 0 ? '오늘' : dow(ds)}</span></div><div class="wl">${list.slice(0, 3).map(i => `<span class="wev dk-${dk(i.dept_id)}">${esc(i.title)}</span>`).join('')}${list.length > 3 ? `<span class="wmore">${list.length - 3}건 더</span>` : ''}${list.length ? '' : '<span class="wmore">일정 없음</span>'}</div></div>`; }).join('');
   const tasks = H.tasks.slice(0, 6).map(k => { const [c, l] = k.due ? dday(k.due) : ['', '기한 없음']; return `<div class="todo"><input type="checkbox" data-task="${k.id}" aria-label="완료"><div class="sp"><div class="tt">${esc(k.title)}</div><div class="mute small">${esc(k.event.title)}${k.assignee ? ' · ' + esc(k.assignee) : ''}</div></div><span class="tag ${c}">${l}</span></div>`; }).join('');
   const budget = H.budget.map(b => `<div class="bud"><div class="row"><b>${esc(b.dept.name)}</b><span class="${b.budget_remaining < 0 ? 'over' : ''}">${b.budget ? `잔액 ${won(b.budget_remaining)}` : '예산 없음'}</span></div>${barHtml(b.expense, b.budget)}</div>`).join('');
+  // 이번 달 달력(PC). 휴대폰에서는 위의 7일 목록을 보여 준다
+  const ym = t.slice(0, 7); const dim = new Date(Date.UTC(Number(t.slice(0, 4)), month, 0)).getUTCDate(); const lead = (new Date(Date.UTC(Number(t.slice(0, 4)), month - 1, 1)).getUTCDay() + 6) % 7;
+  const monthItems = store.calendar(did(), `${ym}-01`, `${ym}-${pad(dim)}`, { services: true, lessons: false });
+  const cells = Array.from({ length: Math.ceil((lead + dim) / 7) * 7 }, (_, n) => { const d = n - lead + 1; if (d < 1 || d > dim) return '<div class="mc out"></div>';
+    const ds = `${ym}-${pad(d)}`; const list = monthItems.filter(i => i.date <= ds && i.end >= ds);
+    return `<div class="${['mc', ds === t ? 'today' : '', dow(ds) === '일' ? 'sun' : ''].filter(Boolean).join(' ')}" data-day="${ds}" tabindex="0" role="button" aria-label="${month}월 ${d}일 일정 ${list.length}건 보기"><b>${d}</b>${list.slice(0, 2).map(i => `<span class="chipev dk-${dk(i.dept_id)}" title="${esc((i.time ? i.time + ' ' : '') + i.title)}">${esc(i.title)}</span>`).join('')}${list.length > 2 ? `<span class="mcmore">${list.length - 2}건 더</span>` : ''}</div>`; }).join('');
+  const monthHtml = `<section class="panel monthp" aria-label="이번 달 달력"><header class="ph"><div><h2>${Number(t.slice(0, 4))}년 ${month}월</h2><p>날짜를 누르면 그날 일정이 열려요</p></div><button data-go="#plan">일정·계획 열기</button></header><div class="mgrid">${['월', '화', '수', '목', '금', '토', '일'].map(w => `<div class="mh">${w}</div>`).join('')}${cells}</div><p class="mlegend">${store.depts().map(x => `<span class="lg dk-${dk(x.id)}"></span>${esc(x.name)}`).join('')}</p></section>`;
   // 대림절이 가까우면 날짜 아래에 한 줄 링크
   const nowInfo = churchInfo(t); let advStart = null; for (let i = 0; i <= 40; i++) { const d = addDays(t, i); if (churchInfo(d).season === '대림절') { advStart = { d, n: i }; break; } }
   const seasonOn = nowInfo.season === '대림절' || (nowInfo.season === '성탄절' && t <= `${t.slice(0, 4)}-12-25`);
@@ -266,7 +274,7 @@ function vHome() {
   const budgetHtml = `<section class="lst">${head2(`${UI.year}년 예산`, '', '<a data-go="#money">회계 보기</a>')}${budget}<p class="fine">${month}월 지출 ${won(monthExp)} · 올해 ${won(totE)}</p></section>`;
   const mast = `<h1 class="title"><span class="vh">홈 · </span>${Number(t.slice(5, 7))}월 ${Number(t.slice(8))}일 ${dow(t)}요일</h1><p class="sub"><span class="hs">${esc(churchLabel(t))} · </span>${esc(scope)}${overN ? ` · <b style="color:var(--orange)">기한 지난 업무 ${overN}건</b>` : ''}${seasonLink}</p>`;
   page('', '홈', '', `${backupNote}<section class="week" aria-label="오늘부터 7일">${week}</section>
-  <div class="homecols"><div>${todoHtml}${taskHtml}</div><div>${briefHtml}${budgetHtml}</div></div>
+  <div class="calhome"><div class="rail">${todoHtml}${briefHtml}</div>${monthHtml}<div class="below">${taskHtml}${budgetHtml}</div></div>
   ${guide}`, actions);
   $('#main .pagehead').classList.add('home-head'); $('#main .pagehead > div:first-child').innerHTML = mast; // 홈은 제목 자리에 ‘오늘’ 머리글(날짜·부서)을 넣는다
 }
