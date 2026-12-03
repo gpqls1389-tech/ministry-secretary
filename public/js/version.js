@@ -2,13 +2,14 @@
 // 규칙: 사용자가 따로 말하기 전까지는 사이트를 고칠 때마다 번호를 하나씩 올립니다(MB11 → MB11.1 → MB11.2 …).
 //   1) 아래 CHANGELOG 맨 앞에 새 항목을 추가하고  2) VERSION 을 그 항목의 v 와 같게 바꿉니다(테스트가 둘이 같은지 확인합니다).
 // items 는 교사가 읽기 쉬운 짧은 문장으로 씁니다.
-export const VERSION = 'MB12.34';
+export const VERSION = 'MB12.35';
 
 // 데스크톱 프로그램(Windows 설치 파일). 사이트를 고칠 때마다 사이트 버전(MB11.N)과 같은 번호로 올립니다(MB11.5 ↔ 11.5.0).
 // desktop/package.json 의 version 과 같아야 하고, main 에 합쳐지면 GitHub Actions 가 설치 파일을 만들어 Release 로 올립니다(테스트가 세 값이 같은지 확인).
-export const DESKTOP = { version: '12.34.0', file: 'PHONE-Setup.exe', download: 'https://github.com/gpqls1389-tech/ministry-secretary/releases/latest/download/PHONE-Setup.exe', page: 'https://github.com/gpqls1389-tech/ministry-secretary/releases/latest', sizeMB: 116 };
+export const DESKTOP = { version: '12.35.0', macFile: 'PHONE-Mac.dmg', macDownload: 'https://github.com/gpqls1389-tech/ministry-secretary/releases/latest/download/PHONE-Mac.dmg', file: 'PHONE-Setup.exe', download: 'https://github.com/gpqls1389-tech/ministry-secretary/releases/latest/download/PHONE-Setup.exe', page: 'https://github.com/gpqls1389-tech/ministry-secretary/releases/latest', sizeMB: 116 };
 
 export const CHANGELOG = [
+  { v: 'MB12.35', date: '2026-12-03', items: ['Mac용 프로그램 추가(PHONE-Mac.dmg, Intel·Apple 실리콘 겸용). 설정에서 Windows와 Mac을 나눠 내려받아요', '설치 프로그램 12.35.0'] },
   { v: 'MB12.34', date: '2026-12-03', items: ['행정 화면의 그림문자 아이콘을 모두 지움', '추천 서식이 어떤 행사 때문인지 알 수 있게 이유 한 줄은 항상 보이게 함'] },
   { v: 'MB12.33', date: '2026-12-03', items: ['설치 프로그램(Windows) 이름·바로가기·창 제목을 ‘포네’로, 설치 화면에 PHŌNĒ 로고. 설치 파일 이름은 PHONE-Setup.exe', '로그인 상태와 ‘내 컴퓨터에만 저장’ 데이터(내 문서\\목회비서)는 그대로 이어져요', '설치 프로그램 12.33.0'] },
   { v: 'MB12.32', date: '2026-12-03', items: ['쓰지 않는 그림·코드·스타일 정리(설정의 AI 이미지 자리에서 화면에 안 보이는 항목도 뺌)', '옅은 글자의 대비를 높이고, 이름 없던 입력칸에 화면 낭독기용 이름 추가'] },

@@ -15,7 +15,7 @@ const ORIGIN = new URL(BASE).origin;
 const SMOKE = !app.isPackaged && process.env.MB_SMOKE; // 개발 중 시험용(설치본에서는 동작하지 않음)
 
 // 이름이 ‘목회 비서’에서 ‘포네’로 바뀌었어도 로그인 상태·저장해 둔 로그인 정보가 이어지도록 프로그램 데이터 폴더는 예전 자리를 그대로 쓴다.
-app.setPath('userData', path.join(app.getPath('appData'), '목회 비서'));
+if (process.platform === 'win32') app.setPath('userData', path.join(app.getPath('appData'), '목회 비서'));
 app.setAppUserModelId('app.ministry-secretary.desktop');
 if (!app.requestSingleInstanceLock()) { app.quit(); }
 
@@ -59,7 +59,10 @@ function openExternal(url) { try { const u = new URL(url); if (u.protocol === 'h
 
 function buildMenu() {
   const about = () => dialog.showMessageBox(win, { type: 'info', title: '포네', message: '포네 데스크톱', detail: `프로그램 ${app.getVersion()}\n화면과 기능은 사이트(${SITE})를 불러오며, 사이트 버전은 설정 화면에서 볼 수 있어요.\n데이터는 로그인한 계정의 서버에 저장돼요.` });
+  // 맥은 맨 왼쪽에 프로그램 이름 메뉴가 있어야 한다(⌘Q 종료, 가리기 등)
+  const macMenu = process.platform === 'darwin' ? [{ label: app.name, submenu: [{ label: '포네 정보', click: about }, { type: 'separator' }, { role: 'hide', label: '포네 가리기' }, { role: 'hideOthers', label: '다른 것 가리기' }, { role: 'unhide', label: '모두 보기' }, { type: 'separator' }, { role: 'quit', label: '포네 종료' }] }] : [];
   Menu.setApplicationMenu(Menu.buildFromTemplate([
+    ...macMenu,
     { label: '파일', submenu: [{ label: '새로 고침', accelerator: 'CmdOrCtrl+R', click: () => win && win.webContents.reload() }, { type: 'separator' }, { label: '종료', role: 'quit' }] },
     { label: '편집', submenu: [{ role: 'undo', label: '실행 취소' }, { role: 'redo', label: '다시 실행' }, { type: 'separator' }, { role: 'cut', label: '잘라내기' }, { role: 'copy', label: '복사' }, { role: 'paste', label: '붙여넣기' }, { role: 'selectAll', label: '모두 선택' }] },
     { label: '보기', submenu: [{ role: 'zoomIn', label: '확대' }, { role: 'zoomOut', label: '축소' }, { role: 'resetZoom', label: '원래 크기' }, { type: 'separator' }, { role: 'togglefullscreen', label: '전체 화면' }] },

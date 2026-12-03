@@ -1,14 +1,15 @@
 {
   "name": "mokhoe-biseo-desktop",
   "productName": "포네",
-  "version": "12.34.0",
+  "version": "12.35.0",
   "description": "포네 데스크톱 프로그램(웹 사이트를 앱 창으로 여는 껍데기)",
   "main": "main.js",
   "private": true,
   "author": "gpqls1389-tech",
   "scripts": {
     "start": "electron .",
-    "dist": "electron-builder --win nsis --x64 --publish never"
+    "dist": "electron-builder --win nsis --x64 --publish never",
+    "dist:mac": "electron-builder --mac dmg --universal --publish never"
   },
   "devDependencies": {
     "electron": "45.2.3",
@@ -21,6 +22,15 @@
     "directories": { "output": "dist", "buildResources": "build" },
     "files": ["main.js", "preload.js", "localdata.js", "offline.html", "package.json"],
     "asar": true,
+    "mac": {
+      "target": [{ "target": "dmg", "arch": ["universal"] }],
+      "icon": "build/icon-mac.png",
+      "category": "public.app-category.productivity",
+      "artifactName": "PHONE-Mac.${ext}",
+      "identity": "-",
+      "hardenedRuntime": false,
+      "gatekeeperAssess": false
+    },
     "win": {
       "target": [{ "target": "nsis", "arch": ["x64"] }],
       "icon": "build/icon.ico",

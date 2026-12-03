@@ -836,3 +836,6 @@ html:not(.splash-on) #splash { display:none; } /* 처음 로그인할 때는 로
 /* 글자 대비(옅은 글자도 읽히게) */
 :root { --faint:#5f6456; --orange:#9f2d21; --red:#9a3d00; }
 .att .n .mk { color:var(--faint); } .strip .warn .v, .sc.warn .v, .att .lo { color:var(--orange); }
+/* 내려받기: Windows 와 Mac 을 나란히 */
+.dlgrid { display:grid; grid-template-columns:repeat(auto-fit,minmax(260px,1fr)); gap:12px; align-items:start; margin:8px 0; }
+.dlbox { border:1px solid var(--line); border-radius:12px; padding:14px 16px; background:var(--raised); min-width:0; } .dlbox h4 { margin:0; font-size:1.05rem; } .dlbox > p { margin:2px 0 10px; } .dlbox .btnlike { display:block; text-align:center; overflow-wrap:anywhere; } .dlbox .callout { margin-top:10px; font-size:.88rem; }

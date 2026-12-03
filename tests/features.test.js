@@ -462,3 +462,12 @@ test('버전 연동: 사이트 MB주.N = 설치 프로그램 주.N.0, 할 일(�
   const bad = JSON.parse(s.exportJson()); bad.todos[0].time = '99:99'; assert.throws(() => validateState(bad)); const old = JSON.parse(s.exportJson()); delete old.todos; validateState(old); // 예전 백업(할 일 없음)도 읽힘
   assert.deepEqual(kstNow(Date.UTC(2026, 10, 10, 15, 30)), { date: '2026-11-11', time: '00:30' }); // UTC 15:30 = 한국 다음 날 00:30
 });
+
+test('맥 프로그램: dmg 설정·자동 빌드·내려받기 주소가 서로 맞는다', async () => {
+  const rd = p => fs.readFileSync(new URL('../' + p, import.meta.url), 'utf8'); const pkg = JSON.parse(rd('desktop/package.json')); const wf = rd('.github/workflows/desktop-release.yml'); const app = rd('public/js/app.js');
+  const { DESKTOP } = await import('../public/js/version.js');
+  assert.equal(pkg.build.mac.artifactName.replace('${ext}', 'dmg'), DESKTOP.macFile); assert.ok(DESKTOP.macDownload.endsWith('/' + DESKTOP.macFile)); assert.equal(pkg.build.mac.identity, '-');
+  assert.ok(fs.existsSync(new URL('../desktop/' + pkg.build.mac.icon, import.meta.url))); assert.match(pkg.scripts['dist:mac'], /--mac dmg --universal/);
+  assert.ok(wf.includes('runs-on: macos-latest') && wf.includes('needs: build') && wf.includes('PHONE-Mac.dmg'));
+  assert.ok(app.includes('data-os="win"') && app.includes('data-os="mac"') && app.includes('DESKTOP.macDownload'));
+});
