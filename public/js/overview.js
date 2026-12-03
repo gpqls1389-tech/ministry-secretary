@@ -155,9 +155,9 @@ export function summary(store, t = store.today(), rows = deptRows(store, t)) {
 }
 
 // ----- 통합 일정 -----
-export const CAL_TYPES = [['service', '예배'], ['event', '행사'], ['schedule', '회의·일정'], ['task', '업무 마감']];
+export const CAL_TYPES = [['service', '예배'], ['event', '행사'], ['schedule', '회의·일정'], ['task', '업무 마감'], ['birthday', '생일']];
 export function calendarItems(store, from, to, { depts = null, types = null, t = store.today() } = {}) {
-  const items = store.calendar(null, from, to, { services: true, lessons: false });
+  const items = store.calendar(null, from, to, { services: true, lessons: false, birthdays: true });
   for (const k of openTasks(store, t)) if (k.due && k.due >= from && k.due <= to) items.push({ type: 'task', id: k.id, eventId: k.event_id, date: k.due, end: k.due, title: k.title, dept_id: k.dept_id });
   return items.filter(i => (!depts || !depts.size || depts.has(i.dept_id)) && (!types || !types.size || types.has(i.type)))
     .sort((a, b) => a.date.localeCompare(b.date) || String(a.time || '99').localeCompare(String(b.time || '99')));
@@ -169,7 +169,7 @@ const words = v => String(v || '').split(/[,·/]/).map(x => x.replace(/\s+/g, ''
 const minutes = v => (/^\d\d?:\d\d/.test(v || '') ? Number(v.split(':')[0]) * 60 + Number(v.split(':')[1].slice(0, 2)) : null);
 export function conflicts(dayItems, supplies = []) {
   const goods = new Map(); for (const x of supplies) { if (!goods.has(x.event_id)) goods.set(x.event_id, new Set()); goods.get(x.event_id).add(words(x.name).join('')); }
-  const list = dayItems.filter(i => i.type !== 'task'); const conflict = new Map(); const concurrent = new Set(); const pairs = [];
+  const list = dayItems.filter(i => i.type !== 'task' && i.type !== 'birthday'); const conflict = new Map(); const concurrent = new Set(); const pairs = [];
   for (let a = 0; a < list.length; a++) for (let b = a + 1; b < list.length; b++) {
     const x = list[a], y = list[b]; const mx = minutes(x.time), my = minutes(y.time);
     const allDay = x.type === 'event' || y.type === 'event'; const together = allDay || (mx !== null && my !== null && Math.abs(mx - my) < 60);

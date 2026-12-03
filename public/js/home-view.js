@@ -47,13 +47,13 @@ export function makeHome(ctx) {
     const services = store.services(did()); const todays = servicesOn(services, t);
     // 달력 계산은 한 번만: 이번 달 + 앞으로 7일을 함께 가져와 나눠 쓴다
     const dim = new Date(Date.UTC(year, month, 0)).getUTCDate(); const monthEnd = `${ym}-${pad(dim)}`; const weekEnd = addDays(t, 6);
-    const items = store.calendar(did(), `${ym}-01`, weekEnd > monthEnd ? weekEnd : monthEnd, { services: true, lessons: false });
+    const items = store.calendar(did(), `${ym}-01`, weekEnd > monthEnd ? weekEnd : monthEnd, { services: true, lessons: false, birthdays: true });
     const onDay = ds => items.filter(i => i.date <= ds && i.end >= ds);
     const { urgent, check } = splitBriefing(store.briefing(did(), t));
     const care = careContacts(store, did(), t);
 
     // ③ 오늘 일정 + 급한 일
-    const sched = onDay(t).filter(i => i.type !== 'service').map(i => `<a class="care" href="#${i.type}/${i.id}"><i aria-hidden="true"></i><span><b>${esc(i.title)}</b><small>${[i.time, i.type === 'event' ? '행사' : i.kind || '일정'].filter(Boolean).map(esc).join(' · ')}</small></span></a>`);
+    const sched = onDay(t).filter(i => i.type !== 'service').map(i => `<a class="care" ${i.type === 'birthday' ? `data-act="personCard" data-id="${i.id}"` : `href="#${i.type}/${i.id}"`}><i aria-hidden="true"></i><span><b>${esc(i.title)}</b><small>${[i.time, i.type === 'event' ? '행사' : i.kind || '일정'].filter(Boolean).map(esc).join(' · ')}</small></span></a>`);
     const urg = urgent.map(c => `<a class="care p${c.pri}" href="#${c.go}"><i aria-hidden="true"></i><span><b>${esc(c.title)}</b><small>${esc(c.reason)}${c.detail ? ' · ' + esc(c.detail) : ''}</small></span><em class="tag bad">급함</em></a>`);
 
     const todoHtml = todoSection();

@@ -4,7 +4,7 @@ import { DEFAULT_CHECKS, MAX_CHECKS, NEWCOMER_STEPS, AWAY_REASONS, AWAY_EVERY, E
 import { LESSON_KEYS, FIELD_MAX, MAX_LESSONS, MAX_CURRICULA, CURRICULUM_PRESETS, PICK_PRESETS, blankLessons, cleanLesson, sundaysBetween, lessonLabel } from './curriculum.js';
 import { churchYear, EVENT_TEMPLATES, eventTaskDue, seasonTemplates, MONTH_THEMES, repeatDates, MAX_REPEAT, SCHEDULE_TYPES, VISIT_TYPES, ASSET_CATEGORIES, ASSET_STATUS } from './templates.js';
 import { HANDOVER_FIELDS, HANDOVER_META, HANDOVER_MAX } from './handover.js';
-import { cleanInfo, mainPhone } from './people.js';
+import { cleanInfo, mainPhone, birthdayDate, parseBirth } from './people.js';
 import { formByKey, blankValues, PRIVACY_ROWS } from './admin.js';
 import { cleanOrder, orderText } from './order.js';
 import { cleanSermon, SERMON_MAX, afterLine, sermonDate } from './sermon.js';
@@ -219,12 +219,14 @@ export function createStore(storage, today = kstToday) {
 
     // ----- 일정·홈 -----
     // 공과: 예배를 함께 보면 예배 항목에 공과 이름(lesson)을 붙이고, 예배를 숨기면 공과만 따로 보여 준다(type 'lesson', id는 예배 id).
-    calendar(deptId, from, to, { services = true, lessons = true } = {}) {
+    calendar(deptId, from, to, { services = true, lessons = true, birthdays = false } = {}) {
       const out = []; const les = s => (s.lesson ? lessonLabel(s.lesson) : s.lesson_hold ? '공과 쉼' : '');
       for (const s of (S.schedules || [])) if ((!deptId || s.dept_id === deptId || s.dept_id === 0) && (s.end || s.date) >= from && s.date <= to) out.push({ type: 'schedule', id: s.id, date: s.date, end: s.end || s.date, title: s.title, time: s.time, dept_id: s.dept_id, kind: s.type, place: s.place, owner: s.owner, color: s.color || '' });
       if (services) for (const s of S.services) if ((!deptId || s.dept_id === deptId) && s.date >= from && s.date <= to) out.push({ type: 'service', id: s.id, date: s.date, end: s.date, title: s.title, time: s.time, dept_id: s.dept_id, lesson: lessons ? les(s) : '', place: s.place, owner: s.leader });
       if (!services && lessons) for (const s of S.services) if ((!deptId || s.dept_id === deptId) && s.date >= from && s.date <= to && (s.lesson || s.lesson_hold)) out.push({ type: 'lesson', id: s.id, date: s.date, end: s.date, title: les(s), time: s.time, dept_id: s.dept_id, hold: !s.lesson, cname: s.lesson ? s.lesson.cname : '' });
       for (const e of S.events) if ((!deptId || e.dept_id === deptId) && e.end_date >= from && e.start_date <= to && e.status !== 'cancelled') out.push({ type: 'event', id: e.id, date: e.start_date, end: e.end_date, title: e.title, dept_id: e.dept_id, place: e.place, owner: e.owner, color: e.color || '' });
+      if (birthdays) { const seen = new Set(); for (const p of S.people) { const b = p.info && p.info.birth; if (!b || (p.status !== 'active' && p.status !== 'away') || (deptId && p.dept_id !== deptId)) continue; const who = p.member_id || p.id; if (seen.has(who)) continue; seen.add(who);
+        for (let y = Number(from.slice(0, 4)); y <= Number(to.slice(0, 4)); y++) { const d = birthdayDate(b, y); if (d && d >= from && d <= to && d >= b) out.push({ type: 'birthday', id: p.id, date: d, end: d, title: `${p.name} 생일`, dept_id: p.dept_id, kind: '생일', color: 'pink' }); } } }
       return out.sort((a, b) => a.date.localeCompare(b.date) || (a.time || '').localeCompare(b.time || ''));
     },
     weekRange(t = today()) { const dow = new Date(t + 'T00:00:00Z').getUTCDay(); const mon = addDays(t, -((dow + 6) % 7)); return [mon, addDays(mon, 6)]; },
@@ -324,7 +326,7 @@ export function createStore(storage, today = kstToday) {
     addPerson(p) {
       const info = p.info ? cleanInfo(p.info, m => { throw new ValidationError(m); }) : {}; // 틀린 값이면 아무것도 저장하지 않는다
       const name = reqText(p.name, '이름'); const id = nid();
-      S.people.push({ id, ...(Object.keys(info).length ? { info } : {}), name, kind: ['child', 'teen', 'youth', 'adult', 'teacher', 'volunteer'].includes(p.kind) ? p.kind : 'child', dept_id: Number(p.dept_id) || null, class_name: p.class_name || '', birth_year: p.birth_year ? Number(p.birth_year) : null, status: 'active' }); save(); return id;
+      S.people.push({ id, ...(Object.keys(info).length ? { info } : {}), name, kind: ['child', 'teen', 'youth', 'adult', 'teacher', 'volunteer'].includes(p.kind) ? p.kind : 'child', dept_id: Number(p.dept_id) || null, class_name: p.class_name || '', birth_year: p.birth_year ? Number(p.birth_year) : info.birth ? Number(info.birth.slice(0, 4)) : null, status: 'active' }); save(); return id;
     },
     // 명단 한꺼번에 등록: 먼저 검사만 하고(planPeopleImport) 사용자가 확인한 뒤 한 번에 저장한다(addPeopleBulk).
     // rows: [{ name, kind, dept, class_name, birth_year }] (kind는 아동/청년/교사/봉사자, dept는 부서 이름. 비우면 기본값)
@@ -338,13 +340,14 @@ export function createStore(storage, today = kstToday) {
         if (name.length > 40) { errors.push({ line, msg: `이름이 너무 길어요(${name.slice(0, 8)}…).` }); return; }
         const kindTxt = String(r.kind || '').trim(); const kind = kindTxt ? KINDS[kindTxt] : (['youth', 'adult'].includes(api.deptKind(defaultDeptId)) ? api.deptKind(defaultDeptId) : 'child'); if (!kind) { errors.push({ line, msg: `‘${kindTxt}’은(는) 알 수 없는 구분이에요(아동/청년/교사/봉사자).` }); return; }
         const dtxt = String(r.dept || '').trim(); const d = dtxt ? S.depts.find(x => x.name === dtxt) : dept(defaultDeptId); if (!d) { errors.push({ line, msg: `‘${dtxt}’ 부서를 찾을 수 없어요(${S.depts.map(x => x.name).join('/')}).` }); return; }
-        const byTxt = String(r.birth_year || '').trim(); const by = byTxt ? Number(byTxt) : null; if (byTxt && (!Number.isInteger(by) || by < 1900 || by > 2100)) { errors.push({ line, msg: `출생년도 ‘${byTxt}’이(가) 올바르지 않아요(예: 2016).` }); return; }
-        const p = { name, kind, dept_id: d.id, class_name: String(r.class_name || '').trim().slice(0, 30), birth_year: by };
+        const birth = parseBirth(r.birth); if (birth === null) { errors.push({ line, msg: `생일 ‘${String(r.birth).trim()}’은(는) 2018-03-05처럼 적어 주세요.` }); return; }
+        const byTxt = String(r.birth_year || '').trim() || birth.slice(0, 4); const by = byTxt ? Number(byTxt) : null; if (byTxt && (!Number.isInteger(by) || by < 1900 || by > 2100)) { errors.push({ line, msg: `출생년도 ‘${byTxt}’이(가) 올바르지 않아요(예: 2016).` }); return; }
+        const p = { name, kind, dept_id: d.id, class_name: String(r.class_name || '').trim().slice(0, 30), birth_year: by, ...(birth ? { info: { birth } } : {}) };
         if (have.has(key(p)) || seen.has(key(p))) { dup.push({ line, name }); return; } seen.add(key(p)); ok.push(p);
       });
       return { ok, dup, errors };
     },
-    addPeopleBulk(list) { for (const p of list) S.people.push({ id: nid(), name: reqText(p.name, '이름'), kind: p.kind, dept_id: p.dept_id, class_name: p.class_name || '', birth_year: p.birth_year || null, status: 'active' }); save(); return list.length; },
+    addPeopleBulk(list) { for (const p of list) S.people.push({ id: nid(), ...(p.info && p.info.birth ? { info: { birth: p.info.birth } } : {}), name: reqText(p.name, '이름'), kind: p.kind, dept_id: p.dept_id, class_name: p.class_name || '', birth_year: p.birth_year || null, status: 'active' }); save(); return list.length; },
     // 여러 명을 한 번에 이동(className이 비어 있으면 반·조는 그대로)·명단 제외/복귀
     movePeople(ids, deptId, className) {
       if (!dept(deptId)) throw new ValidationError('부서를 선택하세요.'); const set = new Set(ids); let n = 0;
@@ -1114,7 +1117,7 @@ export function createStore(storage, today = kstToday) {
 
     // ----- 수정·삭제 보강 -----
     // 상세 정보(연락처·주소·보호자·건강 메모 등): 빈 칸은 지운다
-    setPersonInfo(id, info) { const x = person(id); if (!x) throw new ValidationError('사람을 찾을 수 없습니다.'); const v = cleanInfo(info, m => { throw new ValidationError(m); }); if (Object.keys(v).length) x.info = v; else delete x.info; save(); return v; },
+    setPersonInfo(id, info) { const x = person(id); if (!x) throw new ValidationError('사람을 찾을 수 없습니다.'); const v = cleanInfo(info, m => { throw new ValidationError(m); }); if (Object.keys(v).length) x.info = v; else delete x.info; if (v.birth && !x.birth_year) x.birth_year = Number(v.birth.slice(0, 4)); save(); return v; },
     updatePerson(id, p) {
       const x = person(id); if (!x) throw new ValidationError('사람을 찾을 수 없습니다.');
       x.name = reqText(p.name, '이름'); x.kind = ['child', 'teen', 'youth', 'adult', 'teacher', 'volunteer'].includes(p.kind) ? p.kind : x.kind;

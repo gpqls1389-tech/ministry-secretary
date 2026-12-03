@@ -11,7 +11,7 @@ const mem = () => { const m = new Map(); return { getItem: k => (m.has(k) ? m.ge
 
 test('MB12.25 달력 날짜 팝업: 날짜 칸 클릭·키보드, 항목 클릭은 상세로, 그 날짜로 일정·예배·행사 추가', () => {
   const app = text('js/app.js'); const css = text('style.css');
-  for (const k of ['data-day="${ds}" tabindex="0" role="button"', 'function openDay', "if ((el = t.closest('[data-day]'))) { openDay(el.dataset.day); return; }", '[data-day][tabindex]', "scheduleForm({ date: ds })", "serviceForm({ date: ds })", "eventForm({ start_date: ds, end_date: ds })", "{ services: true, lessons: false }"]) assert.ok(app.includes(k), k);
+  for (const k of ['data-day="${ds}" tabindex="0" role="button"', 'function openDay', "if ((el = t.closest('[data-day]'))) { openDay(el.dataset.day); return; }", '[data-day][tabindex]', "scheduleForm({ date: ds })", "serviceForm({ date: ds })", "eventForm({ start_date: ds, end_date: ds })", "{ services: true, lessons: false, birthdays: true }"]) assert.ok(app.includes(k), k);
   assert.ok(app.indexOf("t.closest('[data-open]')") < app.indexOf("t.closest('[data-day]')"), '일정 항목을 누르면 팝업이 아니라 상세로 간다');
   for (const k of ['.cal .dayc', '.daypop', '.dayitem']) assert.ok(css.includes(k), k);
 });
