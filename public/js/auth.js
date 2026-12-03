@@ -144,13 +144,14 @@ const LOGO = `<svg class="auth-logo" viewBox="0 0 1000 1100" role="img" aria-lab
 function showLogin(signupOpen, { preview = false, quick = null } = {}) {
   document.body.dataset.theme = 'all'; // 로그인 화면은 항상 기본(진한 초록) 색
   return new Promise(resolve => {
+    document.getElementById('splash')?.remove(); // 로그인이 필요하면 시작(로딩) 화면은 바로 걷는다(로그인 화면에 같은 등장 효과가 있다)
     document.getElementById('auth')?.remove();
     const el = document.createElement('div'); el.id = 'auth'; document.body.appendChild(el); let tab = quick ? 'quick' : 'login'; const cred = desktopCred();
     let intro = true; // 로고 등장 효과는 화면을 처음 열 때만(탭을 바꿀 때는 다시 재생하지 않는다)
     const draw = (err = '') => {
       el.innerHTML = `<div class="auth-wrap">
         <section class="auth-hero${intro ? ' intro' : ''}">
-          <p class="auth-say"><span>포네(헬라어로)는 사역자를 돕는 사이트입니다.</span> <span>사역자의 행정을 함께 도와 더 나은 교회를 만들어갑니다.</span></p>
+          <p class="auth-say"><span>포네는 사역자를 돕는 사이트입니다.</span> <span>사역자의 행정을 함께 도와 더 나은 교회를 만들어갑니다.</span></p>
           ${LOGO}
         </section>
         <section class="auth-pane">
