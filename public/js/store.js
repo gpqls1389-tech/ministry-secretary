@@ -287,8 +287,9 @@ export function createStore(storage, today = kstToday) {
 
     // ----- 인원 -----
     addPerson(p) {
-      const id = nid();
-      S.people.push({ id, name: reqText(p.name, '이름'), kind: ['child', 'teen', 'youth', 'adult', 'teacher', 'volunteer'].includes(p.kind) ? p.kind : 'child', dept_id: Number(p.dept_id) || null, class_name: p.class_name || '', birth_year: p.birth_year ? Number(p.birth_year) : null, status: 'active' }); save(); return id;
+      const info = p.info ? cleanInfo(p.info, m => { throw new ValidationError(m); }) : {}; // 틀린 값이면 아무것도 저장하지 않는다
+      const name = reqText(p.name, '이름'); const id = nid();
+      S.people.push({ id, ...(Object.keys(info).length ? { info } : {}), name, kind: ['child', 'teen', 'youth', 'adult', 'teacher', 'volunteer'].includes(p.kind) ? p.kind : 'child', dept_id: Number(p.dept_id) || null, class_name: p.class_name || '', birth_year: p.birth_year ? Number(p.birth_year) : null, status: 'active' }); save(); return id;
     },
     // 명단 한꺼번에 등록: 먼저 검사만 하고(planPeopleImport) 사용자가 확인한 뒤 한 번에 저장한다(addPeopleBulk).
     // rows: [{ name, kind, dept, class_name, birth_year }] (kind는 아동/청년/교사/봉사자, dept는 부서 이름. 비우면 기본값)

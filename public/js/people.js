@@ -9,12 +9,14 @@ export const INFO_FIELDS = [
   { k: 'role', label: '직분·맡은 일', group: '기본', type: 'text', max: 40 },
   { k: 'family', label: '가족·교회 등록 가족', group: '기본', type: 'text', max: 80 },
   { k: 'baptism', label: '세례·입교', group: '기본', type: 'text', max: 40 },
+  { k: 'church_reg', label: '교회 등록', group: '기본', type: 'check', max: 4 },
   { k: 'guardian', label: '보호자 이름', group: '보호자', type: 'text', max: 20 },
   { k: 'guardian_rel', label: '관계', group: '보호자', type: 'text', max: 10 },
   { k: 'guardian_phone', label: '보호자 연락처', group: '보호자', type: 'tel', max: 20 },
   { k: 'guardian2_phone', label: '비상 연락처(다른 보호자)', group: '보호자', type: 'tel', max: 40 },
   { k: 'health', label: '알레르기·건강 주의', group: '돌봄', type: 'area', max: 200, sensitive: true },
   { k: 'care', label: '돌봄 메모(가정 사정 등)', group: '돌봄', type: 'area', max: 300, sensitive: true },
+  { k: 'memo', label: '비고', group: '기타', type: 'area', max: 300 },
   { k: 'consent', label: '개인정보 수집 동의', group: '동의', type: 'text', max: 60, hint: '예: 2026-03-01 보호자 서면 동의(교육부 보관)' },
 ];
 export const INFO_KEYS = INFO_FIELDS.map(f => f.k);
@@ -23,7 +25,9 @@ const TEL = /^[0-9+\-() ,/]*$/;
 export function cleanInfo(info = {}, onError = m => { throw new Error(m); }) {
   const out = {};
   for (const f of INFO_FIELDS) {
-    const v = String(info[f.k] ?? '').trim().slice(0, f.max); if (!v) continue;
+    let v = String(info[f.k] ?? '').trim().slice(0, f.max);
+    if (f.type === 'check') v = /^(등록|on|true|1|예|o|○)$/i.test(v) ? '등록' : ''; // 체크 항목은 ‘등록’ 또는 빈 칸
+    if (!v) continue;
     if (f.type === 'tel' && !TEL.test(v)) onError(`${f.label}에는 숫자와 - 만 적어 주세요.`);
     if (f.type === 'date' && !/^\d{4}-\d{2}-\d{2}$/.test(v)) onError(`${f.label}은 YYYY-MM-DD 형식으로 적어 주세요.`);
     if (f.type === 'email' && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(v)) onError(`${f.label} 형식이 올바르지 않아요.`);
