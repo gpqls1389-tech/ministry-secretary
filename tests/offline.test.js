@@ -37,7 +37,7 @@ async function loadSw({ online = true, files = {} } = {}) {
 
 test('서비스 워커: 인터넷이 되면 최신을 받아 저장하고, 끊기면 저장해 둔 것을 쓰며, /api는 건드리지 않는다', async () => {
   const files = { '/precache.json': ['index.html', 'js/app.js', 'missing-file.js'], '/index.html': 'INDEX', '/js/app.js': 'APP-v1', '/style.css': 'CSS', '/fonts/a.woff2': 'FONT' };
-  const sw = await loadSw({ files }); const events = []; const waits = []; await sw.handlers.install({ waitUntil: p => waits.push(p) }); await Promise.all(waits); assert.ok([...sw.caches.get('ms-shell-v2').keys()].includes('/index.html'), '설치할 때 미리 저장(없는 파일이 있어도 설치는 계속)');
+  const sw = await loadSw({ files }); const events = []; const waits = []; await sw.handlers.install({ waitUntil: p => waits.push(p) }); await Promise.all(waits); assert.ok([...sw.caches.get('ms-shell-v3').keys()].includes('/index.html'), '설치할 때 미리 저장(없는 파일이 있어도 설치는 계속)');
   assert.equal(await sw.fire('/api/state'), 'passthrough', '/api 통과'); assert.equal(await sw.fire('/x', 'cors', 'POST'), 'passthrough', 'POST 통과'); assert.equal(await sw.fire('/sw.js'), 'passthrough');
   assert.equal((await sw.fire('/js/app.js')).body, 'APP-v1', '온라인: 네트워크에서');
   files['/js/app.js'] = 'APP-v2'; assert.equal((await sw.fire('/js/app.js')).body, 'APP-v2', '온라인이면 항상 최신');
@@ -77,4 +77,22 @@ test('서비스 워커: 넘겨진 응답은 새 응답으로 바꿔 저장하고
   seen.length = 0; let p; handlers.fetch({ request: { url: 'https://x.test/', method: 'GET', mode: 'navigate' }, respondWith: x => { p = x; } }); assert.equal((await p).body, 'PAGE');
   assert.equal(seen[0], 'https://x.test/', '화면 열기는 요청 객체가 아니라 주소로 받는다');
   assert.ok(fs.readFileSync(path.join(PUB, '..', 'desktop', 'main.js'), 'utf8').includes('app.userAgentFallback'));
+});
+
+test('서비스 워커(MB12.43): 저장소가 멈춰도 화면 파일은 네트워크에서 바로 연다', async () => {
+  const handlers = {}; const never = () => new Promise(() => {});
+  class Req { constructor(u) { this.url = new URL(u.url || u, 'https://x.test/').href; this.method = 'GET'; } }
+  const res = { ok: true, type: 'basic', redirected: false, body: 'PAGE', clone() { return this; } };
+  const run = async (caches, fetch, url, mode) => {
+    const ctx = vm.createContext({ self: { addEventListener: (t, f) => { handlers[t] = f; }, location: { origin: 'https://x.test' } }, caches, fetch, Request: Req, URL, Promise, setTimeout: (f, ms) => setTimeout(f, ms / 100), clearTimeout });
+    vm.runInContext(fs.readFileSync(path.join(PUB, 'sw.js'), 'utf8'), ctx);
+    let p; handlers.fetch({ request: { url, method: 'GET', mode }, respondWith: x => { p = x; }, waitUntil: () => {} });
+    return Promise.race([p, new Promise((_, no) => setTimeout(() => no(new Error('멈춤')), 1000))]);
+  };
+  const online = async () => res;
+  assert.equal((await run({ open: never }, online, 'https://x.test/', 'navigate')).body, 'PAGE', '저장소를 못 열어도 응답');
+  assert.equal((await run({ open: async () => ({ put: never, match: never }) }, online, 'https://x.test/style.css', 'no-cors')).body, 'PAGE', '저장이 끝나지 않아도 응답');
+  assert.equal((await run({ open: never }, online, 'https://x.test/fonts/a.css', 'no-cors')).body, 'PAGE', '글꼴도 저장본을 오래 기다리지 않는다');
+  const slow = () => new Promise(ok => setTimeout(() => ok(res), 200));
+  assert.equal((await run({ open: async () => ({ put: async () => {}, match: async () => undefined }) }, slow, 'https://x.test/js/a.js', 'cors')).body, 'PAGE', '저장본이 없으면 느린 네트워크를 끝까지 기다린다');
 });
