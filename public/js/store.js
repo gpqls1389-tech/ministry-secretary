@@ -100,9 +100,15 @@ export function normalizeState(j) {
 }
 
 export function createStore(storage, today = kstToday) {
-  let S = null;
+  let S = null; let rev = 0; let attCache = null;
+  // 출석 기록 색인(예배 → 사람 → 기록). 저장할 때마다(rev) 다시 만들어, 화면마다 전체 기록을 거듭 훑지 않는다.
+  const attIndex = () => {
+    if (!attCache || attCache.S !== S || attCache.rev !== rev || attCache.len !== S.attendance.length) { const m = new Map(); for (const a of S.attendance) { let x = m.get(a.service_id); if (!x) m.set(a.service_id, (x = new Map())); x.set(a.person_id, a); } attCache = { S, rev, len: S.attendance.length, m }; }
+    return attCache.m;
+  };
   const save = () => { // 저장이 막히거나 공간이 부족하면 조용히 넘어가지 않고 알린다
     if (loadError) throw new ValidationError('저장된 데이터를 읽지 못해 저장을 멈췄어요(원본은 그대로예요). 복구 화면에서 먼저 해결해 주세요.');
+    rev++;
     try { storage.setItem(KEY, JSON.stringify(S)); }
     catch { throw new ValidationError('저장 공간이 부족하거나 브라우저가 저장을 막아 저장하지 못했습니다. 지금 설정에서 ‘내보내기’로 백업해 두세요.'); }
   };
@@ -503,13 +509,22 @@ export function createStore(storage, today = kstToday) {
       const p = person(personId); const a = S.attendance.find(x => x.service_id === serviceId && x.person_id === personId);
       if (a) a.present = !!present; else S.attendance.push({ service_id: serviceId, person_id: personId, present: !!present, class_at: p.class_name, dept_at: p.dept_id }); save();
     },
-    attendanceCount(serviceId) { const rows = S.attendance.filter(a => a.service_id === serviceId); return { present: rows.filter(a => a.present).length, recorded: rows.length }; },
+    // 여러 사람을 한 번에 기록하고 한 번만 저장한다(전원 출석·출석 마감). onlyUnrecorded면 이미 기록한 사람은 건드리지 않는다.
+    setAttendanceBulk(serviceId, personIds, present, { onlyUnrecorded = false } = {}) {
+      if (!api.service(serviceId)) throw new ValidationError('예배를 찾을 수 없습니다.');
+      const mine = new Map(attIndex().get(serviceId) || []); let n = 0;
+      for (const id of personIds) { const p = person(id); if (!p) throw new ValidationError('사람을 찾을 수 없습니다.'); const a = mine.get(id);
+        if (a) { if (onlyUnrecorded || a.present === !!present) continue; a.present = !!present; } else { const row = { service_id: serviceId, person_id: id, present: !!present, class_at: p.class_name, dept_at: p.dept_id }; S.attendance.push(row); mine.set(id, row); }
+        n++; }
+      if (n) save(); return n;
+    },
+    attendanceCount(serviceId) { let present = 0, recorded = 0; for (const a of (attIndex().get(serviceId) || new Map()).values()) { recorded++; if (a.present) present++; } return { present, recorded }; },
     // 출석부: 행=사람, 열=최근 회차. 부서 이동·명단 제외 후에도 과거 기록이 있는 사람은 포함한다.
     attendanceMatrix(deptId, { last = 8 } = {}) {
       const svcs = S.services.filter(s => s.dept_id === deptId && s.kind === 'regular' && s.date <= today()).sort((a, b) => b.date.localeCompare(a.date)).slice(0, last).reverse(); // 공과 배치로 미리 만든 앞날 예배는 빼고 오늘까지
-      const ids = new Set(svcs.map(s => s.id)); const involved = new Set(S.attendance.filter(a => ids.has(a.service_id)).map(a => a.person_id));
+      const idx = attIndex(); const ids = new Set(svcs.map(s => s.id)); const involved = new Set(S.attendance.filter(a => ids.has(a.service_id)).map(a => a.person_id));
       const rows = S.people.filter(p => (p.dept_id === deptId && p.status === 'active') || involved.has(p.id)).map(p => {
-        const cells = svcs.map(s => { const a = S.attendance.find(x => x.service_id === s.id && x.person_id === p.id); return a ? (a.present ? 1 : 0) : null; });
+        const cells = svcs.map(s => { const m = idx.get(s.id); const a = m && m.get(p.id); return a ? (a.present ? 1 : 0) : null; });
         const rec = cells.filter(c => c !== null); return { person: p, cells, present: rec.filter(c => c === 1).length, rate: rec.length ? Math.round(rec.filter(c => c === 1).length / rec.length * 100) : null, former: !(p.dept_id === deptId && p.status === 'active') };
       }).sort((a, b) => a.person.class_name.localeCompare(b.person.class_name, 'ko') || a.person.name.localeCompare(b.person.name, 'ko'));
       return { services: svcs, rows, totals: svcs.map(s => api.attendanceCount(s.id).present) };

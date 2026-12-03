@@ -90,7 +90,7 @@ function localStorageSafe() {
 
 // 서버에 올리지 못한 변경의 임시 보관(이 기기, 계정별). 서버 저장에 성공하면 지운다.
 const lsRaw = () => { try { return window.localStorage; } catch { return null; } };
-const pendingWrite = v => { const ls = lsRaw(); if (ls && AUTH.user) writePending(ls, AUTH.user.email, v, AUTH.version); };
+const pendingWrite = v => { const ls = lsRaw(); return !!(ls && AUTH.user) && writePending(ls, AUTH.user.email, v, AUTH.version); };
 const pendingClear = () => { const ls = lsRaw(); if (ls && AUTH.user) clearPending(ls, AUTH.user.email); };
 AUTH.discardPending = () => pendingClear();
 
@@ -105,9 +105,9 @@ function makeAdapter(initial, serverStr = initial, startDirty = false) {
       if (dirty && !blocked) { // 저장하는 동안 또 바뀌었으면 바로 다시 올리지 않고 finally에서 간격을 두고 예약한다
         dirty = false; firstDirtyAt = 0; const snap = cache;
         try {
-          const wantSnap = AUTH.snapNext === true; // 비우기·가져오기·덮어쓰기처럼 되돌릴 수 있어야 하는 저장은 서버가 이전 상태를 꼭 보관하게 한다
+          set('syncing'); const wantSnap = AUTH.snapNext === true; // 비우기·가져오기·덮어쓰기처럼 되돌릴 수 있어야 하는 저장은 서버가 이전 상태를 꼭 보관하게 한다
           const r = await req('PUT', '/api/state', wantSnap ? { baseVersion: AUTH.version, state: snap, snap: true } : { baseVersion: AUTH.version, state: snap });
-          AUTH.version = r.version; retry = 0; savedStr = snap; mirror(snap, r.version); if (wantSnap) AUTH.snapNext = false; if (!dirty) { set('saved'); pendingClear(); } else pendingWrite(cache); } // 그 사이 더 바뀌었으면 새 서버 버전을 기준으로 임시 보관을 갱신
+          AUTH.version = r.version; retry = 0; savedStr = snap; mirror(snap, r.version); if (wantSnap) AUTH.snapNext = false; if (!dirty) { set('saved'); pendingClear(); } else set(pendingWrite(cache) ? 'pending' : 'saving'); } // 그 사이 더 바뀌었으면 새 서버 버전을 기준으로 임시 보관을 갱신
         catch (e) {
           dirty = true;
           if (e.status === 409) { blocked = true; set('failed', '다른 기기에서 먼저 저장했어요.'); AUTH.onConflict(e.data.version); return; }
@@ -123,16 +123,21 @@ function makeAdapter(initial, serverStr = initial, startDirty = false) {
   const nowFlush = () => { if (dirty && !inflight && !blocked) flush(); };
   document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden') nowFlush(); });
   window.addEventListener('pagehide', nowFlush); window.addEventListener('online', nowFlush); AUTH.flushNow = nowFlush;
+  window.addEventListener('offline', () => { if (dirty) set('offline', '인터넷에 연결되면 자동으로 저장해요.'); });
+  // ‘다시 시도’: 막힌 저장(다른 기기 충돌·로그인 만료)은 새로고침해야 풀린다(변경은 이 기기에 보관돼 있다)
+  AUTH.retryNow = () => { if (blocked) { location.reload(); return; } retry = 0; dirty = dirty || AUTH.status === 'failed'; clearTimeout(timer); timer = null; flush(); };
+  // 로그아웃처럼 저장이 끝나야 하는 일 앞에서: 바로 올리고 끝날 때까지(최대 ms) 기다린다. 다 올라갔으면 true
+  AUTH.settle = async (ms = 8000) => { const until = Date.now() + ms; while ((dirty || inflight) && !blocked && Date.now() < until) { if (!inflight) await flush(); else await new Promise(r => setTimeout(r, 100)); if (AUTH.status === 'failed' || AUTH.status === 'offline') break; } return !dirty && !inflight; };
   AUTH.mirrorNow = () => mirror(savedStr || cache, AUTH.version); // 오프라인 사용을 방금 켰을 때 바로 복사
   if (startDirty) { dirty = true; firstDirtyAt = Date.now(); timer = setTimeout(flush, 1500); }
-  AUTH.forceSave = async serverVersion => { AUTH.snapNext = true; AUTH.version = serverVersion; blocked = false; dirty = true; set('saving'); await flush(); };
+  AUTH.forceSave = async serverVersion => { AUTH.snapNext = true; AUTH.version = serverVersion; blocked = false; dirty = true; set('syncing'); await flush(); };
   window.addEventListener('beforeunload', e => { if (dirty || inflight || AUTH.status === 'failed') { e.preventDefault(); e.returnValue = ''; } });
   return {
     getItem: k => (k === KEY ? cache : null),
     setItem(k, v) {
       if (k !== KEY) return; cache = v;
       if (v === savedStr && !inflight) { dirty = false; clearTimeout(timer); timer = null; firstDirtyAt = 0; pendingClear(); set('saved'); return; } // 서버와 같은 내용이면 올리지 않는다
-      if (!dirty || !firstDirtyAt) firstDirtyAt = Date.now(); dirty = true; pendingWrite(v); set('saving');
+      if (!dirty || !firstDirtyAt) firstDirtyAt = Date.now(); dirty = true; set(pendingWrite(v) ? 'pending' : 'saving'); // 이 기기에 먼저 보관하고 잠시 뒤 서버로
       clearTimeout(timer); timer = setTimeout(flush, nextDelay(Date.now(), firstDirtyAt)); // 입력이 멈추면 한 번에 저장(계속 고쳐도 30초 안에는 저장)
     }, // 저장 오류는 상태 표시로 알림(동기 오류를 던지지 않음). 서버에 올리기 전까지 이 기기에도 임시 보관
   };
@@ -234,13 +239,19 @@ async function fileStart(ld) {
   document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden') ad.flushSync(); }); window.addEventListener('pagehide', () => ad.flushSync()); window.addEventListener('beforeunload', () => { ad.flushSync(); });
   AUTH.mode = 'local'; AUTH.reason = 'file'; AUTH.user = null; AUTH.filePath = r.path || ''; AUTH.storage = ad; AUTH.fileAdapter = ad; return AUTH;
 }
+// 시작(로딩) 화면에 실제로 하고 있는 일을 알린다(js/splash.js)
+const boot = step => { try { if (typeof window !== 'undefined' && window.mbBoot) window.mbBoot(step); } catch { /* 표시 실패는 무시 */ } };
 export async function initAuth() {
-  await loadImages();
-  { const ld0 = desktopFile(); if (ld0 && lsGet(STORAGE_KEY) === 'file') return fileStart(ld0); } // 이 컴퓨터에만 저장하기로 한 앱은 서버·로그인을 거치지 않는다
+  const images = loadImages(); // 그림 설정은 로그인 확인과 함께 받는다(기다리는 시간을 줄인다)
+  { const ld0 = desktopFile(); if (ld0 && lsGet(STORAGE_KEY) === 'file') { boot('이 컴퓨터의 데이터를 읽는 중'); await images; return fileStart(ld0); } }
+  boot('로그인 확인 중');
+  // 지난번에 로그인해 쓰던 기기는 데이터도 동시에 요청한다(왕복 한 번 절약). 로그인이 풀렸으면 결과를 버린다.
+  const early = lsGet('ms:splash') === '1' ? req('GET', '/api/state').catch(() => null) : null; // 이 컴퓨터에만 저장하기로 한 앱은 서버·로그인을 거치지 않는다
   let me;   try { me = await req('GET', '/api/me'); } catch (e) {
     if (e.offline) { const off = offlineStart(); if (off) return off; } // 인터넷이 없고 오프라인 사용을 켜 둔 기기: 이 기기의 복사본으로 연다
     AUTH.reason = e.missing ? 'api-missing' : 'offline'; AUTH.storage = localStorageSafe(); return AUTH;
   }
+  await images;
   if (!me.configured) { AUTH.reason = 'not-configured'; AUTH.storage = localStorageSafe(); return AUTH; }
   if (!me.user) {
     const r = await showLogin(me.signup, { quick: me.quick });
@@ -251,7 +262,8 @@ export async function initAuth() {
     me = await req('GET', '/api/me');
   }
   AUTH.mode = 'account'; AUTH.user = me.user; AUTH.signup = !!me.signup;
-  const st = await req('GET', '/api/state'); AUTH.version = st.version;
+  boot('사역 데이터를 불러오는 중');
+  const st = (early && await early) || await req('GET', '/api/state'); AUTH.version = st.version;
   let initial = st.state ?? JSON.stringify(emptyState()); // 새 계정은 가상 데이터 없이 빈 상태로 시작
   // 지난번에 서버에 올리지 못한 변경이 이 기기에 남아 있으면: 서버가 그대로면 자동으로 되살리고, 그 사이 다른 기기가 저장했으면 내려받기만 권한다
   let restore = false; const ls = lsRaw(); const pend = ls ? readPending(ls, me.user.email) : null;

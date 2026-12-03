@@ -14,6 +14,11 @@
     money: ic('<rect x="3" y="6" width="18" height="13" rx="1.5"/><path d="M3 10h18M16 15h2"/><path d="M6 6l9-3 1 3"/>'),
     meeting: ic('<path d="M6 3h9l4 4v14H6z"/><path d="M15 3v4h4M9 12h7M9 16h7"/>'),
     sync: ic('<path d="M7 18a4.5 4.5 0 0 1-.5-9 6 6 0 0 1 11.3 1.5A3.8 3.8 0 0 1 17.5 18z"/><path d="M12 11v5m-2-2l2 2 2-2"/>'),
+    // 상태·동작
+    close: ic('<path d="M6 6l12 12M18 6L6 18"/>'),
+    alert: ic('<path d="M12 4l9 16H3z"/><path d="M12 10v4M12 17.2v.3"/>'),
+    help: ic('<circle cx="12" cy="12" r="9"/><path d="M9.5 9.5a2.6 2.6 0 1 1 3.8 2.3c-.9.5-1.3 1-1.3 1.9M12 17v.3"/>'),
+    checkin: ic('<rect x="4" y="4" width="16" height="16" rx="2"/><path d="M8 12.5l2.8 2.8L16.5 9.5"/>'),
     // 사이트(웹) 메뉴용
     ministry: ic('<path d="M12 21v-9"/><path d="M12 12c0-4 3-6 7-6 0 4-3 6-7 6z"/><path d="M12 15c0-3-2.2-5-6-5 0 3 2.2 5 6 5z"/>'),
     admin: ic('<path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/>'),

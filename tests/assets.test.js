@@ -6,9 +6,9 @@ import { IC, APP_ICON, PALETTE } from '../public/js/icons.js';
 const read = p => fs.readFileSync(new URL('../' + p, import.meta.url));
 const text = p => read(p).toString('utf8').replace(/\r\n/g, '\n'); // 윈도우 줄바꿈(CRLF)으로 내려받아도 같게 비교
 
-test('시각 자산: 아이콘 15종은 팔레트 안의 색만 쓰고 대체 글이 있다', () => {
+test('시각 자산: 아이콘 19종은 팔레트 안의 색만 쓰고 대체 글이 있다', () => {
   const allowed = new Set(Object.values(PALETTE).map(c => c.toLowerCase()).concat(['#7a4f10', '#43512e', '#303b23', '#ffffff'])); const colors = s => [...s.matchAll(/#[0-9a-fA-F]{6}\b/g)].map(m => m[0].toLowerCase());
-  assert.equal(Object.keys(IC).length, 15); for (const [k, svg] of Object.entries(IC)) { assert.match(svg, /aria-hidden="true"/, k); assert.ok(!/#[0-9a-f]{6}/i.test(svg), `${k}: 글자색을 따라간다`); }
+  assert.equal(Object.keys(IC).length, 19); for (const [k, svg] of Object.entries(IC)) { assert.match(svg, /aria-hidden="true"/, k); assert.ok(!/#[0-9a-f]{6}/i.test(svg), `${k}: 글자색을 따라간다`); }
   for (const c of colors(APP_ICON)) assert.ok(allowed.has(c), `앱 아이콘 ${c}`);
 });
 
@@ -23,7 +23,7 @@ test('사이트 이미지 파일: 로고·파비콘은 새 앱 아이콘, 절기
 test('화면 연결: 메뉴는 icons.js의 아이콘, 홈은 7일 흐름, 강조색은 전례 색, 휴대폰 아래 탭', () => {
   const app = text('public/js/app.js'); const html = text('public/index.html'); const man = text('public/manifest.webmanifest'); const css = text('public/style.css');
   assert.ok(app.includes("import { IC } from './icons.js'") && app.includes('IC[NAV_ICON[k] || k]'), '메뉴 아이콘 연결');
-  assert.ok(app.includes('class="week"') && app.includes('data-day="${ds}"') && app.includes('href="#season"'), '홈의 7일 흐름과 절기 링크');
+  const home = text('public/js/home-view.js'); assert.ok(home.includes('class="week"') && home.includes('data-day="${ds}"') && home.includes('href="#season"'), '홈의 7일 흐름과 절기 링크');
   assert.ok(app.includes('document.body.dataset.litu = i.color') && css.includes('body[data-litu="보라"]'), '전례 색이 강조색');
   assert.ok(html.includes('id="tabbar"') && app.includes('function paintTabs') && css.includes('#tabbar'), '아래 탭');
   assert.ok(html.includes('content="#43512e"') && man.includes('"theme_color": "#43512e"'));
@@ -39,7 +39,7 @@ test('로그인 화면: 소개 문장과 큰 로고가 하나씩 나타나고, �
 
 test('시작(로딩) 화면: 정중앙 로고와 안내 문구, 앱이 열리면 걷고 로그인 화면에서는 바로 걷는다', () => {
   const html = text('public/index.html'); const app = text('public/js/app.js'); const au = text('public/js/auth.js'); const css = text('public/style.css');
-  assert.ok(html.includes('id="splash"') && html.includes('class="splash-logo"') && html.includes('lp lp8') && html.includes('포네가 소리를 잇기 위해 최적화 작업 중입니다'));
+  assert.ok(html.includes('id="splash"') && html.includes('class="splash-logo"') && html.includes('lp lp8') && html.includes('사역의 목소리를 잇는 중입니다.'));
   assert.ok(app.includes("sp.classList.add('done')") && au.includes("getElementById('splash')?.remove()") && css.includes('splash-out') && !au.includes('헬라어로'));
 });
 
