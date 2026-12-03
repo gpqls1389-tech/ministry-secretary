@@ -54,3 +54,8 @@ test('처음 로그인할 때는 로딩 화면이 없다: 앱에 들어온 적�
   assert.ok(html.includes('<script src="js/splash.js"></script>') && sp.includes("getItem('ms:splash') === '1'"));
   assert.ok(app.includes("setItem('ms:splash', '1')") && au.includes("removeItem('ms:splash')") && css.includes('html:not(.splash-on) #splash { display:none; }'));
 });
+
+test('행정 화면에는 그림문자 아이콘이 없다', () => {
+  const app = text('public/js/app.js'); const body = app.slice(app.indexOf('function vAdmin() {'), app.indexOf('function vDoc(id)'));
+  assert.ok(body.length > 500 && !body.includes('f.icon} ${esc') && !/\p{Extended_Pictographic}/u.test(body.replace(/page\('[^']*'/, '')));
+});
