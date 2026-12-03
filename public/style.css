@@ -832,3 +832,4 @@ button.fp-item { display:flex; width:100%; align-items:center; justify-content:s
 @media (max-width:600px) { .fp-sample { display:none; } }
 body:not(.detail) .res-desc, body:not(.detail) .res-note, body:not(.detail) .recs .mute.small { display:none !important; } /* 자료실 소개·알림 풀이도 간단히 보기에서는 접는다 */
 label.f.checkf { display:flex; align-items:center; gap:8px; flex-wrap:wrap; font-size:.95rem; color:var(--ink); } label.f.checkf > input { display:inline-block; width:18px; height:18px; margin:0; } label.f.checkf .hint { flex-basis:100%; }
+html:not(.splash-on) #splash { display:none; } /* 처음 로그인할 때는 로딩 화면 없이 */

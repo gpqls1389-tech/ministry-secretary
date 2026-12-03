@@ -1796,6 +1796,7 @@ document.addEventListener('change', e => {
   else if (t.id === 'file') { const f = t.files[0]; if (!f) return; f.text().then(async txt => { if (await ask('현재 데이터를 이 파일의 내용으로 바꿉니다. 계속할까요?', '가져오기')) { guard(() => { A.snapNext = true; store.importJson(txt); render(); }, '가져왔습니다.'); } t.value = ''; }); }
 });
 if (store.loadFailure()) showRecovery(); else render(); // 저장된 데이터를 읽지 못했으면 덮어쓰지 않고 복구 화면부터
+try { localStorage.setItem('ms:splash', '1'); } catch { /* */ } // 앱에 들어왔으니 다음에 열 때는 로딩 화면을 보여 준다
 // 시작(로딩) 화면: 로고가 다 나타날 시간을 준 뒤 부드럽게 걷는다(움직임을 줄이는 설정에서는 짧게)
 { const sp = document.getElementById('splash'); if (sp) { const still = window.matchMedia('(prefers-reduced-motion: reduce)').matches; setTimeout(() => { sp.classList.add('done'); setTimeout(() => sp.remove(), 600); }, Math.max(0, (still ? 700 : 3000) - performance.now())); } }
 if (A.pendingNote) toast(A.pendingNote);

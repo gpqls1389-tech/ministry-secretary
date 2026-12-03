@@ -51,3 +51,9 @@ test('간단히 보기·버전 기록·글꼴 목록', () => {
   for (const k of ['data-detail', "'ms:detail'", 'function changelogHtml', '자세히 보기 (소수점 버전', 'class="fp-item', 'font-family:${esc(f.stack)}']) assert.ok(app.includes(k), k);
   assert.ok(css.includes('body:not(.detail) .help'));
 });
+
+test('처음 로그인할 때는 로딩 화면이 없다: 앱에 들어온 적이 있을 때만 켠다', () => {
+  const html = text('public/index.html'); const sp = text('public/js/splash.js'); const app = text('public/js/app.js'); const au = text('public/js/auth.js'); const css = text('public/style.css');
+  assert.ok(html.includes('<script src="js/splash.js"></script>') && sp.includes("getItem('ms:splash') === '1'"));
+  assert.ok(app.includes("setItem('ms:splash', '1')") && au.includes("removeItem('ms:splash')") && css.includes('html:not(.splash-on) #splash { display:none; }'));
+});

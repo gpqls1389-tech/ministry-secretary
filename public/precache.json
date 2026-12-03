@@ -32,6 +32,7 @@
  "js/scripture.js",
  "js/seed.js",
  "js/sermon.js",
+ "js/splash.js",
  "js/store.js",
  "js/templates.js",
  "js/ui.js",
