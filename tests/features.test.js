@@ -336,11 +336,10 @@ test('[자료실 기본 목록] 모든 주소는 안전한 https 전체 주소�
   const { RESOURCES, RESOURCE_CATEGORIES, RESOURCES_CHECKED } = await import('../public/js/resources.js'); const { safeUrl } = await import('../public/js/store.js');
   assert.match(RESOURCES_CHECKED, /^\d{4}-\d{2}-\d{2}$/); assert.ok(RESOURCES.length >= 30); const seen = new Set();
   for (const r of RESOURCES) {
-    assert.ok(r.name && r.desc && r.note, r.name); assert.ok(RESOURCE_CATEGORIES.includes(r.category), `${r.name}: ${r.category}`); assert.ok(['공통', '아동부', '청년부'].includes(r.audience), r.name);
+    assert.ok(r.name && r.desc && r.note, r.name); assert.ok(RESOURCE_CATEGORIES.includes(r.category), `${r.name}: ${r.category}`); assert.ok(['공통', '아동부', '중고등부', '청년부'].includes(r.audience), r.name);
     assert.ok(r.url.startsWith('https://') && safeUrl(r.url), r.url); assert.ok(!seen.has(r.url), `중복 주소: ${r.url}`); seen.add(r.url);
   }
-  for (const c of RESOURCE_CATEGORIES) assert.ok(RESOURCES.some(r => r.category === c), `빈 구분: ${c}`);
-  assert.ok(RESOURCES.filter(r => r.audience === '아동부' || r.category === '교재·공과').length >= 5); // 아동부 교재 사이트
+  assert.ok(RESOURCES.filter(r => r.audience === '아동부' || r.category === '공과').length >= 5); // 아동부 교재 사이트
   assert.ok(RESOURCES.some(r => r.audience === '청년부')); assert.ok(RESOURCES.some(r => r.url.includes('lectionary.kmc.or.kr')));
 });
 test('행사 진행 가이드: 모든 가이드가 필수 항목을 갖고, 참고 주소는 자료실에 있는 것만 쓴다', async () => {

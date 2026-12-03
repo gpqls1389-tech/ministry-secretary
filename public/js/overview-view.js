@@ -1,5 +1,6 @@
 // ‘전체’ 모드의 화면(MB12.38): 전체 사역 현황, 통합 업무·일정·출석 통계·회계·사역 관리·주간 보고, 부서 필터.
 // 계산은 js/overview.js, 여기서는 그리기와 이 화면들의 동작만 맡는다.
+import { evCls } from './theme.js';
 import * as OV from './overview.js';
 import { addDays } from './dashboard.js';
 import { churchLabel } from './templates.js';
@@ -74,6 +75,7 @@ export function makeOverview(ctx) {
         <section class="lst"><header class="lh"><h2>오늘의 예배와 출석</h2>${todays.length ? `<span class="n">${todays.length}</span>` : ''}<a data-go="#services">예배 보기</a></header>${parts().serviceRows(todays, store.services())}</section>
         ${parts().todoSection()}
       </div><div class="dcol">
+        ${searchBox()}
         <section class="lst"><header class="lh"><h2>확인이 필요한 사역</h2>${work.length ? `<span class="n">${work.length}</span>` : ''}<a data-act="ovGo" data-to="allwork">모두 보기</a></header>${work.slice(0, 6).map(workRow).join('') || '<p class="blank">지금 확인할 사역이 없어요.</p>'}${work.length > 6 ? `<button type="button" class="morebtn noprint" data-act="ovGo" data-to="allwork">나머지 ${work.length - 6}건 보기</button>` : ''}</section>
       </div></div></div>`,
       '<button class="pri" data-go="#checkin">출석 체크</button><button data-go="#search">검색</button><details class="more addmenu"><summary>새로 만들기</summary><div class="menu"><button data-act="newEvent">행사</button><button data-act="newService">예배</button><button data-act="newSchedule">일정</button><button data-act="newTx">지출 등록</button></div></details>');
@@ -102,10 +104,10 @@ export function makeOverview(ctx) {
     const supplies = store.get().supplies || []; const clash = [], same = []; const days = []; for (let d = from; d <= to; d = addDays(d, 1)) { const l = on(d); const r = OV.conflicts(l, supplies); days.push({ d, l, c: r.conflict }); for (const x of r.pairs) (x.why.length ? clash : same).push({ d, ...x }); }
     const href = i => (i.type === 'task' ? `#event/${i.eventId}` : `#${i.type}/${i.id}`);
     const typeName = i => (i.type === 'task' ? '마감' : i.type === 'event' ? '행사' : i.type === 'service' ? '예배' : i.kind || '일정');
-    const chip = (i, c) => `<a class="chipev dk-${dk(i.dept_id)} t-${i.type} ${c.has(OV.itemKey(i)) ? 'clash' : ''}" href="${href(i)}" title="${esc(`${nameOf(i.dept_id)} · ${typeName(i)} · ${i.time ? i.time + ' ' : ''}${i.title}`)}">${i.type === 'task' ? '마감 ' : ''}${esc(i.title)}</a>`;
+    const chip = (i, c) => `<a class="chipev dk-${dk(i.dept_id)} t-${i.type}${evCls(i.color)} ${c.has(OV.itemKey(i)) ? 'clash' : ''}" href="${href(i)}" title="${esc(`${nameOf(i.dept_id)} · ${typeName(i)} · ${i.time ? i.time + ' ' : ''}${i.title}`)}">${i.type === 'task' ? '마감 ' : ''}${esc(i.title)}</a>`;
     const lead = week ? 0 : (new Date(Date.UTC(y, m - 1, 1)).getUTCDay() + 6) % 7;
     const grid = week
-      ? `<div class="ovweek">${days.map(({ d, l, c }) => `<section class="${d === t ? 'today' : ''}"><header data-day="${d}" tabindex="0" role="button" aria-label="${md(d)} 일정 ${l.length}건 보기"><b>${esc(md(d))}</b>${c.size ? '<em class="tag warn">조정</em>' : ''}</header>${l.map(i => `<a class="wkit dk-${dk(i.dept_id)} ${c.has(OV.itemKey(i)) ? 'clash' : ''}" href="${href(i)}"><b>${esc(i.title)}</b><small>${[i.time, typeName(i), nameOf(i.dept_id)].filter(Boolean).map(esc).join(' · ')}</small></a>`).join('') || '<p class="nodata">일정 없음</p>'}</section>`).join('')}</div>`
+      ? `<div class="ovweek">${days.map(({ d, l, c }) => `<section class="${d === t ? 'today' : ''}"><header data-day="${d}" tabindex="0" role="button" aria-label="${md(d)} 일정 ${l.length}건 보기"><b>${esc(md(d))}</b>${c.size ? '<em class="tag warn">조정</em>' : ''}</header>${l.map(i => `<a class="wkit dk-${dk(i.dept_id)}${evCls(i.color)} ${c.has(OV.itemKey(i)) ? 'clash' : ''}" href="${href(i)}"><b>${esc(i.title)}</b><small>${[i.time, typeName(i), nameOf(i.dept_id)].filter(Boolean).map(esc).join(' · ')}</small></a>`).join('') || '<p class="nodata">일정 없음</p>'}</section>`).join('')}</div>`
       : `<div class="mgrid ovcal">${['월', '화', '수', '목', '금', '토', '일'].map(w => `<div class="mh">${w}</div>`).join('')}${'<div class="mc out"></div>'.repeat(lead)}${days.map(({ d, l, c }) => `<div class="mc ${d === t ? 'today' : ''} ${dow(d) === '일' ? 'sun' : ''}"><button type="button" class="dnum" data-day="${d}" aria-label="${md(d)} 일정 ${l.length}건 보기">${Number(d.slice(8))}${c.size ? '<em>조정</em>' : ''}</button>${l.slice(0, 3).map(i => chip(i, c)).join('')}${l.length > 3 ? `<button type="button" class="mcmore" data-act="calDay" data-d="${d}">${l.length - 3}건 더</button>` : ''}</div>`).join('')}</div>`;
     const nav = week
       ? `<div class="mnav"><button data-act="calShift" data-n="-7" aria-label="이전 주">‹</button><b>${esc(md(from))} ~ ${esc(md(to))}</b><button data-act="calShift" data-n="7" aria-label="다음 주">›</button></div>`
@@ -227,7 +229,9 @@ export function makeOverview(ctx) {
     page('', '통합 검색', '교인·예배·설교·행사·업무·일정·공과·문서', `${filterBar({ common: true })}<input type="search" class="gq noprint" data-gq value="${esc(UI.gq)}" placeholder="검색어" aria-label="통합 검색어" autocomplete="off"><div id="gres" aria-live="polite">${results()}</div>`);
     const q = document.querySelector('#main [data-gq]'); if (q && !UI.gq) q.focus();
   }
-  document.addEventListener('input', e => { if (e.target.matches && e.target.matches('[data-gq]')) { UI.gq = e.target.value; document.getElementById('gres').innerHTML = results(); } });
+  // 홈의 검색 상자: 검색어를 넣기 전에는 결과 자리를 비워 둔다
+  const searchBox = () => `<section class="lst homesearch noprint"><header class="lh"><h2>통합 검색</h2></header><input type="search" class="gq" data-gq="home" value="${esc(UI.gq || '')}" placeholder="교인·예배·설교·행사·일정·문서 검색" aria-label="통합 검색어" autocomplete="off"><div id="gres" aria-live="polite">${(UI.gq || '').trim() ? results() : ''}</div></section>`;
+  document.addEventListener('input', e => { if (e.target.matches && e.target.matches('[data-gq]')) { UI.gq = e.target.value; document.getElementById('gres').innerHTML = e.target.dataset.gq === 'home' && !UI.gq.trim() ? '' : results(); } });
 
   // 행사·예배 목록 위의 부서별 진행 현황(전체 모드에서만)
   const mini = (head, rows) => (isAll() ? `<div class="tablewrap deptmini"><table class="t statt"><thead><tr>${head.map((h, i) => `<th${i ? ' class="num"' : ''}>${h}</th>`).join('')}</tr></thead><tbody>${rows.join('')}</tbody></table></div>` : '');
@@ -261,5 +265,5 @@ export function makeOverview(ctx) {
     render();
   });
 
-  return { inScope, filterBar, dashboard, allwork, calendar, attendance, money, ministry, weekrep, dups, search, eventsByDept, servicesByDept };
+  return { inScope, filterBar, dashboard, allwork, calendar, attendance, money, ministry, weekrep, dups, search, eventsByDept, servicesByDept, searchBox };
 }
