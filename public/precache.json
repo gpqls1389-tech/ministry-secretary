@@ -36,6 +36,7 @@
  "js/savedelay.js",
  "js/savestate.js",
  "js/scripture.js",
+ "js/search.js",
  "js/seed.js",
  "js/sermon.js",
  "js/splash.js",

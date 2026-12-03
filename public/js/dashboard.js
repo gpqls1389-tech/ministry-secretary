@@ -14,9 +14,11 @@ export function attendanceTarget(services, date) {
 }
 
 // 예배 한 회차의 출석 현황. people: 그 부서의 현재 명단, rows: 출석 기록 전체(또는 그 예배 것)
-export function attendanceSummary(service, people, rows) {
+export function attendanceSummary(service, people, rows, t = '') {
   const mine = new Map(); for (const a of rows) if (a.service_id === service.id) mine.set(a.person_id, !!a.present);
-  const members = people.filter(p => p.dept_id === service.dept_id && p.status === 'active');
+  // 재적: 그 예배에 남긴 명단(roster)이 있으면 그것, 오늘·앞날이거나 예전 기록이면 지금 명단을 함께 본다
+  const roster = new Set(service.roster || []); const live = !service.roster || (t && service.date >= t);
+  const members = people.filter(p => roster.has(p.id) || (live && p.dept_id === service.dept_id && p.status === 'active'));
   const present = [...mine.values()].filter(Boolean).length; const markedAbsent = mine.size - present;
   const unrecorded = members.filter(p => !mine.has(p.id));
   const absent = members.filter(p => mine.get(p.id) === false);
@@ -34,10 +36,11 @@ export function splitBriefing(cards) {
 export function careContacts(store, deptId, t) {
   const out = []; const S = store.get(); const people = new Map(S.people.map(p => [p.id, p]));
   const inDept = p => p && (!deptId || p.dept_id === deptId);
+  const lastVisit = new Map(); for (const v of (S.visits || [])) if (!lastVisit.has(v.person_id) || v.date > lastVisit.get(v.person_id)) lastVisit.set(v.person_id, v.date);
   const next = new Map(); // 사람마다 가장 이른 연락 예정일(그 뒤에 남긴 기록이 있으면 끝난 것으로 본다)
   for (const v of (S.visits || [])) if (v.follow_up && v.follow_up <= addDays(t, 7) && v.follow_up >= addDays(t, -30)) {
     const p = people.get(v.person_id); if (!inDept(p) || p.status === 'graduated') continue;
-    if ((S.visits || []).some(w => w.person_id === v.person_id && w.date >= v.follow_up)) continue;
+    if (lastVisit.get(v.person_id) >= v.follow_up) continue;
     if (!next.has(p.id) || v.follow_up < next.get(p.id)) next.set(p.id, v.follow_up);
   }
   for (const [id, date] of next) { const p = people.get(id); const n = daysBetween(t, date); out.push({ key: 'v' + id, personId: id, name: p.name, deptId: p.dept_id, over: n < 0, reason: n < 0 ? `연락 예정일 ${-n}일 지남` : n === 0 ? '오늘 연락 예정' : `${n}일 뒤 연락 예정`, go: 'visit', order: n }); }

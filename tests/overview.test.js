@@ -16,15 +16,17 @@ test('부서별 현황: 기록 없음은 null, 0명 출석은 0, 지난 대비 �
   const s1 = service(s, a, '2026-11-22'), s2 = service(s, a, '2026-11-29'); const z = service(s, b, '2026-11-29');
   s.setAttendance(s1, p1, true); s.setAttendance(s1, p2, true); s.setAttendance(s2, p1, true); s.setAttendance(s2, p2, false);
   let rows = OV.deptRows(s, T);
-  assert.deepEqual([rows[0].last.present, rows[0].last.rate, rows[0].delta, rows[0].people], [1, 50, -1, 2]);
-  assert.equal(rows[1].last, null); assert.equal(rows[1].delta, null);
+  assert.deepEqual([rows[0].att.present, rows[0].att.rate, rows[0].delta, rows[0].people], [1, 50, -1, 2]);
+  assert.equal(rows[1].att.recorded, 0); assert.equal(rows[1].att.rate, null); assert.equal(rows[1].att.state, 'unrecorded'); assert.equal(rows[1].delta, null);
   const q = person(s, '다', b, 2001); s.setAttendance(z, q, false);
-  rows = OV.deptRows(s, T); assert.equal(rows[1].last.present, 0); assert.equal(rows[1].last.rate, 0);
+  rows = OV.deptRows(s, T); assert.equal(rows[1].att.present, 0); assert.equal(rows[1].att.rate, 0); assert.equal(rows[1].att.state, 'done');
   const n = rows.length; s.addDept('새부서', 'adult'); assert.equal(OV.deptRows(s, T).length, n + 1);
 });
 
-test('여러 부서에 등록한 같은 사람은 한 번만 센다(이름+생년), 생년이 다르면 따로', () => {
+test('같은 사람 후보는 자동으로 합치지 않고, 연결한 뒤에만 한 번 센다', () => {
   const s = fresh(); const [a, b] = ids(s); const x = person(s, '김하늘', a, 2001), y = person(s, '김하늘', b, 2001); person(s, '김하늘', b, 1980); person(s, '이름만', a); person(s, '이름만', b);
+  assert.equal(OV.headcount(s.get().people).unique, 5); assert.deepEqual(OV.suspects(s).map(g => g.people.map(p => p.id)), [[x, y]]);
+  s.linkPeople([x, y]); assert.equal(OV.suspects(s).length, 0);
   const h = OV.headcount(s.get().people); assert.deepEqual([h.registered, h.unique, h.duplicates], [5, 4, 1]);
   const v1 = service(s, a, '2026-12-01'), v2 = service(s, b, '2026-12-02'); s.setAttendance(v1, x, true); s.setAttendance(v2, y, true);
   const R = OV.attendanceStats(s, '2026-12-01', '2026-12-31'); assert.equal(R.trend[0].total, 1); assert.equal(R.rows[0].avg, 1); assert.equal(R.rows[1].avg, 1);
@@ -38,6 +40,7 @@ test('통합 업무: 지난·오늘 마감, 덜 준비된 예배, 부서 정렬,
   assert.equal(OV.sortWork(w, 'dept', [a, b])[0].deptId, a);
   s.setTaskStatus(k, 'done'); const r = OV.weekReport(s, T, T); assert.deepEqual(r.blocks.find(x => x.id === b).done, ['오늘 일']);
   assert.ok(OV.reportText(r).includes('주간 사역 보고 (11/30~12/6)'));
+  assert.ok(!OV.weekReport(s, '2026-11-18', T).blocks.some(x => x.check.some(c => c.includes('지난 일'))), '지난 보고서에 그 뒤의 업무를 섞지 않는다');
   s.setTaskStatus(k, 'todo'); assert.equal(s.get().tasks.find(x => x.id === k).done_at, undefined);
 });
 
@@ -46,7 +49,7 @@ test('교회 공통 일정: 모든 부서 달력에 보이고 저장 검사를 �
   s.saveSchedule({ dept_id: 0, title: '전체 교역자 회의', date: '2026-12-06', time: '11:00' }); service(s, a, '2026-12-06');
   assert.equal(s.calendar(b, '2026-12-06', '2026-12-06').length, 1); assert.equal(s.schedules(b).length, 1);
   validateState(JSON.parse(s.exportJson()));
-  const items = OV.calendarItems(s, '2026-12-01', '2026-12-31'); assert.equal(OV.conflicts(items).size, 2);
+  const items = OV.calendarItems(s, '2026-12-01', '2026-12-31'); assert.equal(OV.conflicts(items).conflict.size, 0, '시각만 같으면 충돌이 아니다'); assert.equal(OV.conflicts(items).concurrent.size, 2);
   assert.deepEqual(OV.calendarItems(s, '2026-12-01', '2026-12-31', { depts: new Set([0]) }).map(i => i.title), ['전체 교역자 회의']);
   assert.throws(() => s.saveSchedule({ dept_id: 999, title: 'x', date: T }), ValidationError);
   assert.throws(() => s.saveService({ dept_id: 0, title: 'x', date: T }), ValidationError);
@@ -68,4 +71,72 @@ test('조회 기간', () => {
   assert.deepEqual(OV.periodRange('month', T), ['2026-12-01', '2026-12-31']);
   assert.deepEqual(OV.periodRange('year', T), ['2026-01-01', '2026-12-31']);
   assert.deepEqual(OV.periodRange('custom', T, '2026-10-05', '2026-10-01'), ['2026-10-01', '2026-10-05']);
+});
+
+test('재적 스냅샷: 뒤에 명단이 바뀌어도 지난 예배의 통계는 그대로, 출석률과 기록 완료율은 따로', () => {
+  let day = '2026-11-29'; const s = createStore(mem(), () => day); s.startEmpty(); const [a] = ids(s);
+  const p1 = person(s, '가', a), p2 = person(s, '나', a); person(s, '다', a); const v = service(s, a, day);
+  s.setAttendance(v, p1, true); s.setAttendance(v, p2, false);
+  day = T; person(s, '새사람', a); s.setPeopleStatus([p2], 'inactive');
+  const x = s.serviceStat(v); assert.deepEqual([x.enrolled.size, x.recorded.size, x.present.size, x.estimated], [3, 2, 1, false]);
+  const w = OV.weekAttendance(s, '2026-11-29', T).get(a); assert.deepEqual([w.rate, w.completion, w.unrecorded, w.state], [50, 67, 1, 'partial']);
+  s.setAttendance(v, p1, false); assert.equal(s.serviceStat(v).enrolled.size, 3, '지난 예배를 고쳐도 새 사람은 재적에 넣지 않는다');
+  const old = service(s, a, '2026-11-22'); assert.equal(s.serviceStat(old).estimated, true);
+  validateState(JSON.parse(s.exportJson()));
+});
+
+test('이번 주와 지난주를 섞지 않는다', () => {
+  const s = fresh(); const [a, b] = ids(s); const p = person(s, '가', a), q = person(s, '나', b);
+  s.setAttendance(service(s, a, '2026-11-29'), p, true); s.setAttendance(service(s, b, '2026-12-02'), q, true);
+  assert.equal(OV.dashWeek(s, 'auto', T).kind, 'this');
+  const now = OV.deptRows(s, T, '2026-11-30'); assert.deepEqual(now.map(r => r.att.present).slice(0, 2), [0, 1]); assert.equal(OV.summary(s, T, now).attendance.present, 1);
+  assert.deepEqual(OV.deptRows(s, T, '2026-11-23').map(r => r.att.present).slice(0, 2), [1, 0]);
+});
+
+test('교인 연결·부서 소속 추가·연결 풀기', () => {
+  const s = fresh(); const [a, b] = ids(s); const p = person(s, '가', a, 2000); const q = s.addMembership(p, b);
+  assert.equal(OV.headcount(s.get().people).unique, 1); assert.throws(() => s.addMembership(p, b), ValidationError);
+  s.unlinkPerson(q); assert.equal(OV.headcount(s.get().people).unique, 2); assert.equal(OV.suspects(s).length, 0, '풀면 다시 묻지 않는다');
+});
+
+test('일정 충돌: 장소·담당자·물품이 겹칠 때만', () => {
+  const it = (id, type, extra) => ({ id, type, title: String(id), dept_id: 1, ...extra });
+  const r = OV.conflicts([it(1, 'service', { time: '11:00', place: '본당' }), it(2, 'schedule', { time: '11:30', place: '본당' }), it(3, 'schedule', { time: '14:00', place: '본당' }), it(4, 'event', {}), it(5, 'event', {})], [{ event_id: 4, name: '앰프' }, { event_id: 5, name: '앰프' }]);
+  assert.deepEqual([...r.conflict.keys()].sort(), ['event:4', 'event:5', 'schedule:2', 'service:1']);
+});
+
+test('주간 보고 임시 저장·확정', () => {
+  const s = fresh(); const base = { week: '2026-11-30', dept_id: 0, body: '본문', eval: '좋음', special: '', plan: '' };
+  s.saveReport({ ...base, status: 'final' }); assert.throws(() => s.saveReport({ ...base, status: 'final', body: '바꿈' }), ValidationError);
+  s.saveReport({ ...base, status: 'draft', body: '바꿈' }); assert.equal(s.report('2026-11-30', 0).body, '바꿈'); assert.equal(s.reports().length, 1);
+  validateState(JSON.parse(s.exportJson()));
+});
+
+test('통합 검색과 지난 평가 참고', async () => {
+  const { searchAll } = await import('../public/js/search.js');
+  const s = fresh(); const [a, b] = ids(s); person(s, '김하늘', a); const v1 = service(s, a, '2026-11-22'), v2 = service(s, a, '2026-11-29');
+  s.saveServiceRetro(v1, { voice: '마이크 확인' }); assert.equal(s.previousRetro('service', v2).id, v1);
+  const e = s.saveEvent({ dept_id: b, title: '하늘 수련회', start_date: '2026-12-20' }); s.addTask(e, '하늘 현수막', null);
+  assert.deepEqual(searchAll(s, '하늘').map(g => g.type), ['person', 'event', 'task']);
+  assert.deepEqual(searchAll(s, '하늘', { depts: new Set([a]) }).map(g => g.type), ['person']);
+});
+
+test('집계 성능: 부서 12 · 인원 2천 · 예배 1천 회차', () => {
+  const s = fresh(); while (s.depts().length < 12) s.addDept('부서' + s.depts().length, 'adult');
+  const j = JSON.parse(s.exportJson()); const d = j.depts.map(x => x.id); let id = 1000;
+  for (let i = 0; i < 2000; i++) j.people.push({ id: id++, name: 'p' + i, kind: 'adult', dept_id: d[i % 12], class_name: '', status: 'active' });
+  for (let i = 0; i < 1000; i++) { const dept = d[i % 12]; const sv = id++; j.services.push({ id: sv, dept_id: dept, title: '예배', date: `2026-${String(1 + Math.floor(i / 100)).padStart(2, '0')}-${String(1 + (i % 28)).padStart(2, '0')}`, kind: 'regular' }); for (let k = 0; k < 100; k++) j.attendance.push({ service_id: sv, person_id: 1000 + (i % 12) + k * 12, present: k % 4 > 0 }); }
+  j.nextId = id; s.importJson(JSON.stringify(j));
+  const t0 = performance.now(); OV.summary(s, T, OV.deptRows(s, T)); OV.attendanceStats(s, '2026-01-01', '2026-12-31'); const first = performance.now() - t0;
+  const t1 = performance.now(); OV.summary(s, T, OV.deptRows(s, T)); const again = performance.now() - t1;
+  assert.ok(first < 4000, `첫 집계 ${Math.round(first)}ms`); assert.ok(again < 300, `다시 그리기 ${Math.round(again)}ms`);
+  console.log(`집계 ${Math.round(first)}ms, 재집계 ${Math.round(again)}ms`);
+});
+
+test('MB12.39: 예배 화면은 결석·미기록·재적을 보여 주고, 명단 검색어는 다시 그려도 적용', async () => {
+  const { readFileSync } = await import('node:fs');
+  const app = readFileSync(new URL('../public/js/app.js', import.meta.url), 'utf8');
+  assert.match(app, /<h2 id="att-sec">출석 체크 [^\n]*?\$\{attTags\(id\)\}<\/h2>/);
+  const people = app.slice(app.indexOf('function vPeople('));
+  assert.match(people.slice(0, people.search(/\r?\n\}/)), /if \(UI\.pq\) filterRoster\(\);/);
 });
