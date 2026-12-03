@@ -989,9 +989,40 @@ tr.dk-toddler, .rep.dk-toddler { --c: var(--tdl); } tr.dk-kid, .rep.dk-kid { --c
   .depttable tbody th { grid-column: 1 / -1; border: 0; padding: 0; }
   .depttable tbody td { display: block; border: 0; padding: 0; text-align: left; }
   .depttable tbody td::before { content: attr(data-l); display: block; font-size: .72rem; opacity: .65; }
-  .depttable tbody td:not(.key) { display: none; }
+  
   .depttable tbody td .meter { max-width: 90px; }
   .rep dl { grid-template-columns: 1fr; gap: 2px; } .rep dd { margin-bottom: 8px; }
   .workrow { flex-wrap: wrap; gap: 6px 8px; } .workrow .sp { flex-basis: 70%; }
 }
 @media (max-width: 560px) { .ovcal .mcmore { font-size: .62rem; white-space: nowrap; } }
+
+/* ===== MB12.39 ===== */
+.ovhome { display: flex; flex-direction: column; }
+.ovdepts .lh .seg { margin-left: auto; } .ovdepts .lh .seg + a { margin-left: 10px; }
+.depttable .msum, .depttable .fold, .depttable .mgo { display: none; }
+.duprow { display: flex; gap: 12px; align-items: center; padding: 10px 0; border-bottom: 1px solid var(--line); flex-wrap: wrap; }
+.duprow .sp { flex: 1; min-width: 200px; } .duprow .who { display: inline-flex; gap: 6px; align-items: center; flex-wrap: wrap; margin-right: 14px; } .duprow > .sp > .who, .duprow > .sp > small { display: flex; } .duprow small { opacity: .75; }
+.gq { width: 100%; margin-bottom: 14px; font-size: 1.05rem; }
+.repedit textarea { width: 100%; }
+.a4doc { background: var(--card); border: 1px solid var(--line); border-radius: var(--radius-md); max-width: 210mm; margin: 18px auto; padding: 28px 32px; overflow-wrap: anywhere; }
+.a4doc h1 { font-size: 1.25rem; margin: 0 0 14px; padding-bottom: 8px; border-bottom: 2px solid var(--ink); }
+.a4doc h2 { font-size: 1rem; margin: 16px 0 6px; padding-bottom: 3px; border-bottom: 1px solid var(--line); break-after: avoid; }
+.a4doc p { display: grid; grid-template-columns: 100px 1fr; gap: 10px; margin: 3px 0; font-size: .9rem; }
+.a4doc p.plain { display: block; white-space: pre-wrap; }
+@media screen and (max-width: 760px) {
+  .ovnow { order: 1; } .ovdepts { order: 2; } .ovsum { order: 3; }
+  .depttable .msum { display: inline-flex; gap: 6px; align-items: center; font-weight: 400; font-size: .82rem; margin-left: 10px; }
+  .depttable .fold { display: inline-block; margin-left: auto; min-height: 36px; }
+  .depttable tbody th { display: flex; align-items: center; flex-wrap: wrap; gap: 4px; }
+  .depttable tbody tr:not(.open) td { display: none; }
+  .depttable tbody tr.open td { display: block; }
+  .depttable tbody tr.open td.mgo { grid-column: 1 / -1; } .depttable td.mgo button { width: 100%; min-height: 44px; }
+  .depttable tbody tr.open td.mgo::before { content: none; }
+  .a4doc { padding: 16px; } .a4doc p { grid-template-columns: 1fr; gap: 0; margin-bottom: 8px; }
+}
+@media print {
+  body[data-view="weekrep"] .pagehead { display: none; }
+  .a4doc { border: 0; border-radius: 0; background: #fff; color: #000; max-width: none; margin: 0; padding: 0; page: report; }
+  .a4doc p { grid-template-columns: 90px 1fr; font-size: 10.5pt; break-inside: avoid; } .a4doc p.plain { display: block; }
+}
+@page report { size: A4; margin: 16mm 15mm; }

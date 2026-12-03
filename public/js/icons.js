@@ -17,6 +17,7 @@
     // 상태·동작
     close: ic('<path d="M6 6l12 12M18 6L6 18"/>'),
     alert: ic('<path d="M12 4l9 16H3z"/><path d="M12 10v4M12 17.2v.3"/>'),
+    search: ic('<circle cx="11" cy="11" r="6.5"/><path d="M16 16l4.5 4.5"/>'),
     help: ic('<circle cx="12" cy="12" r="9"/><path d="M9.5 9.5a2.6 2.6 0 1 1 3.8 2.3c-.9.5-1.3 1-1.3 1.9M12 17v.3"/>'),
     checkin: ic('<rect x="4" y="4" width="16" height="16" rx="2"/><path d="M8 12.5l2.8 2.8L16.5 9.5"/>'),
     // 사이트(웹) 메뉴용

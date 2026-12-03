@@ -23,7 +23,7 @@ export function makeHome(ctx) {
       const next = services.filter(s => s.date > today()).sort((a, b) => a.date.localeCompare(b.date) || String(a.time).localeCompare(String(b.time)))[0];
       return `<div class="svnone"><p class="blank">오늘은 등록된 예배가 없어요.${next ? ` 다음 예배: <a href="#service/${next.id}">${esc(md(next.date))} ${esc(next.title)}</a>` : ''}</p><div class="row noprint"><button class="pri" data-go="#checkin">다른 날짜 출석</button><button data-act="newService">예배 등록</button></div></div>`;
     }
-    return todays.map(s => { const a = attendanceSummary(s, people, S.attendance); const done = a.total > 0 && !a.unrecorded.length;
+    return todays.map(s => { const a = attendanceSummary(s, people, S.attendance, today()); const done = a.total > 0 && !a.unrecorded.length;
       return `<div class="svrow"><a class="svinfo" href="#service/${s.id}"><b>${esc(s.title)}</b><small>${[s.time, s.place, s.sermon_title].filter(Boolean).map(esc).join(' · ') || '시간 미정'}</small></a>${deptTag(s.dept_id)}<span class="svcount ${done ? 'done' : ''}">${a.recorded ? `출석 ${a.present}/${Math.max(a.total, a.recorded)}` : `명단 ${a.total}명`}</span><button class="${done ? '' : 'pri'} noprint" data-go="#att/${s.id}">${done ? '출석 현황' : a.recorded ? '출석 이어서' : '출석 체크'}</button></div>`; }).join('');
   }
 
@@ -110,7 +110,7 @@ export function makeHome(ctx) {
   function checkin() {
     const services = store.services(did()); const t = today(); const date = UI.checkDate || t; const target = attendanceTarget(services, date); const S = store.get();
     if (date === t && target.type === 'one' && !UI.checkStay) { location.replace(`#att/${target.service.id}`); return; }
-    const row = s => { const a = attendanceSummary(s, S.people, S.attendance); return `<a class="pickrow" href="#att/${s.id}"><span class="sp"><b>${esc(s.title)}</b><small>${esc(md(s.date))} ${esc(s.time || '')}</small></span>${deptTag(s.dept_id)}<span class="svcount ${a.total && !a.unrecorded.length ? 'done' : ''}">${a.recorded ? `출석 ${a.present}/${Math.max(a.total, a.recorded)}` : '기록 전'}</span></a>`; };
+    const row = s => { const a = attendanceSummary(s, S.people, S.attendance, today()); return `<a class="pickrow" href="#att/${s.id}"><span class="sp"><b>${esc(s.title)}</b><small>${esc(md(s.date))} ${esc(s.time || '')}</small></span>${deptTag(s.dept_id)}<span class="svcount ${a.total && !a.unrecorded.length ? 'done' : ''}">${a.recorded ? `출석 ${a.present}/${Math.max(a.total, a.recorded)}` : '기록 전'}</span></a>`; };
     const recent = services.filter(s => s.date < t).slice(0, 5);
     page('', '출석 체크', date === t ? (target.type === 'many' ? '오늘 예배를 골라 주세요.' : '오늘은 등록된 예배가 없어요.') : `${md(date)} 예배`, `
       <div class="row noprint checkbar"><label class="checkdate">날짜<input type="date" data-checkdate value="${esc(date)}"></label>${date !== t ? '<button data-act="checkToday">오늘</button>' : ''}<span class="sp"></span><button class="${target.list.length ? '' : 'pri'}" data-act="checkNew" data-d="${esc(date)}">이 날짜에 예배 등록</button></div>
