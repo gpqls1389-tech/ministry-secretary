@@ -1,4 +1,4 @@
-import { createStore, kstToday, RETRO_FIELDS } from './store.js';
+import { createStore, kstToday, RETRO_FIELDS, ValidationError } from './store.js';
 import { EVENT_TEMPLATES, SERVICE_TEMPLATES, BUDGET_SUGGESTIONS, GUIDE_STEPS, TIPS, GLOSSARY, FAQ, churchInfo, churchLabel, churchYear, REPEAT_RULES, VISIT_TYPES, ASSET_CATEGORIES, ASSET_STATUS, eventNotice, serviceNotice, weekNotice } from './templates.js';
 import { toCsv, parseTable, decodeText } from './csv.js';
 import { IC } from './icons.js';
@@ -8,6 +8,7 @@ const fontPref = k => { try { return localStorage.getItem(k); } catch { return n
 const loadFontCss = f => { if (!f || !f.css || document.querySelector(`link[data-font="${f.id}"]`)) return; const l = document.createElement('link'); l.rel = 'stylesheet'; l.href = f.css; l.dataset.font = f.id; document.head.appendChild(l); };
 function applyFonts() { const b = FC.byId(fontPref('ms:fontBody')) || FC.byId(FC.DEFAULT_BODY), h = FC.byId(fontPref('ms:fontHead')) || FC.byId(FC.DEFAULT_HEAD); loadFontCss(b); loadFontCss(h); const r = document.documentElement.style; r.setProperty('--sans', b.stack); r.setProperty('--serif', h.stack); return { b, h }; }
 applyFonts();
+applyTheme();
 // 입력칸 도움말: 안전에 필요한 것은 늘 보이고, 나머지는 ‘자세한 설명 보기’에서
 function hintClass(t) { return /되돌릴 수 없|삭제|사라|주의|저장되지 않|개인정보|비밀번호|민감|연락처/.test(String(t)) ? 'hint' : 'hint help'; }
 const detailOn = () => { try { return localStorage.getItem('ms:detail') === '1'; } catch { return false; } };
@@ -51,7 +52,9 @@ import { desktopFile, STORAGE_KEY, MIGRATE_KEY } from './localfile.js';
 
 import { makeReceiptStore, compressImage } from './receipts.js';
 import { parsePlanLines, guessScheduleType } from './planparse.js';
-import { RESOURCES, RESOURCE_CATEGORIES, RESOURCES_CHECKED } from './resources.js';
+import { makeResources } from './res-portal.js';
+import { RESOURCES } from './resources.js';
+import { applyTheme, setTheme, themeSection, EVENT_COLORS, evCls } from './theme.js';
 import { parsePeopleLines, parseBudgetLines, parseTxLines, parseAssetLines, parseThemeLines, parseServiceLines } from './pdfparsers.js';
 import { emptyImgFor, bannerFor } from './images.js';
 import { GUIDES, GUIDE_CHECKED, guideKeyFor, guideTasks } from './guides.js';
@@ -205,7 +208,10 @@ function paintTabs(view) {
 // 왼쪽 메뉴(휴대폰에서는 ‘더보기’ 서랍): 업무 성격별 묶음
 function paintNav(base) {
   const item = k => k === 'help' ? `<a data-act="help"><span class="ico">${IC.help}</span>${NAV_LABEL[k]}</a>` : `<a data-go="#${k}" class="${base === k ? 'on' : ''}"${base === k ? ' aria-current="page"' : ''}><span class="ico">${IC[NAV_ICON[k] || k]}</span>${NAV_LABEL[k]}${k === 'community' && UI.commUnread ? `<span class="navbadge" aria-label="새 글·댓글">${UI.commUnread > 99 ? '99+' : UI.commUnread}</span>` : ''}</a>`;
-  $('#nav').innerHTML = NAV_GROUPS.map(([label, keys]) => `<div class="navgroup" role="group" aria-label="${label}"><p class="navh" aria-hidden="true">${label}</p>${keys.filter(k => !(GUEST && k === 'community')).map(item).join('')}</div>`).join('');
+  const group = ([label, keys]) => `<div class="navgroup" role="group" aria-label="${label}"><p class="navh" aria-hidden="true">${label}</p>${keys.filter(k => !(GUEST && k === 'community')).map(item).join('')}</div>`;
+  const old = $('#nav .navscroll'); const top = old ? old.scrollTop : 0;
+  $('#nav').innerHTML = `<div class="navscroll">${NAV_GROUPS.slice(0, -1).map(group).join('')}</div><div class="navfixed">${group(NAV_GROUPS[NAV_GROUPS.length - 1])}</div>`;
+  $('#nav .navscroll').scrollTop = top;
 }
 let lastRoute = '';
 // 같은 화면을 다시 그릴 때(체크·저장 뒤) 입력하던 새 할 일이 지워지지 않게 보관했다가 돌려놓는다
@@ -218,6 +224,7 @@ function render() {
   const [view, id] = (location.hash || '#home').slice(1).split('/'); const base = baseOf(view);
   const route = `${view}/${id || ''}`; const moved = route !== lastRoute; lastRoute = route; const restore = moved ? () => {} : keepTyping();
   if (view !== 'checkin') { UI.checkStay = false; }
+  if (view !== 'services') { UI.svPick = false; UI.svSel = new Set(); }
   paintNav(base);
   $('#dept-box').innerHTML = [...store.depts().map(d => [String(d.id), d.name, 'dk-' + dk(d.id)]), ['all', '전체', 'dk-all']].map(([v, l, c]) => `<button data-dept="${v}" class="${c}${UI.dept === v ? ' on' : ''}">${esc(l)}</button>`).join('');
   paintAcct();
@@ -228,7 +235,7 @@ function render() {
   paintSave();
   overview(); const V = { checkin: vCheckin, home: vHome, allwork: vAllWork, weekrep: vWeekRep, dups: vDups, search: vSearch, plan: vPlan, events: vEvents, event: vEvent, services: vServices, service: vService, worship: vWorship, att: vAtt, sermon: vSermon, shelf: vShelf, schedule: vSchedule, assets: vAssets, asset: vAsset, admin: vAdmin, doc: vDoc, report: vReport, annual: vAnnual, ministry: vMinistry, curricula: vCurricula, curriculum: vCurriculum, resources: vResources, guides: vGuides, season: vSeason, people: vPeople, money: vMoney, settings: vSettings, handover: vHandover, brief: vBrief, community: vCommunity, post: vPost, dm: vDm, chat: vChat, 'login-preview': vLoginPreview }[view] || vHome;
   document.body.dataset.view = V[view] ? view : 'home'; // 화면별 모양(홈은 달력 중심)
-  $('#main').innerHTML = ''; $('#main').classList.toggle('attmode', view === 'att'); V(id ? Number(id) : null); document.body.classList.remove('nav-open');
+  $('#main').innerHTML = ''; $('#main').classList.toggle('attmode', view === 'att'); V(id ? Number(id) : null); addRelated(view, id ? Number(id) : null); document.body.classList.remove('nav-open');
   $('#crumb').textContent = (view === 'att' || view === 'checkin' ? '출석 체크' : NAV_LABEL[base] || NAV_LABEL.home) + (UI.dept === 'all' ? '' : ' · ' + (store.dept(did()) || {}).name);
   restore(); a11yPass();
   if (moved) { const m = $('#main'); m.classList.remove('enter'); void m.offsetWidth; m.classList.add('enter'); }
@@ -278,7 +285,7 @@ function vLoginPreview() { vHome(); openLoginPreview().then(() => { location.has
 
 // ----- 홈·출석 시작: js/home-view.js -----
 let HOME = null;
-const homeViews = () => (HOME = HOME || makeHome({ store, UI, A, esc, md, dow, pad, won, today, did, dk, allScope, page, barHtml, kstNow, notifyPermission, deptTag, IC, $ }));
+const homeViews = () => (HOME = HOME || makeHome({ store, UI, A, esc, md, dow, pad, won, today, did, dk, allScope, page, barHtml, kstNow, notifyPermission, deptTag, IC, $, searchBox: () => overview().searchBox() }));
 function vHome() { if (UI.dept === 'all') overview().dashboard(); else homeViews().home(); }
 let OVERVIEW = null;
 const overview = () => (OVERVIEW = OVERVIEW || makeOverview({ store, UI, esc, md, dow, pad, won, today, did, dk, page, deptTag, yearSel, render, copyText, download, lineChart, txTable, ACT, $,
@@ -300,7 +307,7 @@ function vCheckin() { homeViews().checkin(); }
 function openDay(ds) {
   const items = store.calendar(did(), ds, ds, { services: true, lessons: false }).filter(i => i.date <= ds && i.end >= ds); const ci = churchInfo(ds);
   const href = i => `#${i.type === 'lesson' ? 'service' : i.type}/${i.id}`; const kindTxt = i => (i.type === 'event' ? '행사' : i.type === 'service' ? '예배' : i.kind || '일정');
-  const row = i => `<a class="dayitem dk-${dk(i.dept_id)}" href="${href(i)}"><span class="di">${typeIco(i)}</span><span class="sp"><b>${esc(i.title)}</b><span class="mute small">${[i.time ? esc(i.time) : '', esc(kindTxt(i)), esc((store.dept(i.dept_id) || {}).name || ''), i.end > i.date ? `${md(i.date)}~${md(i.end)}` : '', i.lesson ? `공과 ${esc(i.lesson)}` : ''].filter(Boolean).join(' · ')}</span></span><span class="go">›</span></a>`;
+  const row = i => `<a class="dayitem dk-${dk(i.dept_id)}${evCls(i.color)}" href="${href(i)}"><span class="di">${typeIco(i)}</span><span class="sp"><b>${esc(i.title)}</b><span class="mute small">${[i.time ? esc(i.time) : '', esc(kindTxt(i)), esc((store.dept(i.dept_id) || {}).name || ''), i.end > i.date ? `${md(i.date)}~${md(i.end)}` : '', i.lesson ? `공과 ${esc(i.lesson)}` : ''].filter(Boolean).join(' · ')}</span></span><span class="go">›</span></a>`;
   const d = modal(`<div class="dlg daypop"><h3>${md(ds)} <span class="mute small">${esc(churchLabel(ds))}${ci.special ? ' · ' + esc(ci.special) : ''}</span></h3>
     <div class="dayitems">${items.length ? items.map(row).join('') : '<p class="mute">이 날짜에 등록된 일정이 없어요.</p>'}</div>
     <div class="dlg-foot"><button data-x>닫기</button><button data-add="event">+ 행사</button><button data-add="service">+ 예배</button><button class="pri" data-add="schedule">+ 일정 추가</button></div></div>`);
@@ -315,7 +322,7 @@ function vPlan() {
     const [y, m] = UI.month.split('-').map(Number); const dim = new Date(Date.UTC(y, m, 0)).getUTCDate(); const lead = (new Date(Date.UTC(y, m - 1, 1)).getUTCDay() + 6) % 7;
     const items = store.calendar(did(), `${UI.month}-01`, `${UI.month}-${pad(dim)}`, { services: UI.calSvc, lessons: UI.calLes }); const cells = [];
     for (let i = 0; i < lead; i++) cells.push('<div class="out"></div>');
-    for (let d = 1; d <= dim; d++) { const ds = `${UI.month}-${pad(d)}`; cells.push(`<div class="${['dayc', ds === today() ? 'today' : '', dow(ds) === '일' ? 'sun' : ''].filter(Boolean).join(' ')}" data-day="${ds}" tabindex="0" role="button" aria-label="${m}월 ${d}일 일정 보기"><b>${d}</b>${dow(ds) === '일' ? `<small class="cs" title="교회력(자동 계산)"><i style="background:${churchInfo(ds).colorHex}"></i>${esc(churchInfo(ds).special || churchInfo(ds).label)}</small>` : ''}${items.filter(i => i.date <= ds && i.end >= ds).map(i => { const open = i.type === 'lesson' ? 'service' : i.type; const tip = i.type === 'lesson' ? `${i.title}${i.cname ? ' · ' + i.cname : ''}` : i.lesson ? `${i.title} · 공과 ${i.lesson}` : i.title; return `<a class="dk-${dk(i.dept_id)}${i.type === 'lesson' ? ' les' : ''}${i.hold ? ' hold' : ''}" data-open="${open}/${i.id}" title="${esc(tip)}">${typeIco(i)} ${esc(i.title)}${i.lesson ? `<span class="les-sub">공과 ${esc(i.lesson)}</span>` : ''}</a>`; }).join('')}</div>`); }
+    for (let d = 1; d <= dim; d++) { const ds = `${UI.month}-${pad(d)}`; cells.push(`<div class="${['dayc', ds === today() ? 'today' : '', dow(ds) === '일' ? 'sun' : ''].filter(Boolean).join(' ')}" data-day="${ds}" tabindex="0" role="button" aria-label="${m}월 ${d}일 일정 보기"><b>${d}</b>${dow(ds) === '일' ? `<small class="cs" title="교회력(자동 계산)"><i style="background:${churchInfo(ds).colorHex}"></i>${esc(churchInfo(ds).special || churchInfo(ds).label)}</small>` : ''}${items.filter(i => i.date <= ds && i.end >= ds).map(i => { const open = i.type === 'lesson' ? 'service' : i.type; const tip = i.type === 'lesson' ? `${i.title}${i.cname ? ' · ' + i.cname : ''}` : i.lesson ? `${i.title} · 공과 ${i.lesson}` : i.title; return `<a class="dk-${dk(i.dept_id)}${i.type === 'lesson' ? ' les' : ''}${i.hold ? ' hold' : ''}${evCls(i.color)}" data-open="${open}/${i.id}" title="${esc(tip)}">${typeIco(i)} ${esc(i.title)}${i.lesson ? `<span class="les-sub">공과 ${esc(i.lesson)}</span>` : ''}</a>`; }).join('')}</div>`); }
     const prev = new Date(Date.UTC(y, m - 2, 1)).toISOString().slice(0, 7), next = new Date(Date.UTC(y, m, 1)).toISOString().slice(0, 7);
     page('🗓️', '일정·계획', '교사 기도회·회의와 행사를 모아 보는 달력이에요. 주일예배는 ‘예배’ 메뉴에서 관리해요.', `${tabs}<div class="monthbar"><div class="mnav"><button data-month="${prev}" aria-label="이전 달">‹</button><h2 class="mtitle">${y}년 ${m}월</h2><button data-month="${next}" aria-label="다음 달">›</button><button class="sm" data-month="${today().slice(0, 7)}">오늘</button></div><span class="sp"></span><label class="small noprint"><input type="checkbox" data-calles${UI.calLes ? ' checked' : ''}> 공과 보기</label><label class="small noprint"><input type="checkbox" data-calsvc${UI.calSvc ? ' checked' : ''}> 예배도 함께 보기</label><button class="sm noprint" data-act="pdfImport">PDF에서 가져오기</button><button class="pri noprint" data-act="newSchedule">+ 일정</button></div><div class="cal">${['월', '화', '수', '목', '금', '토', '일'].map(w => `<div class="h${w === '일' ? ' sun' : ''}">${w}</div>`).join('')}${cells.join('')}</div><p class="callegend small mute noprint">${store.depts().map(x => `<span class="lg dk-${dk(x.id)}"></span>${esc(x.name)} `).join('')}<span class="lcdot"></span>주일 칸의 점은 그날의 전례 색(자동 계산) · 점선은 배치한 공과(누르면 그 주 예배)</p>`);
   } else {
@@ -348,9 +355,9 @@ function eventForm(v = {}) {
   const fields = [...(isNew ? [{ k: 'tpl', label: '예시로 시작 (선택)', type: 'select', options: [['', '직접 입력'], ...Object.entries(EVENT_TEMPLATES).map(([k, t]) => [k, t.name])], hint: '고르면 유형·목적이 채워지고, 저장할 때 준비 업무와 준비물이 마감일과 함께 자동으로 만들어져요.' }] : []),
     { k: 'dept_id', label: '부서', type: 'select', options: deptSelect() }, { k: 'title', label: '행사명', req: true, ph: '예: 2027 여름성경학교' }, { k: 'type', label: '유형', type: 'select', options: EVT.map(x => [x, x]) },
     { k: 'start_date', label: '시작일', type: 'date', req: true, hint: '준비 업무의 마감일은 이 날짜를 기준으로 계산돼요.' }, { k: 'end_date', label: '종료일', type: 'date', hint: '하루 행사면 비워 두세요.' }, { k: 'place', label: '장소' }, { k: 'owner', label: '담당자' },
-    { k: 'target_count', label: '목표 인원(명)', type: 'number', hint: '아직 모르면 비워 두세요.' }, { k: 'expected_budget', label: '예상 예산(원)', type: 'number', hint: '아직 모르면 0. 나중에 수정할 수 있어요.' }, { k: 'purpose', label: '목적', type: 'textarea' }, { k: 'note', label: '메모', type: 'textarea' }];
+    { k: 'target_count', label: '목표 인원(명)', type: 'number', hint: '아직 모르면 비워 두세요.' }, { k: 'expected_budget', label: '예상 예산(원)', type: 'number', hint: '아직 모르면 0. 나중에 수정할 수 있어요.' }, { k: 'purpose', label: '목적', type: 'textarea' }, COLOR_FIELD, { k: 'note', label: '메모', type: 'textarea' }];
   form({ title: v.id ? '행사 수정' : '행사 추가', values: { dept_id: newDept(), type: '행사', ...v }, fields, wide: true,
-    onOpen: d => { const sel = d.querySelector('[name=tpl]'); if (!sel) return; const note = document.createElement('div'); note.className = 'tplnote'; note.hidden = true; sel.closest('label').after(note);
+    onOpen: d => { colorSwatches(d); const sel = d.querySelector('[name=tpl]'); if (!sel) return; const note = document.createElement('div'); note.className = 'tplnote'; note.hidden = true; sel.closest('label').after(note);
       sel.onchange = () => { const t = EVENT_TEMPLATES[sel.value]; note.hidden = !t; if (!t) return;
         const set = (k, val, force) => { const el = d.querySelector(`[name=${k}]`); if (el && val && (force || !el.value || el.dataset.auto === '1')) { el.value = val; el.dataset.auto = '1'; } };
         set('type', t.type, true); set('purpose', t.purpose); set('place', t.place); set('target', t.target);
@@ -479,15 +486,23 @@ function serviceForm(v = {}) {
       // 공과가 배치된 주일에 다른(특별) 예배를 넣으면: 바꾸지 않고 한 주씩 밀지 묻는다
       if (!v.id && o.kind === 'special') { const reg = store.services(Number(o.dept_id)).find(x => x.date === o.date && x.kind === 'regular' && x.lesson); if (reg) setTimeout(async () => { if (await ask(`${md(o.date)}에는 공과 ‘${lessonLabel(reg.lesson)}’가 배치돼 있어요.\n이 주는 공과를 쉬고, 뒤의 공과를 한 주씩 밀까요? (‘취소’하면 그대로 둬요)`, '한 주씩 밀기')) { const r = store.shiftLesson(reg.id); toast(`공과 ${r.moved}개를 한 주씩 밀었어요. 마지막 공과는 ${md(r.until)}에 들어갔어요.`); render(); } }, 300); } } });
 }
+async function delServices(ids) {
+  const S = store.get(); const set = new Set(ids); if (!set.size) { toast('삭제할 예배를 골라 주세요.', true); return; }
+  const att = S.attendance.filter(a => set.has(a.service_id)).length;
+  if (!(await ask(`예배 ${set.size}개를 삭제할까요?${att ? `\n연결된 출석 기록 ${att}건도 함께 지워져요.` : ''}\n되돌릴 수 없어요.`, `${set.size}개 삭제`))) return;
+  const n = guard(() => store.deleteServices([...set])); UI.svPick = false; UI.svSel = new Set(); render(); if (n) toast(`예배 ${n}개를 삭제했어요.`);
+}
 function vServices() {
   const list = store.services(did()).filter(s => inScope(s.dept_id) && s.date.startsWith(String(UI.year)));
+  UI.svList = list.map(s => s.id); const pick = !!UI.svPick && list.length > 0; UI.svSel = new Set([...(UI.svSel || [])].filter(i => UI.svList.includes(i)));
+  const pickBar = pick ? `<div class="row noprint svbar"><label class="row" style="gap:6px"><input type="checkbox" data-svall${UI.svSel.size === list.length ? ' checked' : ''}> 전체 선택</label><span class="mute small" id="svcount" aria-live="polite">${UI.svSel.size}개 선택</span><span class="sp"></span><button class="dng" data-act="svDelSel">선택 삭제</button><button class="ghost dng" data-act="svDelAll">전체 삭제 (${list.length}개)</button><button data-act="svPick">취소</button></div><p class="mute small noprint">지금 목록(${UI.year}년${did() ? ' · ' + esc((store.dept(did()) || {}).name) : ''})의 예배만 대상이에요.</p>` : '';
   const others = store.services(did()).filter(s => inScope(s.dept_id)).length - list.length;
   const att = list.filter(s => s.kind === 'regular').map(s => ({ date: s.date, c: store.attendanceCount(s.id) })).filter(x => x.c.recorded).reduce((m, x) => { m.set(x.date, (m.get(x.date) || 0) + x.c.present); return m; }, new Map()); // 같은 날 예배가 여러 개(부서 전체 보기)면 합계로 그린다
   const attPts = [...att].map(([date, value]) => ({ date, value })).sort((a, b) => a.date.localeCompare(b.date)).slice(-12);
   const nextSv = store.services(did()).filter(s => inScope(s.dept_id) && s.date >= today()).sort((a, b) => a.date.localeCompare(b.date) || String(a.time).localeCompare(String(b.time)))[0];
   const nextSvHtml = nextSv ? (() => { const ci = churchInfo(nextSv.date); const n = Math.round((Date.parse(nextSv.date + 'T00:00:00Z') - Date.parse(today() + 'T00:00:00Z')) / 864e5); const miss = [!nextSv.scripture ? '성경 본문' : '', !nextSv.sermon_title ? '설교 제목' : '', !String(nextSv.order_text || '').trim() ? '순서' : ''].filter(Boolean);
     return `<a class="nextsv noprint" href="#service/${nextSv.id}" style="--lc:${LITU_HEX[ci.color] || '#3f9d5f'}"><span class="dd">${n === 0 ? '오늘' : 'D-' + n}</span><span class="sp"><b>${esc(nextSv.title)}</b><span>${esc(md(nextSv.date))} ${esc(nextSv.time || '')} · ${esc(churchLabel(nextSv.date))}${nextSv.sermon_title ? ' · ' + esc(nextSv.sermon_title) : ''}</span>${miss.length ? `<span class="miss">비어 있는 항목: ${miss.join(', ')}</span>` : ''}</span><span class="go">예배 열기</span></a>`; })() : '';
-  page('⛪', '예배', `${yearSel()}`, `${fbar()}${overview().servicesByDept()}${nextSvHtml}<div class="row noprint" style="margin-bottom:12px"><button class="pri" data-go="#checkin">출석 체크</button><button data-act="newService">+ 새 예배</button><button data-go="#worship">예배 순서지</button><button data-go="#sermon">설교 작업대</button><button data-act="briefNext">이번 주 교사 브리핑</button><button data-act="familyNext">가정 메시지</button><button data-go="#curricula">교재·공과 연간 배치</button><button class="ghost" data-act="pdfServices">PDF에서 가져오기</button></div>${attPts.length >= 2 ? '<section class="box" style="margin-bottom:16px"><div class="cardh"><h3>출석 추이</h3><span class="sub">출석을 기록한 정기예배 최근 ' + attPts.length + '회' + (UI.dept === 'all' ? ' · 같은 날 예배는 합계' : '') + '</span></div><div class="cardb"><div id="attchart"></div><details class="noprint" style="margin-top:8px"><summary class="small">표로 보기</summary><table class="t"><thead><tr><th>날짜</th><th class="num">출석(명)</th></tr></thead><tbody>' + attPts.map(p => '<tr><td>' + md(p.date) + '</td><td class="num">' + p.value + '</td></tr>').join('') + '</tbody></table></details></div></section>' : ''}<div class="tablewrap"><table class="t"><thead><tr><th>날짜</th><th>예배</th><th>교회력</th><th>부서</th><th>설교 제목</th><th class="hide-sm">공과</th><th class="num">출석</th></tr></thead><tbody>${list.map(s => { const c = store.attendanceCount(s.id); return `<tr class="link" data-open="service/${s.id}"><td>${md(s.date)} <span class="mute small">${esc(s.time)}</span></td><td><b>${esc(s.title)}</b> ${s.kind === 'special' ? '<span class="tag warn">특별</span>' : ''}</td><td><span class="lcdot" style="background:${churchInfo(s.date).colorHex}"></span>${esc(churchLabel(s.date))}</td><td>${deptTag(s.dept_id)}</td><td>${esc(s.sermon_title)}</td><td class="hide-sm small">${s.lesson ? esc(lessonLabel(s.lesson)) : s.lesson_hold ? '<span class="tag warn">공과 쉼</span>' : ''}</td><td class="num">${c.recorded ? c.present + '명' : '<span class="mute">미기록</span>'}</td></tr>`; }).join('') || `<tr><td colspan="7">${emptyState(others > 0 ? '이 해에는 예배가 없어요' : '아직 예배가 없어요', others > 0 ? `다른 해에 예배가 ${others}개 있어요. 위에서 연도를 바꿔 보세요.` : '예배를 만들고 눌러서 출석을 체크해요. ‘예시로 시작’을 고르면 예배 순서가 채워지고, ‘반복’을 매주로 하면 한 해 주일예배를 한 번에 만들 수 있어요.', '<button class="sm pri" data-act="newService">+ 예배 만들기</button>')}</td></tr>`}</tbody></table></div>`);
+  page('⛪', '예배', `${yearSel()}`, `${fbar()}${overview().servicesByDept()}${nextSvHtml}<div class="row noprint" style="margin-bottom:12px"><button class="pri" data-go="#checkin">출석 체크</button><button data-act="newService">+ 새 예배</button><button data-go="#worship">예배 순서지</button><button data-go="#sermon">설교 작업대</button><button data-act="briefNext">이번 주 교사 브리핑</button><button data-act="familyNext">가정 메시지</button><button data-go="#curricula">교재·공과 연간 배치</button><button class="ghost" data-act="pdfServices">PDF에서 가져오기</button>${list.length && !pick ? '<button class="ghost" data-act="svPick">선택·삭제</button>' : ''}</div>${pickBar}${attPts.length >= 2 ? '<section class="box" style="margin-bottom:16px"><div class="cardh"><h3>출석 추이</h3><span class="sub">출석을 기록한 정기예배 최근 ' + attPts.length + '회' + (UI.dept === 'all' ? ' · 같은 날 예배는 합계' : '') + '</span></div><div class="cardb"><div id="attchart"></div><details class="noprint" style="margin-top:8px"><summary class="small">표로 보기</summary><table class="t"><thead><tr><th>날짜</th><th class="num">출석(명)</th></tr></thead><tbody>' + attPts.map(p => '<tr><td>' + md(p.date) + '</td><td class="num">' + p.value + '</td></tr>').join('') + '</tbody></table></details></div></section>' : ''}<div class="tablewrap"><table class="t"><thead><tr>${pick ? '<th><span class="vh">선택</span></th>' : ''}<th>날짜</th><th>예배</th><th>교회력</th><th>부서</th><th>설교 제목</th><th class="hide-sm">공과</th><th class="num">출석</th></tr></thead><tbody>${list.map(s => { const c = store.attendanceCount(s.id); return `<tr ${pick ? `class="svpickrow"` : `class="link" data-open="service/${s.id}"`}>${pick ? `<td><input type="checkbox" data-svsel="${s.id}"${UI.svSel.has(s.id) ? ' checked' : ''} aria-label="${esc(md(s.date))} ${esc(s.title)} 선택"></td>` : ''}<td>${md(s.date)} <span class="mute small">${esc(s.time)}</span></td><td><b>${esc(s.title)}</b> ${s.kind === 'special' ? '<span class="tag warn">특별</span>' : ''}</td><td><span class="lcdot" style="background:${churchInfo(s.date).colorHex}"></span>${esc(churchLabel(s.date))}</td><td>${deptTag(s.dept_id)}</td><td>${esc(s.sermon_title)}</td><td class="hide-sm small">${s.lesson ? esc(lessonLabel(s.lesson)) : s.lesson_hold ? '<span class="tag warn">공과 쉼</span>' : ''}</td><td class="num">${c.recorded ? c.present + '명' : '<span class="mute">미기록</span>'}</td></tr>`; }).join('') || `<tr><td colspan="8">${emptyState(others > 0 ? '이 해에는 예배가 없어요' : '아직 예배가 없어요', others > 0 ? `다른 해에 예배가 ${others}개 있어요. 위에서 연도를 바꿔 보세요.` : '예배를 만들고 눌러서 출석을 체크해요. ‘예시로 시작’을 고르면 예배 순서가 채워지고, ‘반복’을 매주로 하면 한 해 주일예배를 한 번에 만들 수 있어요.', '<button class="sm pri" data-act="newService">+ 예배 만들기</button>')}</td></tr>`}</tbody></table></div>`);
   if (attPts.length >= 2) lineChart(document.getElementById('attchart'), attPts, { label: '출석', color: getComputedStyle(document.body).getPropertyValue('--primary').trim() || '#2f7d4f' });
 }
 const AT = { cls: '', q: '', id: null };
@@ -718,9 +733,9 @@ function vCurriculum(id) {
 // ----- 일정(교사 기도회·회의 등. 예배·행사와 별도) -----
 function scheduleForm(v = {}) {
   form({ title: v.id ? '일정 수정' : '일정 추가', values: { dept_id: newDept(), date: today(), type: '교사 기도회', repeat: 'none', ...v }, intro: '<p class="help mute small">교사 기도회·회의처럼 예배·행사가 아닌 모임을 적어요. 주일예배는 ‘예배’ 메뉴에서 관리합니다.</p>',
-    fields: [{ k: 'dept_id', label: '부서', type: 'select', options: [...deptSelect(), ['0', '교회 공통(모든 부서)']] }, { k: 'type', label: '구분', type: 'select', options: [...store.scheduleTypes().map(x => [x, x]), ...(v.type && !store.scheduleTypes().includes(v.type) ? [[v.type, v.type]] : []), ['__new__', '＋ 내 단어로 추가…']] }, { k: 'newtype', label: '새 구분 이름 (20자까지)' }, { k: 'title', label: '일정 이름', req: true, ph: '예: 교사 기도회' }, { k: 'date', label: '날짜', type: 'date', req: true }, { k: 'time', label: '시간', type: 'time' }, { k: 'place', label: '장소' }, ...(!v.id ? REPEAT_FIELDS : []), { k: 'note', label: '메모', type: 'textarea' }],
+    fields: [{ k: 'dept_id', label: '부서', type: 'select', options: [...deptSelect(), ['0', '교회 공통(모든 부서)']] }, { k: 'type', label: '구분', type: 'select', options: [...store.scheduleTypes().map(x => [x, x]), ...(v.type && !store.scheduleTypes().includes(v.type) ? [[v.type, v.type]] : []), ['__new__', '＋ 내 단어로 추가…']] }, { k: 'newtype', label: '새 구분 이름 (20자까지)' }, { k: 'title', label: '일정 이름', req: true, ph: '예: 교사 기도회' }, { k: 'date', label: '날짜', type: 'date', req: true }, { k: 'time', label: '시간', type: 'time' }, { k: 'place', label: '장소' }, ...(!v.id ? REPEAT_FIELDS : []), COLOR_FIELD, { k: 'note', label: '메모', type: 'textarea' }],
     onOpen: d => {
-      churchHint(d); const ty = d.querySelector('[name=type]'), ti = d.querySelector('[name=title]'), nt = d.querySelector('[name=newtype]'); const ntl = nt.closest('label'); ntl.hidden = true; nt.maxLength = 20;
+      colorSwatches(d); churchHint(d); const ty = d.querySelector('[name=type]'), ti = d.querySelector('[name=title]'), nt = d.querySelector('[name=newtype]'); const ntl = nt.closest('label'); ntl.hidden = true; nt.maxLength = 20;
       const chips = document.createElement('div'); chips.className = 'tychips'; ty.closest('label').after(chips); // 내가 만든 구분: 눌러서 지우기
       const paintChips = () => { const c = store.customScheduleTypes(); chips.innerHTML = c.length ? '<span class="mute small">내 구분:</span> ' + c.map(x => `<button type="button" class="chip" data-rm="${esc(x)}" title="이 구분을 목록에서 지워요(이미 쓴 일정은 그대로)">${esc(x)} ✕</button>`).join(' ') : ''; };
       paintChips(); chips.onclick = async e => { const b = e.target.closest('[data-rm]'); if (!b) return; if (!(await ask(`내 구분 ‘${b.dataset.rm}’을 목록에서 지울까요? 이미 이 구분으로 만든 일정은 그대로 남아요.`, '지우기'))) return; store.removeScheduleType(b.dataset.rm); const opt = [...ty.options].find(o => o.value === b.dataset.rm); if (opt && ty.value !== b.dataset.rm) opt.remove(); else if (opt) { opt.remove(); ty.value = '기타'; } paintChips(); };
@@ -733,13 +748,13 @@ function vSchedule(id) {
   const s = store.schedule(id); if (!s) { page('🗓️', '일정', '', '<div class="callout bad">일정을 찾을 수 없습니다.</div>'); return; }
   const n = store.seriesCount('schedule', id);
   page(typeIco({ type: 'schedule', kind: s.type }), s.title, `${deptTag(s.dept_id)} ${esc(s.type)}`, `<div class="row noprint"><button data-go="#plan">달력</button><button data-act="editSchedule" data-id="${id}">수정</button>${n > 1 ? `<button data-act="delSeries" data-kind="schedule" data-id="${id}">이 날짜부터 반복 ${n}개 삭제</button>` : ''}<span class="sp"></span><button class="dng" data-act="delSchedule" data-id="${id}">삭제</button></div>
-  <dl class="props" style="margin-top:14px"><dt>날짜</dt><dd>${md(s.date)} ${esc(s.time)}</dd><dt>교회력</dt><dd>${esc(churchLabel(s.date))}</dd><dt>장소</dt><dd>${esc(s.place) || '-'}</dd><dt>담당자</dt><dd>${esc(s.owner) || '-'}</dd><dt>메모</dt><dd style="white-space:pre-wrap">${esc(s.note) || '-'}</dd></dl>`);
+  <dl class="props" style="margin-top:14px"><dt>날짜</dt><dd>${md(s.date)} ${esc(s.time)}</dd><dt>교회력</dt><dd>${esc(churchLabel(s.date))}</dd>${s.color ? `<dt>달력 색</dt><dd><span class="evdot ev-${esc(s.color)}"></span>${esc((EVENT_COLORS.find(c => c[0] === s.color) || [])[1] || '')}</dd>` : ''}<dt>장소</dt><dd>${esc(s.place) || '-'}</dd><dt>담당자</dt><dd>${esc(s.owner) || '-'}</dd><dt>메모</dt><dd style="white-space:pre-wrap">${esc(s.note) || '-'}</dd></dl>`);
 }
 function vScheduleList(tabs) {
   const t = today(); const all = store.schedules(did()).filter(s => inScope(s.dept_id)).map(s => ({ ...s, _t: 'schedule' }));
   const les = UI.calLes ? store.calendar(did(), t, `${Number(t.slice(0, 4)) + 1}-12-31`, { services: false, lessons: true }).filter(i => i.type === 'lesson').slice(0, 60).map(i => ({ _t: 'lesson', id: i.id, date: i.date, time: i.time, title: i.title, type: '공과', dept_id: i.dept_id, place: i.cname || '' })) : [];
   const rows = [...all.filter(s => s.date < t).slice(-5), ...[...all.filter(s => s.date >= t), ...les.filter(l => inScope(l.dept_id))].sort((x, y) => x.date.localeCompare(y.date))];
-  page('🗓️', '일정·계획', '교사 기도회·회의 같은 모임을 등록해요. ‘반복’을 쓰면 여러 주를 한 번에 만들 수 있어요.', `${tabs}${fbar({ common: true })}<div class="row noprint" style="margin-bottom:12px"><button class="pri" data-act="newSchedule">+ 새 일정</button><button data-act="pdfImport">PDF에서 가져오기</button><span class="sp"></span><label class="small"><input type="checkbox" data-calles${UI.calLes ? ' checked' : ''}> 공과도 함께 보기</label></div><div class="tablewrap"><table class="t"><thead><tr><th>날짜</th><th>일정</th><th>구분</th><th>부서</th><th>장소</th></tr></thead><tbody>${rows.map(s => `<tr class="link${s.date < t ? ' former' : ''}${s._t === 'lesson' ? ' lesrow' : ''}" data-open="${s._t === 'lesson' ? 'service' : 'schedule'}/${s.id}"><td>${md(s.date)} <span class="mute small">${esc(s.time)}</span></td><td><b>${esc(s.title)}</b></td><td>${esc(s.type)}</td><td>${deptTag(s.dept_id)}</td><td>${esc(s.place)}</td></tr>`).join('') || `<tr><td colspan="5">${emptyState('등록된 일정이 없어요', '교사 기도회·교사 회의 같은 모임을 넣어 보세요. 매주 하는 모임은 ‘반복’을 매주로 하면 한 번에 만들어져요.', '<button class="sm pri" data-act="newSchedule">+ 일정 만들기</button>')}</td></tr>`}</tbody></table></div><p class="mute small">지난 일정은 최근 5개만 보여요.</p>`);
+  page('🗓️', '일정·계획', '교사 기도회·회의 같은 모임을 등록해요. ‘반복’을 쓰면 여러 주를 한 번에 만들 수 있어요.', `${tabs}${fbar({ common: true })}<div class="row noprint" style="margin-bottom:12px"><button class="pri" data-act="newSchedule">+ 새 일정</button><button data-act="pdfImport">PDF에서 가져오기</button><span class="sp"></span><label class="small"><input type="checkbox" data-calles${UI.calLes ? ' checked' : ''}> 공과도 함께 보기</label></div><div class="tablewrap"><table class="t"><thead><tr><th>날짜</th><th>일정</th><th>구분</th><th>부서</th><th>장소</th></tr></thead><tbody>${rows.map(s => `<tr class="link${s.date < t ? ' former' : ''}${s._t === 'lesson' ? ' lesrow' : ''}" data-open="${s._t === 'lesson' ? 'service' : 'schedule'}/${s.id}"><td>${md(s.date)} <span class="mute small">${esc(s.time)}</span></td><td>${s.color ? `<span class="evdot ev-${esc(s.color)}"></span>` : ''}<b>${esc(s.title)}</b></td><td>${esc(s.type)}</td><td>${deptTag(s.dept_id)}</td><td>${esc(s.place)}</td></tr>`).join('') || `<tr><td colspan="5">${emptyState('등록된 일정이 없어요', '교사 기도회·교사 회의 같은 모임을 넣어 보세요. 매주 하는 모임은 ‘반복’을 매주로 하면 한 번에 만들어져요.', '<button class="sm pri" data-act="newSchedule">+ 일정 만들기</button>')}</td></tr>`}</tbody></table></div><p class="mute small">지난 일정은 최근 5개만 보여요.</p>`);
 }
 
 // ----- 인원·출석 -----
@@ -910,26 +925,26 @@ function noticeModal(kind, id) {
   $('[data-copy]', m).onclick = async () => { try { await navigator.clipboard.writeText(ta.value); } catch { ta.select(); document.execCommand('copy'); } toast('복사했어요. 대화방에 붙여넣으세요.'); };
 }
 
-// ----- 자료실(부서별 추천 사이트) -----
-// 기본 목록(public/js/resources.js)은 공식 기관·출판사 위주로 직접 열어 확인한 것이고, 내가 추가한 사이트는 이 계정에만 저장된다.
-function linkForm(v = {}) {
-  const cats = [...new Set([...RESOURCE_CATEGORIES, '내 사이트'])];
-  form({ title: v.id ? '사이트 수정' : '내 사이트 추가', intro: '<p class="mute small">주소는 https://로 시작하는 전체 주소를 넣어 주세요. 로그인 정보나 개인정보가 들어간 주소는 넣지 마세요.</p>', values: { category: '내 사이트', ...v, dept_id: v.dept_id ? v.dept_id : '' },
-    fields: [{ k: 'name', label: '사이트 이름', req: true }, { k: 'url', label: '주소', req: true, ph: 'https://' }, { k: 'category', label: '구분', type: 'select', options: cats.map(x => [x, x]) }, { k: 'dept_id', label: '보여 줄 부서', type: 'select', options: [['', '공통(모든 부서)'], ...deptOpts()] }, { k: 'note', label: '메모 (선택)', ph: '무엇에 쓰는 사이트인지' }],
-    onSubmit: o => { store.saveLink({ ...v, ...o, dept_id: o.dept_id === '' ? 0 : Number(o.dept_id) }); toast('저장했습니다.'); } });
+// ----- 자료실(자료 포털) -----
+let PORTAL = null;
+const portal = () => (PORTAL = PORTAL || makeResources({ store, UI, esc, page, form, ask, toast, render, modal, did, deptOpts, emptyState, ValidationError, $, scope: A.mode === 'account' && A.user ? `account:${A.user.email.toLowerCase()}` : A.mode }));
+function vResources() { portal().view(); }
+// 업무 화면 아래에 지금 하는 일과 관련 있는 자료를 붙인다
+function addRelated(view, id) {
+  let kind = '', opt = {};
+  if (view === 'service') { const s = store.service(id); if (s) { kind = 'service'; opt = { text: `${s.title} ${churchLabel(s.date)}`, deptId: s.dept_id }; } }
+  else if (view === 'event') { const e = store.ev(id); if (e) { kind = 'event'; opt = { text: `${e.title} ${e.type}`, deptId: e.dept_id }; } }
+  else if (view === 'money') kind = 'money';
+  else if (view === 'people' && UI.peopleTab === 'visit') kind = 'care';
+  if (kind) $('#main').insertAdjacentHTML('beforeend', portal().related(kind, opt));
 }
-function vResources() {
-  const dn = did() ? (store.dept(did()) || {}).name : null; const scope = dn || `${allScope()} 전체`;
-  const builtin = RESOURCES.filter(r => !dn || r.audience === '공통' || r.audience === dn).map(r => ({ ...r, mineId: 0 }));
-  const mine = store.links(did()).filter(l => !l.dept_id || inScope(l.dept_id)).map(l => ({ name: l.name, url: l.url, category: l.category, desc: l.note, note: '', audience: l.dept_id ? (store.dept(l.dept_id) || {}).name || '' : '공통', mineId: l.id }));
-  const all = [...builtin, ...mine]; const order = [...RESOURCE_CATEGORIES, ...new Set(mine.map(m => m.category).filter(c => !RESOURCE_CATEGORIES.includes(c)))];
-  const cats = order.filter(c => all.some(r => r.category === c)); const sel = cats.includes(UI.resCat) ? UI.resCat : '';
-  const host = u => { try { return new URL(u).hostname.replace(/^www\./, ''); } catch { return ''; } };
-  const aud = a => `<span class="tag ${a === '아동부' ? 'kid' : a === '청년부' ? 'yth' : ''}">${esc(a || '공통')}</span>`;
-  const card = r => `<div class="res-card"><div class="row" style="gap:6px"><a class="res-name" href="${esc(r.url)}" target="_blank" rel="noopener noreferrer">${esc(r.name)} <span aria-hidden="true">↗</span></a><span class="sp"></span>${aud(r.audience)}</div><div class="mute small res-host">${esc(host(r.url))}</div>${r.desc ? `<p class="res-desc">${esc(r.desc)}</p>` : ''}${r.note ? `<p class="mute small res-note">${esc(r.note)}</p>` : ''}${r.mineId ? `<div class="row noprint" style="margin-top:6px"><span class="tag">내가 추가</span><span class="sp"></span><button class="sm" data-act="editLink" data-id="${r.mineId}">수정</button><button class="sm ghost dng" data-act="delLink" data-id="${r.mineId}">삭제</button></div>` : ''}</div>`;
-  page('📚', '자료실', `${esc(scope)}에 필요한 사이트를 구분별로 모았어요`, `${fbar()}<div class="callout" style="margin-bottom:14px"><span class="ci">${IC.alert}</span><div class="sp small"><span class="help">공식 기관·출판사 위주로 <b>${esc(RESOURCES_CHECKED)}</b>에 직접 열어 확인한 목록이에요. 광고가 아니며, 주소·이용 조건(유료 여부 등)은 바뀔 수 있으니 사이트에서 확인하세요. </span>교재·찬양·이미지는 <b>저작권 이용 조건</b>을 꼭 확인하고 쓰세요.</div></div>
-  <div class="row noprint" style="margin-bottom:12px"><button class="${!sel ? 'pri' : ''}" data-rescat="">전체 ${all.length}</button>${cats.map(c => `<button class="${sel === c ? 'pri' : ''}" data-rescat="${esc(c)}">${esc(c)} ${all.filter(r => r.category === c).length}</button>`).join('')}<span class="sp"></span><button data-act="newLink">+ 내 사이트 추가</button></div>
-  ${cats.filter(c => !sel || c === sel).map(c => `<h2>${esc(c)}</h2><div class="res-grid">${all.filter(r => r.category === c).map(card).join('')}</div>`).join('') || emptyState('표시할 사이트가 없어요', '위의 ‘+ 내 사이트 추가’로 자주 쓰는 사이트를 넣어 보세요.', '<button class="sm pri" data-act="newLink">+ 내 사이트 추가</button>')}`);
+// 일정·행사 색 고르기: 선택 상자를 색 단추로 보여 준다
+const COLOR_FIELD = { k: 'color', label: '달력 색', type: 'select', options: [['', '부서 색(기본)'], ...EVENT_COLORS.map(c => [c[0], c[1]])] };
+function colorSwatches(d) {
+  const sel = d.querySelector('[name=color]'); if (!sel) return; const box = document.createElement('div'); box.className = 'swatches evpick'; box.setAttribute('role', 'group'); box.setAttribute('aria-label', '달력 색');
+  const paint = () => { box.innerHTML = [['', '부서 색', ''], ...EVENT_COLORS].map(([v, l, h]) => `<button type="button" class="swatch${sel.value === v ? ' on' : ''}" data-v="${v}" aria-pressed="${sel.value === v}"><i style="background:${h || 'linear-gradient(135deg,#1d7565 50%,#405385 50%)'}" aria-hidden="true"></i>${l}</button>`).join(''); };
+  box.onclick = e => { const b = e.target.closest('[data-v]'); if (b) { sel.value = b.dataset.v; sel.dispatchEvent(new Event('change', { bubbles: true })); paint(); } };
+  sel.hidden = true; sel.closest('label').after(box); paint();
 }
 
 // ----- 설정 -----
@@ -974,6 +989,7 @@ function vSettings() {
   ${deptCard()}
   <h2 ${acct ? '' : 'style="margin-top:0"'}>인수인계</h2><div class="callout"><span class="ci">${IC.alert}</span><div class="sp">부서를 다른 교사에게 넘길 때 쓰는 <b>인수인계 도우미</b>예요.<span class="help"> 순서(4주 전~한 달 뒤), 인수인계서 양식과 칸마다 적을 내용·예시가 있고, 포네 기록(인원·공과·일정·회계·비품)으로 초안을 채울 수 있어요.</span></div><button class="pri" data-go="#handover">인수인계 열기</button></div>
   <h2>설명 보기</h2><div class="box pad"><label class="row" style="gap:8px"><input type="checkbox" data-detail ${detailOn() ? 'checked' : ''}> <b>자세한 설명 보기</b></label><p class="mute small" style="margin:6px 0 0">끄면 화면이 간단해져요. 이 기기에만 적용돼요.</p></div>
+  ${themeSection()}
   ${fontSection()}
   <h2>데이터</h2><div class="callout ${S.demo ? 'warn' : ''}"><span>${S.demo ? '' : '📒'}</span><div>현재 <b>${S.demo ? '가상 데이터' : '실제 데이터'}</b>를 사용 중입니다. 데이터는 ${where}${ds === null ? '' : ` (마지막 내보내기: ${ds === 0 ? '오늘' : ds + '일 전'})`}</div></div>
   <div class="row" style="margin:12px 0"><button data-act="resetDemo">가상 데이터로 초기화</button>${GUEST ? '' : '<button class="pri" data-act="startEmpty">실제 데이터로 시작 (비움)</button>'}</div>
@@ -1145,6 +1161,7 @@ function paintBlocks() {
 let SERMON = null;
 const sermonUI = () => (SERMON = SERMON || makeSermonUI({ store, $, $$, esc, page, form, modal, ask, toast, md, today, deptTag, did, inScope, fbar, deptOpts, churchLabel, render, IC, WS, downloadHwpx, copyText,
   sermonKey: s => sermonKeyOf(dk(s.dept_id)),
+  related: o => portal().related('sermon', o),
   scope: A.mode === 'account' && A.user ? `account:${A.user.email.toLowerCase()}` : A.mode }));
 function flushSermon() { if (SERMON) SERMON.flush(); }
 window.addEventListener('pagehide', flushSermon);
@@ -1529,8 +1546,6 @@ const ACT = {
     columns: [{ k: 'month', label: '달', type: 'select', options: Array.from({ length: 12 }, (_, i) => [String(i + 1), `${i + 1}월`]) }, { k: 'theme', label: '교육 주제', type: 'text' }],
     parse: (lines, o) => { const cur = store.plan(o.dept, o.year).themes || {}; return parseThemeLines(lines).map(r => ({ ...r, month: String(r.month), warn: [...r.warn, ...(cur[r.month] && cur[r.month] !== r.theme ? [`지금 적힌 주제 ‘${cur[r.month]}’을(를) 바꿔요.`] : [])] })); },
     commit: (rows, o) => { const th = {}; for (const r of rows) th[r.month] = r.theme; const n = store.importMonthThemes(o.dept, o.year, th); return `${n}개 달의 주제를 저장했어요.`; } }),  notice: d => noticeModal(d.kind, Number(d.id)),
-  newLink: () => linkForm(), editLink: d => linkForm(store.link(Number(d.id))),
-  delLink: async d => { if (await ask('이 사이트를 목록에서 지울까요?', '삭제')) { store.deleteLink(Number(d.id)); render(); toast('지웠어요.'); } },
   newVisit: () => visitForm(), editVisit: d => { closeDialogs(); visitForm(store.visit(Number(d.id))); },
   delVisit: async d => { if (await ask('이 기록을 삭제할까요? 되돌릴 수 없어요.', '삭제')) { closeDialogs(); store.deleteVisit(Number(d.id)); render(); toast('삭제했어요.'); } },
   personVisits: d => {
@@ -1647,7 +1662,12 @@ const ACT = {
   changePw: () => form({ title: '비밀번호 변경', intro: '<p class="mute small">변경하면 다른 기기는 모두 로그아웃돼요.</p>', fields: [{ k: 'cur', label: '현재 비밀번호', type: 'password', req: true }, { k: 'nxt', label: '새 비밀번호 (10자 이상)', type: 'password', req: true }], onSubmit: async o => { try { await accountApi.changePassword(o.cur, o.nxt); toast('비밀번호를 바꿨어요.'); } catch (e) { throw e; } } }),
   deleteAcct: async () => { if (!(await ask('계정과 서버에 저장된 내 데이터가 모두 삭제돼요. 되돌릴 수 없어요. 먼저 ‘내보내기’로 백업하셨나요?', '계속'))) return; form({ title: '계정 삭제 확인', intro: '<p class="mute small">비밀번호를 입력하면 계정이 삭제돼요.</p>', fields: [{ k: 'pw', label: '비밀번호', type: 'password', req: true }], submit: '계정 삭제', onSubmit: async o => { await (A.clearOffline(), accountApi.deleteAccount(o.pw)); location.reload(); } }); },
 };
-Object.assign(ACT, sermonUI().actions);
+Object.assign(ACT, sermonUI().actions, portal().actions, {
+  themeUse: d => { setTheme(d.id); render(); },
+  svPick: () => { UI.svPick = !UI.svPick; UI.svSel = new Set(); render(); },
+  svDelSel: () => delServices([...UI.svSel]),
+  svDelAll: () => delServices(UI.svList || []),
+});
 document.addEventListener('click', e => {
   const t = e.target; let el;
   if ((el = t.closest('[data-act]')) && ACT[el.dataset.act]) { e.preventDefault(); Promise.resolve(ACT[el.dataset.act](el.dataset)).catch(err => toast(err.message, true)); return; }
@@ -1658,7 +1678,6 @@ document.addEventListener('click', e => {
   if ((el = t.closest('[data-ptab]'))) { UI.planTab = el.dataset.ptab; render(); return; }
   if ((el = t.closest('[data-pptab]'))) { UI.peopleTab = el.dataset.pptab; render(); return; }
   if ((el = t.closest('[data-month]'))) { UI.month = el.dataset.month; render(); return; }
-  if ((el = t.closest('[data-rescat]'))) { UI.resCat = el.dataset.rescat; render(); return; }
   if ((el = t.closest('[data-evview]'))) { UI.evView = el.dataset.evview === 'tl' ? 'tl' : 'list'; render(); return; }
   if ((el = t.closest('[data-evtl]'))) { UI.evTl = UI.evTl === Number(el.dataset.evtl) ? 0 : Number(el.dataset.evtl); render(); return; }
   if ((el = t.closest('[data-evflt]'))) { UI.evFilter = el.dataset.evflt; render(); return; }
@@ -1681,6 +1700,7 @@ document.addEventListener('change', e => {
   else if (t.matches('[data-year]')) { UI.year = Number(t.value); render(); }
   else if (t.matches('[data-task]')) { guard(() => store.setTaskStatus(Number(t.dataset.task), t.checked ? 'done' : 'todo')); render(); }
   else if (t.matches('[data-guidesel]')) { if (GUIDES[t.value]) { UI.evGuide = { id: Number(t.dataset.guidesel), key: t.value }; render(); } }
+  else if (t.matches('[data-svsel], [data-svall]')) { if (t.matches('[data-svall]')) { UI.svSel = new Set(t.checked ? UI.svList : []); $$('[data-svsel]').forEach(c => { c.checked = t.checked; }); } else { if (t.checked) UI.svSel.add(Number(t.dataset.svsel)); else UI.svSel.delete(Number(t.dataset.svsel)); $('[data-svall]').checked = UI.svSel.size === UI.svList.length; } $('#svcount').textContent = `${UI.svSel.size}개 선택`; }
   else if (t.matches('[data-evstatus]')) { const ev = store.ev(Number(t.dataset.evstatus)); guard(() => store.saveEvent({ ...ev, status: t.value }), '저장했습니다.'); render(); }
   else if (t.matches('[data-pstat]')) { const [a, b] = t.dataset.pstat.split('/').map(Number); guard(() => store.setParticipant(a, b, t.value)); render(); }
   else if (t.matches('[data-att]')) { const [a, b] = t.dataset.att.split('/').map(Number); guard(() => store.setAttendance(a, b, t.checked)); t.closest('label').classList.toggle('on', t.checked); paintGroupCounts(); const c = store.attendanceCount(a); const h = $('#main h2 .tag.ok'); if (h) { h.textContent = `출석 ${c.present}명`; h.nextElementSibling.textContent = `기록 ${c.recorded}명`; } const f = $('#attfoot'); if (f) f.innerHTML = attFootHtml(store.service(a)); }

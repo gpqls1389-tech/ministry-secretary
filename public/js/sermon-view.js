@@ -125,6 +125,7 @@ export function makeSermonUI(ctx) {
     },
     research: () => `<section><h3>이 본문을 다루는 내 주석</h3><div id="spassage"><p class="mute small">찾는 중…</p></div></section>
       <section><h3>연구한 주석 <span class="mute small">${SM.sm.refs.length}권</span></h3>${refRows()}<div class="row noprint"><button class="sm" data-sm="refAdd">+ 자료 직접 추가</button><button class="sm" data-go="#shelf">내 주석 서가</button></div></section>
+      ${ctx.related({ deptId: SM.sm.dept_id, text: SM.sm.season || '' })}
       ${compareView()}
       <section><h3>연구 기록 <span class="mute small">직접 인용 · 간접 인용 · 요약 · 내 생각을 나눠요</span></h3>${noteRows()}<button class="sm" data-sm="noteAdd">+ 연구 기록</button></section>
       <section><h3>본문 연구 노트</h3>${RESEARCH_FIELDS.map(([k, l, ph]) => ta('study.' + k, l, ph, 3, 3000)).join('')}${ta('study.sources', '참고 자료·출처', '책·주석·논문의 제목, 저자, 쪽수. 예화·통계의 출처도', 4, 1500)}</section>`,

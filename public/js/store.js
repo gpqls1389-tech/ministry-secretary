@@ -9,6 +9,7 @@ import { formByKey, blankValues, PRIVACY_ROWS } from './admin.js';
 import { cleanOrder, orderText } from './order.js';
 import { cleanSermon, SERMON_MAX, afterLine, sermonDate } from './sermon.js';
 import { SHELF_MAX, cleanShelf } from './scripture.js';
+import { eventColor } from './theme.js';
 import { cleanSheet, SHEET_MAX, toServiceItems, fromServiceItems, cleanBlocks } from './worship.js';
 
 function cleanRetro(r, t) {
@@ -56,6 +57,7 @@ export function validateState(j) {
   if (j.todos !== undefined && (!Array.isArray(j.todos) || j.todos.length > 2000)) bad('할 일');
   for (const t of (j.todos || [])) if (!isId(t.id) || typeof t.title !== 'string' || t.title.length > 200 || !isDate(t.date) || !(t.time === '' || TODO_TIME.test(String(t.time))) || typeof t.done !== 'boolean') bad('할 일');
   for (const k of ['visits', 'assets', 'links']) if (j[k] !== undefined && !Array.isArray(j[k])) bad(k === 'visits' ? '심방 기록' : k === 'links' ? '내 사이트' : '비품');
+  if (j.favLinks !== undefined && (!Array.isArray(j.favLinks) || j.favLinks.length > 100 || j.favLinks.some(u => typeof u !== 'string' || !/^https?:\/\//.test(u) || u.length > 500))) bad('즐겨찾기');
   if (!Number.isSafeInteger(j.nextId) || j.nextId < 1) bad('nextId');
   const dids = new Set(); for (const d of j.depts) { if (!isId(d.id) || typeof d.name !== 'string') bad('부서'); dids.add(d.id); }
   if (!dids.size) bad('부서 없음');
@@ -106,7 +108,7 @@ export function normalizeState(j) {
     j.depts.splice(at >= 0 ? at + 1 : j.depts.length, 0, { id, name: '중고등부', kind: 'teen' });
   }
   j.teenAdded = true; // 사용자가 중고등부를 지운 뒤에 다시 생기지 않게
-  for (const k of ['schedules', 'visits', 'assets', 'links', 'todos', 'curricula', 'growth', 'docs', 'orders', 'sermons', 'shelf', 'scheduleTypes', 'notSame', 'reports']) j[k] = j[k] || [];
+  for (const k of ['schedules', 'visits', 'assets', 'links', 'todos', 'curricula', 'growth', 'docs', 'orders', 'sermons', 'shelf', 'scheduleTypes', 'notSame', 'reports', 'favLinks']) j[k] = j[k] || [];
   j.deptCfg = j.deptCfg || {};
   return j;
 }
@@ -219,10 +221,10 @@ export function createStore(storage, today = kstToday) {
     // 공과: 예배를 함께 보면 예배 항목에 공과 이름(lesson)을 붙이고, 예배를 숨기면 공과만 따로 보여 준다(type 'lesson', id는 예배 id).
     calendar(deptId, from, to, { services = true, lessons = true } = {}) {
       const out = []; const les = s => (s.lesson ? lessonLabel(s.lesson) : s.lesson_hold ? '공과 쉼' : '');
-      for (const s of (S.schedules || [])) if ((!deptId || s.dept_id === deptId || s.dept_id === 0) && (s.end || s.date) >= from && s.date <= to) out.push({ type: 'schedule', id: s.id, date: s.date, end: s.end || s.date, title: s.title, time: s.time, dept_id: s.dept_id, kind: s.type, place: s.place, owner: s.owner });
+      for (const s of (S.schedules || [])) if ((!deptId || s.dept_id === deptId || s.dept_id === 0) && (s.end || s.date) >= from && s.date <= to) out.push({ type: 'schedule', id: s.id, date: s.date, end: s.end || s.date, title: s.title, time: s.time, dept_id: s.dept_id, kind: s.type, place: s.place, owner: s.owner, color: s.color || '' });
       if (services) for (const s of S.services) if ((!deptId || s.dept_id === deptId) && s.date >= from && s.date <= to) out.push({ type: 'service', id: s.id, date: s.date, end: s.date, title: s.title, time: s.time, dept_id: s.dept_id, lesson: lessons ? les(s) : '', place: s.place, owner: s.leader });
       if (!services && lessons) for (const s of S.services) if ((!deptId || s.dept_id === deptId) && s.date >= from && s.date <= to && (s.lesson || s.lesson_hold)) out.push({ type: 'lesson', id: s.id, date: s.date, end: s.date, title: les(s), time: s.time, dept_id: s.dept_id, hold: !s.lesson, cname: s.lesson ? s.lesson.cname : '' });
-      for (const e of S.events) if ((!deptId || e.dept_id === deptId) && e.end_date >= from && e.start_date <= to && e.status !== 'cancelled') out.push({ type: 'event', id: e.id, date: e.start_date, end: e.end_date, title: e.title, dept_id: e.dept_id, place: e.place, owner: e.owner });
+      for (const e of S.events) if ((!deptId || e.dept_id === deptId) && e.end_date >= from && e.start_date <= to && e.status !== 'cancelled') out.push({ type: 'event', id: e.id, date: e.start_date, end: e.end_date, title: e.title, dept_id: e.dept_id, place: e.place, owner: e.owner, color: e.color || '' });
       return out.sort((a, b) => a.date.localeCompare(b.date) || (a.time || '').localeCompare(b.time || ''));
     },
     weekRange(t = today()) { const dow = new Date(t + 'T00:00:00Z').getUTCDay(); const mon = addDays(t, -((dow + 6) % 7)); return [mon, addDays(mon, 6)]; },
@@ -282,7 +284,7 @@ export function createStore(storage, today = kstToday) {
 
     // ----- 행사 -----
     saveEvent(e) {
-      const rec = { dept_id: Number(e.dept_id), title: reqText(e.title, '행사명'), type: e.type || '행사', start_date: reqDate(e.start_date, '시작일'), end_date: reqDate(e.end_date || e.start_date, '종료일'), place: e.place || '', owner: e.owner || '', target_count: Number(e.target_count || 0), expected_budget: reqMoney(Number(e.expected_budget || 0), '예상 예산', true), note: e.note || '', status: e.status || 'planned' };
+      const rec = { dept_id: Number(e.dept_id), title: reqText(e.title, '행사명'), type: e.type || '행사', start_date: reqDate(e.start_date, '시작일'), end_date: reqDate(e.end_date || e.start_date, '종료일'), place: e.place || '', owner: e.owner || '', target_count: Number(e.target_count || 0), expected_budget: reqMoney(Number(e.expected_budget || 0), '예상 예산', true), note: e.note || '', status: e.status || 'planned', color: eventColor(e.color) };
       if (!dept(rec.dept_id)) throw new ValidationError('부서를 선택하세요.');
       if (rec.end_date < rec.start_date) throw new ValidationError('종료일이 시작일보다 앞섭니다.');
       if (e.id) { Object.assign(ev(e.id), rec); save(); return e.id; }
@@ -389,11 +391,13 @@ export function createStore(storage, today = kstToday) {
     // ----- 내가 추가한 사이트(자료실) -----
     saveLink(l) {
       const dept_id = Number(l.dept_id) || 0; if (dept_id && !dept(dept_id)) throw new ValidationError('부서를 선택하세요.');
-      const rec = { dept_id, name: reqText(l.name, '사이트 이름').slice(0, 60), url: safeUrl(l.url), category: String(l.category || '내 사이트').slice(0, 20), note: String(l.note || '').slice(0, 120) };
+      const rec = { dept_id, name: reqText(l.name, '사이트 이름').slice(0, 60), url: safeUrl(l.url), category: String(l.category || '내 사이트').slice(0, 20), sub: String(l.sub || '').slice(0, 20), tags: String(l.tags || '').slice(0, 120), note: String(l.note || '').slice(0, 120) };
       S.links = S.links || []; if (l.id) { const x = S.links.find(v => v.id === l.id); if (!x) throw new ValidationError('사이트를 찾을 수 없습니다.'); Object.assign(x, rec); save(); return l.id; }
       const id = nid(); S.links.push({ id, ...rec }); save(); return id;
     },
     link: id => (S.links || []).find(l => l.id === id),
+    favLinks: () => S.favLinks || [],
+    toggleFavLink(url) { const u = safeUrl(url); const list = S.favLinks || []; if (!list.includes(u) && list.length >= 100) throw new ValidationError('즐겨찾기는 100개까지 담을 수 있어요.'); S.favLinks = list.includes(u) ? list.filter(x => x !== u) : [...list, u]; save(); },
     deleteLink(id) { S.links = (S.links || []).filter(l => l.id !== id); save(); },
     links(deptId) { return (S.links || []).filter(l => !deptId || l.dept_id === 0 || l.dept_id === deptId).sort((a, b) => a.category.localeCompare(b.category, 'ko') || a.name.localeCompare(b.name, 'ko')); },
     // ----- 비품 -----
@@ -497,7 +501,7 @@ export function createStore(storage, today = kstToday) {
     removeScheduleType(name) { S.scheduleTypes = (S.scheduleTypes || []).filter(x => x !== name); save(); },
     saveSchedule(s) {
       const prev = s.id ? (S.schedules || []).find(x => x.id === s.id) : null; // 고치는 일정은 지금 구분(지운 내 구분 포함)을 유지할 수 있다
-      const rec = { dept_id: Number(s.dept_id), title: reqText(s.title, '일정 이름'), type: api.scheduleTypes().includes(s.type) || (prev && prev.type === s.type) ? s.type : '기타', date: reqDate(s.date), time: s.time || '', place: s.place || '', owner: String(s.owner || '').slice(0, 40), note: s.note || '', end: s.end ? reqDate(s.end, '끝나는 날') : '' };
+      const rec = { dept_id: Number(s.dept_id), title: reqText(s.title, '일정 이름'), type: api.scheduleTypes().includes(s.type) || (prev && prev.type === s.type) ? s.type : '기타', date: reqDate(s.date), time: s.time || '', place: s.place || '', owner: String(s.owner || '').slice(0, 40), note: s.note || '', end: s.end ? reqDate(s.end, '끝나는 날') : '', color: eventColor(s.color) };
       if (rec.end && rec.end < rec.date) throw new ValidationError('끝나는 날이 시작보다 앞서요.'); if (rec.end === rec.date) rec.end = '';
       if (rec.dept_id !== 0 && !dept(rec.dept_id)) throw new ValidationError('부서를 선택하세요.'); // 0 = 교회 공통 일정
       S.schedules = S.schedules || [];
@@ -1116,6 +1120,7 @@ export function createStore(storage, today = kstToday) {
       x.name = reqText(p.name, '이름'); x.kind = ['child', 'teen', 'youth', 'adult', 'teacher', 'volunteer'].includes(p.kind) ? p.kind : x.kind;
       x.birth_year = p.birth_year ? Number(p.birth_year) : null; x.class_name = p.class_name || ''; if (p.dept_id) x.dept_id = Number(p.dept_id); save();
     },
+    deleteServices(ids) { const list = [...new Set((ids || []).map(Number))].filter(id => S.services.some(s => s.id === id)); for (const id of list) api.deleteService(id); return list.length; },
     deleteService(id) { S.attendance = S.attendance.filter(a => a.service_id !== id); S.growth = (S.growth || []).filter(g => g.service_id !== id); S.services = S.services.filter(s => s.id !== id); for (const o of [...(S.orders || []), ...(S.sermons || [])]) if (o.service_id === id) o.service_id = null; save(); },
     updateTransaction(id, t) {
       const x = S.transactions.find(v => v.id === id); if (!x || x.voided) throw new ValidationError('수정할 수 없는 거래입니다.');
