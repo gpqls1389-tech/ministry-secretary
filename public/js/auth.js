@@ -144,6 +144,7 @@ const LOGO = `<svg class="auth-logo" viewBox="0 0 1000 1100" role="img" aria-lab
 function showLogin(signupOpen, { preview = false, quick = null } = {}) {
   document.body.dataset.theme = 'all'; // 로그인 화면은 항상 기본(진한 초록) 색
   return new Promise(resolve => {
+    try { localStorage.removeItem('ms:splash'); } catch { /* */ } // 로그인이 필요한 상태: 다음에도 로딩 화면 없이 로그인 화면부터
     document.getElementById('splash')?.remove(); // 로그인이 필요하면 시작(로딩) 화면은 바로 걷는다(로그인 화면에 같은 등장 효과가 있다)
     document.getElementById('auth')?.remove();
     const el = document.createElement('div'); el.id = 'auth'; document.body.appendChild(el); let tab = quick ? 'quick' : 'login'; const cred = desktopCred();

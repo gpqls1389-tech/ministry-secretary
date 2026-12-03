@@ -1,7 +1,7 @@
 import { createStore, kstToday } from './store.js';
-import { EVENT_TEMPLATES, SERVICE_TEMPLATES, BUDGET_SUGGESTIONS, GUIDE_STEPS, TIPS, GLOSSARY, FAQ, churchInfo, churchLabel, churchYear, REPEAT_RULES, SCHEDULE_TYPES, VISIT_TYPES, ASSET_CATEGORIES, ASSET_STATUS, eventNotice, serviceNotice, weekNotice } from './templates.js';
+import { EVENT_TEMPLATES, SERVICE_TEMPLATES, BUDGET_SUGGESTIONS, GUIDE_STEPS, TIPS, GLOSSARY, FAQ, churchInfo, churchLabel, churchYear, REPEAT_RULES, VISIT_TYPES, ASSET_CATEGORIES, ASSET_STATUS, eventNotice, serviceNotice, weekNotice } from './templates.js';
 import { toCsv, parseTable, decodeText } from './csv.js';
-import { IC, ILLUS } from './icons.js';
+import { IC } from './icons.js';
 import * as FC from './fonts-catalog.js';
 // 글꼴 선택(MB12.15): 본문·제목 글꼴을 따로 고른다. 내장 글꼴(모두 SIL OFL 1.1)은 고른 것의 CSS만 그때 불러오고, 글자 조각 단위로 받는다.
 const fontPref = k => { try { return localStorage.getItem(k); } catch { return null; } };
@@ -40,24 +40,24 @@ import { buildHwpx, HWPX_BASE_FILES } from './hwpx.js';
 import { orderTimes, orderTotal, parseOrderText } from './order.js';
 import * as WS from './worship.js';
 import * as SMN from './sermon.js';
-import { offlineEnabled, setOfflineEnabled, readCopy, lastUser } from './offline.js';
+import { offlineEnabled, setOfflineEnabled, readCopy } from './offline.js';
 import { desktopFile, STORAGE_KEY, MIGRATE_KEY } from './localfile.js';
 import * as SC from './scripture.js';
 import { makeReceiptStore, compressImage } from './receipts.js';
 import { parsePlanLines, guessScheduleType } from './planparse.js';
 import { RESOURCES, RESOURCE_CATEGORIES, RESOURCES_CHECKED } from './resources.js';
 import { parsePeopleLines, parseBudgetLines, parseTxLines, parseAssetLines, parseThemeLines, parseServiceLines } from './pdfparsers.js';
-import { imgSrc, emptyImgFor, bannerFor } from './images.js';
+import { emptyImgFor, bannerFor } from './images.js';
 import { GUIDES, GUIDE_CHECKED, guideKeyFor, guideTasks } from './guides.js';
 import { VERSION, CHANGELOG, DESKTOP } from './version.js';
 import { DEPT_KINDS, NEWCOMER_STEPS, AWAY_REASONS, AWAY_EVERY, EXAM_TYPE, MAX_CHECKS, KIND_INFO, PRESET_DEPTS, personKindOf, starterKeyOf, sermonKeyOf, SELF_CONTACT, DEPT_MAX } from './ministry.js';
 import { CURRICULUM_PRESETS, PICK_PRESETS, LESSON_FIELDS, parseLessonText, lessonLabel, bundleItems, guessCurriculumDept } from './curriculum.js';
-import { enhanceDates, ganttChart, lineChart, escapeHtml } from './ui.js';
+import { enhanceDates, ganttChart, lineChart } from './ui.js';
 import { isStandalone, canPromptInstall, promptInstall, fetchLatestVersion, watchUpdates, desktopVersion, cmpSemver } from './install.js';
 import { kstNow, startReminders, snoozeTodo, notifyPermission, askNotifyPermission, desktopNotify } from './reminders.js';
 // 오래 켜 둔 창이 옛 버전에 머물지 않게, 새 버전이 올라오면 알려 준다.
 function showUpdateBar(v) { if (document.getElementById('update-bar')) return; const b = document.createElement('div'); b.id = 'update-bar'; b.className = 'update-bar noprint'; b.setAttribute('role', 'status'); b.innerHTML = `새 버전 <b>${esc(v)}</b>이 나왔어요. <button class="sm pri" id="update-go">새로 고침</button> <button class="sm ghost" id="update-x" aria-label="닫기">✕</button>`; document.body.appendChild(b); b.querySelector('#update-go').onclick = () => location.reload(); b.querySelector('#update-x').onclick = () => b.remove(); }
-const A = await initAuth(); { const lg = document.getElementById('logo'); if (lg && imgSrc('logo')) lg.src = imgSrc('logo'); } // 로그인 서버가 있으면 로그인 후 '내' 데이터를 불러오고, 없으면 이 브라우저(localStorage)에 저장
+const A = await initAuth(); // 로그인 서버가 있으면 로그인 후 '내' 데이터를 불러오고, 없으면 이 브라우저(localStorage)에 저장
 let store;
 try { store = createStore(A.storage); }
 catch { // 저장소를 쓸 수 없는 환경(사생활 보호 모드 등): 이번 방문 동안만 메모리에 보관
@@ -72,7 +72,7 @@ const today = () => kstToday();
 const KIND = { child: '아동', teen: '청소년', youth: '청년', adult: '장년', teacher: '교사', volunteer: '봉사자' };
 const DK_CLASS = { kid: 'kid', teen: 'teen', youth: 'yth', toddler: 'toddler', elem: 'elem', adult: 'adult' }; const dk = id => store.deptKind(id); const allScope = () => store.depts().map(d => d.name).join('·');
 const PST = { applied: '신청', attended: '참석', cancelled: '취소' };
-const TST = { todo: '대기', doing: '진행', done: '완료' };
+
 const UI = { dept: 'all', year: Number(today().slice(0, 4)), month: today().slice(0, 7), planTab: 'cal', peopleTab: 'att', calSvc: false, calLes: true, resCat: '', psel: new Set(), asset: { place: '', status: '' }, rep: { month: today().slice(0, 7), rc: false } };
 try { UI.dept = localStorage.getItem('ms:dept') || 'all'; } catch { /* 저장소 사용 불가 */ }
 const did = () => (UI.dept === 'all' ? null : Number(UI.dept));
@@ -92,6 +92,7 @@ function fld(f, v) {
   const val = v ?? f.def ?? ''; const req = f.req ? ' required' : '';
   const hint = f.hint ? `<span class="${hintClass(f.hint)}">${esc(f.hint)}</span>` : '';
   if (f.type === 'select') return `<label class="f">${esc(f.label)}<select name="${f.k}"${req}>${f.options.map(([a, b]) => `<option value="${esc(a)}"${String(a) === String(val) ? ' selected' : ''}>${esc(b)}</option>`).join('')}</select>${hint}</label>`;
+  if (f.type === 'checkbox') return `<label class="f checkf"><input name="${f.k}" type="checkbox"${val ? ' checked' : ''}> ${esc(f.label)}${hint}</label>`;
   if (f.type === 'textarea') return `<label class="f">${esc(f.label)}<textarea name="${f.k}" placeholder="${esc(f.ph || '')}">${esc(val)}</textarea>${hint}</label>`;
   if (f.type === 'file') return `<label class="f">${esc(f.label)}<input name="${f.k}" type="file" accept="${esc(f.accept || '')}"${f.capture ? ' capture="environment"' : ''}>${hint}</label>`;
   const dl = f.list ? `<datalist id="dl-${f.k}">${f.list.map(x => `<option value="${esc(x)}">`).join('')}</datalist>` : '';
@@ -100,13 +101,16 @@ function fld(f, v) {
 function form({ title, fields, values = {}, onSubmit, submit = '저장', intro = '', onOpen }) {
   const d = modal(`<form method="dialog"><h3>${esc(title)}</h3>${intro}${fields.map(f => fld(f, values[f.k])).join('')}<div class="err"></div><div class="dlg-foot"><button type="button" data-x>취소</button><button class="pri">${esc(submit)}</button></div></form>`);
   $('[data-x]', d).onclick = () => d.close();
-  $('form', d).onsubmit = async e => { e.preventDefault(); const o = {}; for (const f of fields) { const el = d.querySelector(`[name="${f.k}"]`); o[f.k] = f.type === 'file' ? ((el.files && el.files[0]) || null) : el.value; } const btn = $('.pri', d); btn.disabled = true; try { await onSubmit(o); d.close(); render(); } catch (err) { btn.disabled = false; $('.err', d).textContent = err.message; } };
+  $('form', d).onsubmit = async e => { e.preventDefault(); const o = {}; for (const f of fields) { const el = d.querySelector(`[name="${f.k}"]`); o[f.k] = f.type === 'file' ? ((el.files && el.files[0]) || null) : f.type === 'checkbox' ? (el.checked ? '등록' : '') : el.value; } const btn = $('.pri', d); btn.disabled = true; try { await onSubmit(o); d.close(); render(); } catch (err) { btn.disabled = false; $('.err', d).textContent = err.message; } };
   if (onOpen) onOpen(d);
   enhanceDates(d);
   return d;
 }
 function ask(msg, label = '확인') { return new Promise(r => { const d = modal(`<div class="dlg"><p style="white-space:pre-wrap">${esc(msg)}</p><div class="dlg-foot"><button data-n>취소</button><button class="pri" data-y>${esc(label)}</button></div></div>`); $('[data-n]', d).onclick = () => { r(false); d.close(); }; $('[data-y]', d).onclick = () => { r(true); d.close(); }; d.addEventListener('cancel', () => r(false)); }); }
 const deptOpts = () => store.depts().map(d => [d.id, d.name]);
+// 명단에 새로 올릴 때 함께 받는 항목(모두 선택). 나중에 이름을 눌러 상세 정보에서 고칠 수 있다.
+const NEW_PERSON_EXTRA = [{ k: 'guardian', label: '보호자 이름' }, { k: 'guardian_phone', label: '보호자 연락처', type: 'tel', ph: '010-0000-0000', hint: '만 14세 미만의 개인정보는 보호자 동의를 받은 뒤 적어 주세요.' }, { k: 'church_reg', label: '교회 등록함', type: 'checkbox' }, { k: 'memo', label: '비고', type: 'textarea' }];
+const newPersonInfo = o => ({ guardian: o.guardian, guardian_phone: o.guardian_phone, church_reg: o.church_reg, memo: o.memo });
 
 // ----- 오프라인 사용(MB12.24) -----
 const offlineOn = () => { try { return offlineEnabled(window.localStorage); } catch { return false; } };
@@ -200,6 +204,7 @@ function render() {
 }
 // 키보드로도 쓸 수 있게: 링크 모양인데 주소가 없는 곳(탭·이름·메뉴)과 눌러서 여는 표 행에 포커스와 Enter·Space를 준다(MB12.7)
 function a11yPass(root = document) {
+  root.querySelectorAll('input:not([type=hidden]), select, textarea').forEach(el => { if (el.closest('label') || el.getAttribute('aria-label') || el.placeholder || el.title || (el.id && root.querySelector(`label[for="${el.id}"]`))) return; const td = el.closest('td'); const th = td && td.closest('table').querySelectorAll('thead th')[td.cellIndex]; const row = td && td.parentElement.cells[0]; const name = el.matches('[data-year]') ? '연도' : [row && row !== td ? row.textContent.trim().slice(0, 30) : '', th ? th.textContent.trim() : ''].filter(Boolean).join(' ') || (el.type === 'checkbox' ? '선택' : '입력'); el.setAttribute('aria-label', name); });
   root.querySelectorAll('a:not([href])').forEach(a => { if (!a.hasAttribute('tabindex')) a.tabIndex = 0; if (!a.getAttribute('role')) a.setAttribute('role', 'button'); });
   root.querySelectorAll('[data-open]:not(button):not(a)').forEach(el => { if (!el.hasAttribute('tabindex')) el.tabIndex = 0; if (el.tagName !== 'TR' && !el.getAttribute('role')) el.setAttribute('role', 'button'); });
 }
@@ -352,10 +357,7 @@ function eventForm(v = {}) {
 }
 // ----- AI 이미지 만들기(설정 화면, 로그인한 계정에서만) -----
 // [자리 이름(=img/ 파일 이름), 화면 표시, 서버에 보내는 종류]. 종류에 따라 크기가 정해진다(가로/정사각).
-const IMG_SLOTS = [['free', '자유(크기 직접 선택)', 'free'], ['login-hero', '로그인 큰 그림', 'hero'], ['logo', '로고', 'avatar'], ['banner-vbs', '행사 배너 · 성경학교', 'banner'], ['banner-retreat', '행사 배너 · 수련회', 'banner'], ['banner-christmas', '행사 배너 · 성탄', 'banner'], ['banner-outing', '행사 배너 · 소풍', 'banner'], ['banner-general', '행사 배너 · 일반', 'banner'],
-  ['season-advent', '절기 · 대림절', 'season'], ['season-christmas', '절기 · 성탄절', 'season'], ['season-lent', '절기 · 사순절', 'season'], ['season-easter', '절기 · 부활절', 'season'], ['season-thanksgiving', '절기 · 추수감사', 'season'],
-  ['empty-schedule', '빈 화면 · 일정', 'empty'], ['empty-tasks', '빈 화면 · 업무', 'empty'], ['empty-people', '빈 화면 · 인원', 'empty'], ['empty-attendance', '빈 화면 · 출석', 'empty'], ['empty-money', '빈 화면 · 회계', 'empty'], ['empty-events', '빈 화면 · 행사', 'empty'],
-  ['avatar-child', '아바타 · 아동', 'avatar'], ['avatar-teacher', '아바타 · 교사', 'avatar'], ['avatar-volunteer', '아바타 · 봉사자', 'avatar'], ['avatar-youth', '아바타 · 청년', 'avatar'], ['error-404', '오류 화면', 'empty']];
+const IMG_SLOTS = [['free', '자유(크기 직접 선택)', 'free'], ['banner-vbs', '행사 배너 · 성경학교', 'banner'], ['banner-retreat', '행사 배너 · 수련회', 'banner'], ['banner-christmas', '행사 배너 · 성탄', 'banner'], ['banner-outing', '행사 배너 · 소풍', 'banner'], ['banner-general', '행사 배너 · 일반', 'banner'], ['empty-schedule', '빈 화면 · 일정', 'empty'], ['empty-tasks', '빈 화면 · 업무', 'empty'], ['empty-people', '빈 화면 · 인원', 'empty'], ['empty-attendance', '빈 화면 · 출석', 'empty'], ['empty-money', '빈 화면 · 회계', 'empty'], ['empty-events', '빈 화면 · 행사', 'empty']];
 async function initImageBox() {
   const box = document.getElementById('imgbox'); if (!box) return; const $i = id => document.getElementById(id); const status = $i('imgstatus');
   let st; try { st = await imageApi.status(); } catch (e) { status.textContent = '이미지 만들기 상태를 확인하지 못했어요.'; return; }
@@ -710,7 +712,7 @@ function vPeople() {
   } else {
     if (UI.peopleTab === 'visit') return vVisits(tabs);
     const st = UI.pstatus || 'active'; const list = store.people({ deptId: did(), status: st }); const sel = new Set([...UI.psel].filter(id => list.some(p => p.id === id))); UI.psel = sel;
-    page('👥', '인원·출석', `${list.length}명`, `${tabs}<div class="row noprint" style="margin-bottom:10px"><button class="pri" data-act="newPerson">+ 인원 등록</button><button data-act="peopleImport">양식으로 한꺼번에 등록</button><select data-pstatus><option value="active"${st === 'active' ? ' selected' : ''}>현재 명단</option><option value="graduated"${st === 'graduated' ? ' selected' : ''}>졸업·이동</option><option value="inactive"${st === 'inactive' ? ' selected' : ''}>비활성</option><option value="away"${st === 'away' ? ' selected' : ''}>장기 부재</option><option value="all"${st === 'all' ? ' selected' : ''}>전체</option></select>${(() => { const bd = list.filter(p => birthdayIn(p.info, today())); return bd.length ? `<span class="tag ok" title="${esc(bd.map(p => p.name + ' ' + p.info.birth.slice(5).replace('-', '/')).join(', '))}">🎂 이번 달 생일 ${bd.length}명</span>` : ''; })()}<label class="small"><input type="checkbox" data-pmask${UI.pmask ? ' checked' : ''}> 연락처 가리기</label><span class="sp"></span><button class="ghost" data-act="csvRoster">엑셀(CSV)로 내려받기</button><button class="ghost" data-act="peopleTemplate">등록 양식 내려받기</button><button class="ghost" data-act="pdfPeople">PDF에서 가져오기</button></div>${sel.size ? `<div class="callout noprint" style="margin-bottom:10px"><span>☑️</span><div class="sp"><b>${sel.size}명 선택</b></div><button class="sm pri" data-act="bulkMove">부서·반 이동</button><button class="sm" data-act="bulkRetire">명단 제외</button><button class="sm" data-act="bulkClear">선택 해제</button></div>` : ''}<div class="tablewrap"><table class="t"><thead><tr><th style="width:34px"><input type="checkbox" data-pselall aria-label="전체 선택"${list.length && sel.size === list.length ? ' checked' : ''}></th><th>이름</th><th>구분</th><th>부서</th><th>반·조</th><th>연락처</th><th>상태</th><th></th></tr></thead><tbody>${list.map(p => `<tr class="${sel.has(p.id) ? 'picked' : ''}"><td><input type="checkbox" data-psel="${p.id}"${sel.has(p.id) ? ' checked' : ''} aria-label="${esc(p.name)} 선택"></td><td><a class="plink" data-act="personCard" data-id="${p.id}"><b>${esc(p.display)}</b></a>${p.info && p.info.health ? ' <span class="tag warn" title="알레르기·건강 주의">주의</span>' : ''}</td><td>${KIND[p.kind]}</td><td>${deptTag(p.dept_id)}</td><td>${esc(p.class_name)}</td><td class="nowrap">${(() => { const ph = mainPhone(p.info); if (!ph) return `<button class="sm ghost" data-act="personInfo" data-id="${p.id}">+ 정보</button>`; const who = p.info.phone ? '' : '<span class="mute small">보호자 </span>'; return UI.pmask ? who + esc(maskPhone(ph)) : `${who}<a href="${esc(telHref(ph))}">${esc(ph)}</a>`; })()}</td><td>${p.status === 'active' ? '' : '<span class="tag">' + ({ graduated: '졸업·이동', inactive: '비활성', away: `장기 부재${p.away ? ' · ' + esc(p.away.reason) : ''}` }[p.status] || '') + '</span>'}</td><td><button class="sm" data-act="editPerson" data-id="${p.id}">수정</button> <button class="sm" data-act="movePerson" data-id="${p.id}">이동</button> <button class="sm" data-act="personVisits" data-id="${p.id}">심방</button> ${p.status === 'active' ? `<button class="sm" data-act="awayPerson" data-id="${p.id}">장기 부재</button> <button class="sm" data-act="retire" data-id="${p.id}">명단 제외</button>` : p.status === 'away' ? `<button class="sm" data-act="backPerson" data-id="${p.id}">돌아왔어요</button>` : `<button class="sm" data-act="reactivate" data-id="${p.id}">복귀</button>`}</td></tr>`).join('') || `<tr><td colspan="8">${emptyState('명단이 비어 있어요', '아동·청년·교사를 반(조)과 함께 등록하세요. 출생년도를 넣으면 같은 이름도 구분돼요. 이름을 누르면 연락처·주소·보호자·건강 주의 같은 상세 정보를 적을 수 있어요.', '<button class="sm pri" data-act="newPerson">+ 인원 등록</button><button class="sm" data-act="peopleImport">양식으로 한꺼번에 등록</button>')}</td></tr>`}</tbody></table></div><p class="help mute small">‘명단 제외’는 현재 명단에서만 빼며 과거 출석·행사 기록은 그대로 남습니다.</p>`);
+    page('👥', '인원·출석', `${list.length}명`, `${tabs}<div class="row noprint" style="margin-bottom:10px"><button class="pri" data-act="newPerson">+ 인원 등록</button><button data-act="peopleImport">양식으로 한꺼번에 등록</button><select data-pstatus><option value="active"${st === 'active' ? ' selected' : ''}>현재 명단</option><option value="graduated"${st === 'graduated' ? ' selected' : ''}>졸업·이동</option><option value="inactive"${st === 'inactive' ? ' selected' : ''}>비활성</option><option value="away"${st === 'away' ? ' selected' : ''}>장기 부재</option><option value="all"${st === 'all' ? ' selected' : ''}>전체</option></select>${(() => { const bd = list.filter(p => birthdayIn(p.info, today())); return bd.length ? `<span class="tag ok" title="${esc(bd.map(p => p.name + ' ' + p.info.birth.slice(5).replace('-', '/')).join(', '))}">🎂 이번 달 생일 ${bd.length}명</span>` : ''; })()}<label class="small"><input type="checkbox" data-pmask${UI.pmask ? ' checked' : ''}> 연락처 가리기</label><span class="sp"></span><button class="ghost" data-act="csvRoster">엑셀(CSV)로 내려받기</button><button class="ghost" data-act="peopleTemplate">등록 양식 내려받기</button><button class="ghost" data-act="pdfPeople">PDF에서 가져오기</button></div>${sel.size ? `<div class="callout noprint" style="margin-bottom:10px"><span>☑️</span><div class="sp"><b>${sel.size}명 선택</b></div><button class="sm pri" data-act="bulkMove">부서·반 이동</button><button class="sm" data-act="bulkRetire">명단 제외</button><button class="sm" data-act="bulkClear">선택 해제</button></div>` : ''}<div class="tablewrap"><table class="t"><thead><tr><th style="width:34px"><input type="checkbox" data-pselall aria-label="전체 선택"${list.length && sel.size === list.length ? ' checked' : ''}></th><th>이름</th><th>구분</th><th>부서</th><th>반·조</th><th>연락처</th><th class="c">교회 등록</th><th>상태</th><th></th></tr></thead><tbody>${list.map(p => `<tr class="${sel.has(p.id) ? 'picked' : ''}"><td><input type="checkbox" data-psel="${p.id}"${sel.has(p.id) ? ' checked' : ''} aria-label="${esc(p.name)} 선택"></td><td><a class="plink" data-act="personCard" data-id="${p.id}"><b>${esc(p.display)}</b></a>${p.info && p.info.health ? ' <span class="tag warn" title="알레르기·건강 주의">주의</span>' : ''}</td><td>${KIND[p.kind]}</td><td>${deptTag(p.dept_id)}</td><td>${esc(p.class_name)}</td><td class="nowrap">${(() => { const ph = mainPhone(p.info); if (!ph) return `<button class="sm ghost" data-act="personInfo" data-id="${p.id}">+ 정보</button>`; const who = p.info.phone ? '' : '<span class="mute small">보호자 </span>'; return UI.pmask ? who + esc(maskPhone(ph)) : `${who}<a href="${esc(telHref(ph))}">${esc(ph)}</a>`; })()}</td><td class="c">${p.info && p.info.church_reg ? '<span class="tag ok">등록</span>' : '<span class="mute">—</span>'}</td><td>${p.status === 'active' ? '' : '<span class="tag">' + ({ graduated: '졸업·이동', inactive: '비활성', away: `장기 부재${p.away ? ' · ' + esc(p.away.reason) : ''}` }[p.status] || '') + '</span>'}</td><td><button class="sm" data-act="editPerson" data-id="${p.id}">수정</button> <button class="sm" data-act="movePerson" data-id="${p.id}">이동</button> <button class="sm" data-act="personVisits" data-id="${p.id}">심방</button> ${p.status === 'active' ? `<button class="sm" data-act="awayPerson" data-id="${p.id}">장기 부재</button> <button class="sm" data-act="retire" data-id="${p.id}">명단 제외</button>` : p.status === 'away' ? `<button class="sm" data-act="backPerson" data-id="${p.id}">돌아왔어요</button>` : `<button class="sm" data-act="reactivate" data-id="${p.id}">복귀</button>`}</td></tr>`).join('') || `<tr><td colspan="8">${emptyState('명단이 비어 있어요', '아동·청년·교사를 반(조)과 함께 등록하세요. 출생년도를 넣으면 같은 이름도 구분돼요. 이름을 누르면 연락처·주소·보호자·건강 주의 같은 상세 정보를 적을 수 있어요.', '<button class="sm pri" data-act="newPerson">+ 인원 등록</button><button class="sm" data-act="peopleImport">양식으로 한꺼번에 등록</button>')}</td></tr>`}</tbody></table></div><p class="help mute small">‘명단 제외’는 현재 명단에서만 빼며 과거 출석·행사 기록은 그대로 남습니다.</p>`);
   }
 }
 
@@ -973,13 +975,13 @@ function personCard(id) {
 }
 function personInfoForm(id) {
   const p = store.person(id); if (!p) return; const i = p.info || {}; const groups = [...new Set(INFO_FIELDS.map(f => f.group))]; const minor = ['child', 'teen'].includes(p.kind);
-  const input = f => f.type === 'area' ? `<textarea name="${f.k}" rows="2" maxlength="${f.max}">${esc(i[f.k] || '')}</textarea>` : `<input name="${f.k}" type="${f.type === 'tel' ? 'tel' : f.type === 'email' ? 'email' : 'text'}"${f.type === 'date' ? ' placeholder="YYYY-MM-DD" inputmode="numeric"' : ''}${f.type === 'tel' ? ' inputmode="tel" placeholder="010-0000-0000"' : ''} maxlength="${f.max}" value="${esc(i[f.k] || '')}" autocomplete="off">`;
+  const input = f => f.type === 'check' ? `<input name="${f.k}" type="checkbox"${i[f.k] ? ' checked' : ''}>` : f.type === 'area' ? `<textarea name="${f.k}" rows="2" maxlength="${f.max}">${esc(i[f.k] || '')}</textarea>` : `<input name="${f.k}" type="${f.type === 'tel' ? 'tel' : f.type === 'email' ? 'email' : 'text'}"${f.type === 'date' ? ' placeholder="YYYY-MM-DD" inputmode="numeric"' : ''}${f.type === 'tel' ? ' inputmode="tel" placeholder="010-0000-0000"' : ''} maxlength="${f.max}" value="${esc(i[f.k] || '')}" autocomplete="off">`;
   const d = modal(`<form method="dialog" class="dlg"><h3>${esc(p.name)} 상세 정보</h3>
     <p class="mute small">모두 선택 입력이에요. 계정 서버에만 저장되고 화면을 같이 볼 때는 명단의 ‘연락처 가리기’를 켜세요.${minor ? ' <b>만 14세 미만은 보호자(법정대리인) 동의를 받은 뒤 적고</b>, 동의 날짜를 아래 ‘개인정보 수집 동의’에 남겨 두세요.' : ''} 건강 정보는 꼭 필요한 것(알레르기 등)만 적으세요.</p>
-    ${groups.filter(g => minor || g !== '보호자').map(g => `<fieldset class="infogrp"><legend>${esc(g)}</legend>${INFO_FIELDS.filter(f => f.group === g).map(f => `<label class="f">${esc(f.label)}${input(f)}${f.hint ? `<span class="${hintClass(f.hint)}">${esc(f.hint)}</span>` : ''}</label>`).join('')}</fieldset>`).join('')}
+    ${groups.filter(g => minor || g !== '보호자').map(g => `<fieldset class="infogrp"><legend>${esc(g)}</legend>${INFO_FIELDS.filter(f => f.group === g).map(f => `<label class="f${f.type === 'check' ? ' checkf' : ''}">${esc(f.label)}${input(f)}${f.hint ? `<span class="${hintClass(f.hint)}">${esc(f.hint)}</span>` : ''}</label>`).join('')}</fieldset>`).join('')}
     <div class="err"></div><div class="dlg-foot"><button type="button" data-x>취소</button><button class="pri">저장</button></div></form>`);
   $('[data-x]', d).onclick = () => d.close();
-  $('form', d).onsubmit = e => { e.preventDefault(); const f = e.target; const v = { ...i }; INFO_FIELDS.forEach(x => { if (f.elements[x.k]) v[x.k] = f.elements[x.k].value; });
+  $('form', d).onsubmit = e => { e.preventDefault(); const f = e.target; const v = { ...i }; INFO_FIELDS.forEach(x => { const el = f.elements[x.k]; if (el) v[x.k] = x.type === 'check' ? (el.checked ? '등록' : '') : el.value; });
     try { store.setPersonInfo(id, v); if (v.birth && /^\d{4}/.test(v.birth) && !p.birth_year) store.updatePerson(id, { ...p, birth_year: Number(v.birth.slice(0, 4)) }); d.close(); toast('상세 정보를 저장했어요.'); render(); } catch (err) { $('.err', d).textContent = err.message; } };
 }
 
@@ -1680,8 +1682,8 @@ const ACT = {
   cloneService: d => form({ title: '예배 복제', intro: '<p class="help mute small">순서·담당 정보만 복제합니다. 출석은 새 회차에서 따로 기록합니다.</p>', fields: [{ k: 'date', label: '새 날짜', type: 'date', req: true }], onSubmit: o => { const id = store.cloneService(Number(d.id), o.date); location.hash = `#service/${id}`; } }),
   toAtt: () => { const h = $('#att-sec'); if (h) { h.scrollIntoView({ block: 'start' }); } },
   allPresent: d => { const id = Number(d.id); const s = store.service(id); visiblePeople(store.people({ deptId: s.dept_id }), AT).forEach(p => store.setAttendance(id, p.id, true)); render(); },
-  newPersonHere: d => { const s = store.service(Number(d.id)); form({ title: '새 사람 추가', fields: [{ k: 'name', label: '이름', req: true }, { k: 'kind', label: '구분', type: 'select', options: Object.entries(KIND) }, { k: 'cls', label: '반' }, { k: 'by', label: '출생년도(동명이인 구분)', type: 'number' }], onSubmit: o => { const pid = store.addPerson({ name: o.name, kind: o.kind, dept_id: s.dept_id, class_name: o.cls, birth_year: o.by }); store.setAttendance(s.id, pid, true); } }); },
-  newPerson: () => form({ title: '인원 등록', fields: [{ k: 'name', label: '이름', req: true }, { k: 'kind', label: '구분', type: 'select', options: Object.entries(KIND) }, { k: 'dept_id', label: '부서', type: 'select', options: deptOpts(), def: workDept() }, { k: 'cls', label: '반·조' }, { k: 'by', label: '출생년도', type: 'number' }], values: { dept_id: workDept() }, onSubmit: o => store.addPerson({ name: o.name, kind: o.kind, dept_id: Number(o.dept_id), class_name: o.cls, birth_year: o.by }) }),
+  newPersonHere: d => { const s = store.service(Number(d.id)); form({ title: '새 사람 추가', fields: [{ k: 'name', label: '이름', req: true }, { k: 'kind', label: '구분', type: 'select', options: Object.entries(KIND) }, { k: 'cls', label: '반' }, { k: 'by', label: '출생년도(동명이인 구분)', type: 'number' }, ...NEW_PERSON_EXTRA], onSubmit: o => { const pid = store.addPerson({ name: o.name, kind: o.kind, dept_id: s.dept_id, class_name: o.cls, birth_year: o.by, info: newPersonInfo(o) }); store.setAttendance(s.id, pid, true); } }); },
+  newPerson: () => form({ title: '인원 등록', fields: [{ k: 'name', label: '이름', req: true }, { k: 'kind', label: '구분', type: 'select', options: Object.entries(KIND) }, { k: 'dept_id', label: '부서', type: 'select', options: deptOpts(), def: workDept() }, { k: 'cls', label: '반·조' }, { k: 'by', label: '출생년도', type: 'number' }, ...NEW_PERSON_EXTRA], values: { dept_id: workDept() }, onSubmit: o => { store.addPerson({ name: o.name, kind: o.kind, dept_id: Number(o.dept_id), class_name: o.cls, birth_year: o.by, info: newPersonInfo(o) }); } }),
   movePerson: d => { const p = store.person(Number(d.id)); form({ title: `${p.name} 이동`, intro: '<p class="mute small">이동 후에도 과거 출석 기록은 남습니다.</p>', values: { dept_id: p.dept_id, cls: p.class_name }, fields: [{ k: 'dept_id', label: '새 부서', type: 'select', options: deptOpts() }, { k: 'cls', label: '새 반·조' }], onSubmit: o => store.movePerson(p.id, Number(o.dept_id), o.cls) }); },
   retire: async d => { if (await ask('현재 명단에서 제외합니다. 과거 출석·참가 기록은 그대로 남습니다.', '명단 제외')) { store.setPersonStatus(Number(d.id), 'graduated'); render(); } },
   reactivate: d => { store.setPersonStatus(Number(d.id), 'active'); render(); },
@@ -1792,6 +1794,7 @@ document.addEventListener('change', e => {
   else if (t.id === 'file') { const f = t.files[0]; if (!f) return; f.text().then(async txt => { if (await ask('현재 데이터를 이 파일의 내용으로 바꿉니다. 계속할까요?', '가져오기')) { guard(() => { A.snapNext = true; store.importJson(txt); render(); }, '가져왔습니다.'); } t.value = ''; }); }
 });
 if (store.loadFailure()) showRecovery(); else render(); // 저장된 데이터를 읽지 못했으면 덮어쓰지 않고 복구 화면부터
+try { localStorage.setItem('ms:splash', '1'); } catch { /* */ } // 앱에 들어왔으니 다음에 열 때는 로딩 화면을 보여 준다
 // 시작(로딩) 화면: 로고가 다 나타날 시간을 준 뒤 부드럽게 걷는다(움직임을 줄이는 설정에서는 짧게)
 { const sp = document.getElementById('splash'); if (sp) { const still = window.matchMedia('(prefers-reduced-motion: reduce)').matches; setTimeout(() => { sp.classList.add('done'); setTimeout(() => sp.remove(), 600); }, Math.max(0, (still ? 700 : 3000) - performance.now())); } }
 if (A.pendingNote) toast(A.pendingNote);

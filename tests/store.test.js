@@ -327,3 +327,11 @@ test('MB12.7 가정 메시지 받는 사람: 같은 번호(형제)는 한 곳으
   const sib = R.find(r => r.ids.includes(a)); assert.deepEqual(sib.ids.sort(), [a, b].sort()); assert.equal(sib.name, '형·동생'); assert.equal(R.filter(r => /1111/.test(r.phone.replace(/\D/g, ''))).length, 1);
   assert.equal(R.find(r => r.ids.includes(c)).ids.length, 1); const none = R.find(r => r.ids.includes(d)); assert.equal(none.phone, ''); assert.equal(none.ids.length, 1);
 });
+
+test('인원 등록과 함께 보호자·교회 등록·비고를 저장하고, 틀린 연락처면 아무도 추가하지 않는다', () => {
+  const s = mk(); const before = s.get().people.length;
+  const id = s.addPerson({ name: '새친구', kind: 'child', dept_id: 1, info: { guardian: '보호자', guardian_phone: '010-1111-2222', church_reg: 'on', memo: '비고 글' } });
+  assert.deepEqual(s.person(id).info, { church_reg: '등록', guardian: '보호자', guardian_phone: '010-1111-2222', memo: '비고 글' });
+  const plain = s.addPerson({ name: '다른친구', info: { guardian: '', guardian_phone: '', church_reg: '', memo: '' } }); assert.ok(!('info' in s.person(plain)));
+  assert.throws(() => s.addPerson({ name: '오류', info: { guardian_phone: '전화없음' } })); assert.equal(s.get().people.length, before + 2);
+});
