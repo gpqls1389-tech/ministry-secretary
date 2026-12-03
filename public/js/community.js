@@ -7,7 +7,7 @@ export const COMMUNITY_RULES = [
   '아이들의 이름·사진·연락처·주소 같은 개인정보는 올리지 마세요. 기도 제목에도 실명이나 병명은 적지 않는 것이 좋아요.',
   '저작권이 있는 찬양 가사, 교재 본문, 이미지·영상은 그대로 올리지 말고 제목과 구할 수 있는 곳만 알려 주세요. 직접 만든 자료는 마음껏 나눠 주세요.',
   '서로를 존중해 주세요. 교회·교단·사람을 비방하는 글은 관리자가 숨기거나 지울 수 있어요.',
-  '글은 이 목회 비서에 로그인한 모든 계정에 보이고, 쪽지는 보낸 사람과 받은 사람만 보지만 서버 관리자는 기술적으로 열람할 수 있어요. 깊은 상담이나 민감한 이야기는 만나서 나누세요.',
+  '글은 이 포네에 로그인한 모든 계정에 보이고, 쪽지는 보낸 사람과 받은 사람만 보지만 서버 관리자는 기술적으로 열람할 수 있어요. 깊은 상담이나 민감한 이야기는 만나서 나누세요.',
 ];
 // 전화번호·주민등록번호 꼴이 들어 있으면 올리기 전에 한 번 더 묻는다
 const PII = /(01[016789][-\s.]?\d{3,4}[-\s.]?\d{4})|(\d{6}[-\s]?[1-4]\d{6})/;
@@ -150,7 +150,7 @@ export function makeCommunity({ $, $$, esc, page, toast, ask, modal, A, UI, api,
   }
   function vCommunity() {
     if (A.mode !== 'account') return needLogin();
-    page('💬', '커뮤니티', '같은 목회 비서를 쓰는 선생님·교역자가 자료와 이야기를 나누고 서로 만나는 공간이에요.', `<div class="tabs commmain" role="tablist">${[['board', '📋 게시판'], ['chat', '🗨️ 대화방'], ['dm', '✉️ 쪽지'], ['people', '🧑‍🤝‍🧑 사람 찾기'], ['me', '🙋 내 소개']].map(([k, l]) => `<a data-ctab="${k}" class="${S.tab === k ? 'on' : ''}">${l}<span class="navbadge ctabbadge" hidden></span></a>`).join('')}</div><div id="commbody"></div>`);
+    page('💬', '커뮤니티', '같은 포네를 쓰는 선생님·교역자가 자료와 이야기를 나누고 서로 만나는 공간이에요.', `<div class="tabs commmain" role="tablist">${[['board', '📋 게시판'], ['chat', '🗨️ 대화방'], ['dm', '✉️ 쪽지'], ['people', '🧑‍🤝‍🧑 사람 찾기'], ['me', '🙋 내 소개']].map(([k, l]) => `<a data-ctab="${k}" class="${S.tab === k ? 'on' : ''}">${l}<span class="navbadge ctabbadge" hidden></span></a>`).join('')}</div><div id="commbody"></div>`);
     $$('[data-ctab]').forEach(a => { a.onclick = () => { S.tab = a.dataset.ctab; showTab(); }; }); paintBadge(); showTab();
   }
 
@@ -167,7 +167,7 @@ export function makeCommunity({ $, $$, esc, page, toast, ask, modal, A, UI, api,
     const box = $('#commbody'); if (!box) return; box.innerHTML = '<p class="mute small" style="margin-top:12px">불러오는 중…</p>';
     try {
       const r = await api.rooms(); if (!here('#community') || S.tab !== 'chat') return; S.admin = r.admin; setCounts(S.feed, S.dm, r.items.reduce((a, x) => a + x.unread, 0));
-      box.innerHTML = `<p class="mute small" style="margin:10px 0">같은 방에 있는 분들과 바로 이야기해요. 새 글은 몇 초마다 확인해요(실시간 연결이 아니라서 몇 초 늦을 수 있어요). 글은 방마다 최근 500개만 남고, 이 목회 비서에 로그인한 모든 계정이 볼 수 있어요.</p>${r.admin ? '<div class="row" style="margin-bottom:8px"><button class="sm" data-cm="newroom">+ 대화방 만들기</button></div>' : ''}${r.items.map(x => `<div class="roomrow"><a class="cpost${x.unread ? ' unreadpost' : ''}" href="#chat/${x.id}"><div class="ctop"><b>${esc(x.name)}</b>${x.closed ? '<span class="tag bad">닫힘</span>' : ''}${x.unread ? `<span class="navbadge">${badgeText(x.unread)}</span>` : ''}${x.active ? `<span class="tag ok">🟢 최근 5분 ${x.active}명</span>` : ''}</div><p class="cprev">${esc(x.topic)}</p><div class="cmeta">${x.last ? `<span>${esc(x.last.author)}: ${esc(x.last.excerpt)}</span><span>${esc(agoText(x.last.at))}</span>` : '<span>아직 글이 없어요. 첫 인사를 남겨 보세요.</span>'}</div></a>${r.admin ? `<div class="row adminrow noprint"><span class="mute small">관리자</span><button class="sm" data-roomedit="${x.id}">고치기</button><button class="sm dng" data-roomdel="${x.id}">지우기</button></div>` : ''}</div>`).join('')}`;
+      box.innerHTML = `<p class="mute small" style="margin:10px 0">같은 방에 있는 분들과 바로 이야기해요. 새 글은 몇 초마다 확인해요(실시간 연결이 아니라서 몇 초 늦을 수 있어요). 글은 방마다 최근 500개만 남고, 이 포네에 로그인한 모든 계정이 볼 수 있어요.</p>${r.admin ? '<div class="row" style="margin-bottom:8px"><button class="sm" data-cm="newroom">+ 대화방 만들기</button></div>' : ''}${r.items.map(x => `<div class="roomrow"><a class="cpost${x.unread ? ' unreadpost' : ''}" href="#chat/${x.id}"><div class="ctop"><b>${esc(x.name)}</b>${x.closed ? '<span class="tag bad">닫힘</span>' : ''}${x.unread ? `<span class="navbadge">${badgeText(x.unread)}</span>` : ''}${x.active ? `<span class="tag ok">🟢 최근 5분 ${x.active}명</span>` : ''}</div><p class="cprev">${esc(x.topic)}</p><div class="cmeta">${x.last ? `<span>${esc(x.last.author)}: ${esc(x.last.excerpt)}</span><span>${esc(agoText(x.last.at))}</span>` : '<span>아직 글이 없어요. 첫 인사를 남겨 보세요.</span>'}</div></a>${r.admin ? `<div class="row adminrow noprint"><span class="mute small">관리자</span><button class="sm" data-roomedit="${x.id}">고치기</button><button class="sm dng" data-roomdel="${x.id}">지우기</button></div>` : ''}</div>`).join('')}`;
       const nr = $('[data-cm=newroom]'); if (nr) nr.onclick = () => openRoomForm(null);
       $$('[data-roomedit]', box).forEach(b => { b.onclick = () => openRoomForm(r.items.find(x => String(x.id) === b.dataset.roomedit)); });
       $$('[data-roomdel]', box).forEach(b => { b.onclick = async () => { if (!(await ask('이 대화방을 지울까요? 방의 모든 글이 사라지고 되돌릴 수 없어요.', '지우기'))) return; run(async () => { await api.delRoom(b.dataset.roomdel); drawRooms(); }, '지웠어요.'); }; });

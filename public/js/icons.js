@@ -43,9 +43,7 @@
     // 빈 화면(인원): 얼굴 없는 사람 윤곽 셋
     people: art('빈 명단 그림', 200, 120, `<g fill="${I}" stroke="${F}" stroke-width="2"><circle cx="100" cy="42" r="15"/><path d="M70 98c0-17 13-28 30-28s30 11 30 28z"/><circle cx="50" cy="56" r="11"/><path d="M28 98c0-13 9-21 22-21 6 0 11 2 15 5"/><circle cx="150" cy="56" r="11"/><path d="M172 98c0-13-9-21-22-21-6 0-11 2-15 5"/></g><path d="M16 104h168" stroke="${LN}" stroke-width="2"/>`),
   };
-  // 앱 아이콘: 사역 수첩(스프링 링·줄) 앞에 성경(십자가·가름끈)을 겹친 모양 — 포레스트 바탕, 납작한 색면
-  const APP_ICON = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256" width="256" height="256"><rect width="256" height="256" rx="48" fill="${F}"/>
-<rect x="92" y="38" width="116" height="160" rx="8" fill="${I}"/><path d="M110 76h70M110 98h70M110 120h46" stroke="${LN}" stroke-width="6" stroke-linecap="round"/><g fill="${O}">${[56, 80, 104, 128, 152, 176].map(y => `<circle cx="208" cy="${y}" r="6.5"/>`).join('')}</g>
-<rect x="44" y="84" width="112" height="140" rx="8" fill="${O}"/><rect x="44" y="84" width="14" height="140" rx="4" fill="#7a4f10"/><path d="M104 114v62M82 138h44" stroke="${I}" stroke-width="10" stroke-linecap="round"/><path d="M134 224v24l-10-8-10 8v-24z" fill="${I}"/></svg>`;
+  // 앱 아이콘: PHŌNĒ(포네) 심볼, 흰 바탕(로고/phone-symbol.svg 원본)
+  const APP_ICON = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256" width="256" height="256"><rect width="256" height="256" rx="48" fill="#FFFFFF"/><g transform="translate(128 128) scale(.25) translate(-641.5 -511.5)" fill="#43512E"><path d="M365 410 Q365 388 380 376 L482 293 V523 L571 577 V692 Q471 666 379 599 Q365 588 365 566Z"/><path d="M571 336 Q571 317 586 302 L785 147 Q807 130 827 143 L899 193 Q918 206 918 229 V480 Q918 501 901 515 L810 582 V339 Q810 327 799 320 L690 260 V792 L571 893Z"/><path fill="#303B23" d="M379 599 L482 523 L571 577 V692 Q474 665 379 599Z M690 582 H810 L690 680Z"/></g></svg>`;
   const PALETTE = { F, O, I, P, K, LN };
 export { IC, ILLUS, APP_ICON, PALETTE };

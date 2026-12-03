@@ -386,6 +386,6 @@ const FONTS = [
   "license": "SIL Open Font License 1.1"
  }
 ];
-const DEFAULT_BODY = 'pretendard', DEFAULT_HEAD = 'system-serif';
+const DEFAULT_BODY = 'pretendard', DEFAULT_HEAD = 'pretendard';
 const byId = id => FONTS.find(f => f.id === id);
 export { GROUPS, FONTS, DEFAULT_BODY, DEFAULT_HEAD, byId };

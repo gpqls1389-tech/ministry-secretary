@@ -38,5 +38,5 @@ export const notifyPermission = () => (notifySupported() ? Notification.permissi
 export const askNotifyPermission = async () => { if (!notifySupported()) return 'unsupported'; try { return await Notification.requestPermission(); } catch (e) { return Notification.permission; } };
 export function desktopNotify(t) {
   if (!notifySupported() || Notification.permission !== 'granted') return false;
-  try { const n = new Notification('⏰ 목회 비서 — 할 일', { body: `${t.time}  ${t.title}`, tag: `mb-todo-${t.id}`, icon: 'img/icon-192.png' }); n.onclick = () => { try { window.focus(); } catch (e) { /* 무시 */ } n.close(); }; return true; } catch (e) { return false; }
+  try { const n = new Notification('⏰ 포네 — 할 일', { body: `${t.time}  ${t.title}`, tag: `mb-todo-${t.id}`, icon: 'img/icon-192.png' }); n.onclick = () => { try { window.focus(); } catch (e) { /* 무시 */ } n.close(); }; return true; } catch (e) { return false; }
 }

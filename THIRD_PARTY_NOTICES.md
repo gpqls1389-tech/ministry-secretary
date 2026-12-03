@@ -30,3 +30,7 @@
 - 배포본: Fontsource(npm, https://fontsource.org) — 원본은 Google Fonts. 라이선스: SIL Open Font License, Version 1.1 (영리·비영리 사용·내장·재배포 허용, 글꼴 단독 판매·이름 바꿔 배포 금지, 저작권 고지·라이선스 전문 함께 배포)
 - 글꼴: 노토 산스 KR, 나눔고딕, IBM 플렉스 산스 KR, 고딕 A1, 고운돋움, 해바라기, 노토 세리프 KR, 나눔명조, 고운바탕, 함렛, 송명, 블랙한산스, 도현, 주아, 연성, 스타일리시, 싱글데이, 동글, 귀여운 폰트, 키랑해랑, 나눔손글씨 펜·붓, 하이멜로디, 동해독도, 개구, 푸어스토리, 감자꽃, 흑백사진
 - 화면에서는 `설정 → 글꼴`에서 라이선스 전문 링크를 함께 표시합니다.
+
+## 화면 디자인 참고 (홈 달력 시안)
+- **Calendar Dashboard UI - June 2026** — Jessica Lott, CC BY 4.0 (https://creativecommons.org/licenses/by/4.0/), 출처 https://www.figma.com/community/file/1636344072110577986 . 홈의 구성(큰 월 달력, 옆 패널, 연한 일정 칩)을 참고해 이 프로젝트의 코드로 새로 작성했어요(구성과 색·글꼴을 바꿨고, 원본 파일·코드·그림은 넣지 않았어요).
+- **shadcn/ui** (https://ui.shadcn.com, MIT) — 흑백 단추·가는 선·모서리의 모양을 참고해 직접 작성했어요(라이브러리 코드는 넣지 않았어요).

@@ -4,7 +4,7 @@ import { nextDelay } from './savedelay.js';
 import { desktopFile, makeFileAdapter, STORAGE_KEY, MIGRATE_KEY } from './localfile.js';
 import { offlineEnabled, saveCopy, readCopy, lastUser, clearOfflineData } from './offline.js';
 import { writePending, readPending, clearPending, pendingAction } from './pending.js';
-import { loadImages, imgSrc } from './images.js';
+import { loadImages } from './images.js';
 
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 export const AUTH = { mode: 'local', reason: '', user: null, version: 0, status: 'saved', message: '', storage: null, onStatus: () => {}, onConflict: () => {} };
@@ -138,20 +138,21 @@ function makeAdapter(initial, serverStr = initial, startDirty = false) {
   };
 }
 
+// 로고(로고/phone-logo-stacked.svg): 조각마다 class를 붙여 하나씩 나타나게 한다
+const LOGO = `<svg class="auth-logo" viewBox="0 0 1000 1100" role="img" aria-label="PHŌNĒ 포네"><g transform="translate(-141 -60)"><g fill="#43512E"><path class="lp lp1" d="M365 410 Q365 388 380 376 L482 293 V523 L571 577 V692 Q471 666 379 599 Q365 588 365 566Z"/><path class="lp lp2" d="M571 336 Q571 317 586 302 L785 147 Q807 130 827 143 L899 193 Q918 206 918 229 V480 Q918 501 901 515 L810 582 V339 Q810 327 799 320 L690 260 V792 L571 893Z"/><path class="lp lp3" fill="#303B23" d="M379 599 L482 523 L571 577 V692 Q474 665 379 599Z M690 582 H810 L690 680Z"/></g></g><g transform="translate(95 890)"><g fill="#43512E" fill-rule="evenodd"><path class="lp lp4" d="M0 20H51Q100 20 100 60Q100 100 51 100H24V146H0Z M24 40V80H49Q76 80 76 60Q76 40 49 40Z"/><path class="lp lp5" d="M168 20H192V70H256V20H280V146H256V91H192V146H168Z"/><path class="lp lp6" d="M459 83A67 67 0 1 1 325 83A67 67 0 1 1 459 83Z M435 83A43 47 0 1 0 349 83A43 47 0 1 0 435 83Z M357 0H427V14H357Z"/><path class="lp lp7" d="M528 20H551L619 106V20H642V146H620L551 57V146H528Z"/><path class="lp lp8" d="M718 20H810V41H742V70H801V91H742V125H810V146H718Z M730 0H798V14H730Z"/></g></g></svg>`;
 // 로그인·가입 화면(왼쪽 소개 + 오른쪽 입력). preview=true면 서버 없이 모양만 보여 준다(설정 → 로그인 화면 미리보기).
 function showLogin(signupOpen, { preview = false, quick = null } = {}) {
   document.body.dataset.theme = 'all'; // 로그인 화면은 항상 기본(진한 초록) 색
   return new Promise(resolve => {
     document.getElementById('auth')?.remove();
     const el = document.createElement('div'); el.id = 'auth'; document.body.appendChild(el); let tab = quick ? 'quick' : 'login'; const cred = desktopCred();
+    let intro = true; // 로고 등장 효과는 화면을 처음 열 때만(탭을 바꿀 때는 다시 재생하지 않는다)
     const draw = (err = '') => {
       el.innerHTML = `<div class="auth-wrap">
-        <section class="auth-hero"><div>
-          <div class="brandline"><img src="${imgSrc('logo')}" alt="">목회 비서</div>
-          <h1>아동부·청년부 사역을<br>한곳에서 차분하게</h1>
-          <p class="lead2">연간 계획, 행사 준비, 출석, 부서 회계를 한 화면에서 관리해요.</p>
-          <ul><li>이번 주 일정과 준비할 일이 홈에 모여요</li><li>출석은 이름 옆 버튼을 누르면 바로 저장돼요</li><li>예산 잔액과 지출이 한눈에 보여요</li></ul>
-        </div><img class="hero-img" src="${imgSrc('login-hero')}" alt=""></section>
+        <section class="auth-hero${intro ? ' intro' : ''}">
+          <p class="auth-say"><span>포네(헬라어로)는 사역자를 돕는 사이트입니다.</span> <span>사역자의 행정을 함께 도와 더 나은 교회를 만들어갑니다.</span></p>
+          ${LOGO}
+        </section>
         <section class="auth-pane">
           ${preview ? '<div class="auth-preview"><span>👀 미리보기 화면이에요. 실제 로그인은 되지 않아요.</span><span class="sp"></span><button class="sm" id="pv-close" type="button">닫기</button></div>' : ''}
           <div class="auth-card">
@@ -172,6 +173,7 @@ function showLogin(signupOpen, { preview = false, quick = null } = {}) {
           </div>
           <p class="auth-foot">로그인하면 사용자마다 따로 저장돼요. 같은 사이트를 써도 다른 사람의 데이터는 보이지 않아요. 공용 컴퓨터에서는 사용 후 꼭 로그아웃하세요. 비밀번호를 잊으면 관리자에게 문의하세요(자동 재설정은 아직 없어요).</p>
         </section></div>`;
+      intro = false;
       el.querySelectorAll('[data-t]').forEach(a => { a.onclick = () => { tab = a.dataset.t; draw(); }; a.tabIndex = 0; a.setAttribute('role', 'button'); a.onkeydown = e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); a.click(); } }; });
       if (tab === 'quick') {
         const pin = el.querySelector('[name=pin]'); pin.focus();
