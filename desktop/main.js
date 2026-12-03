@@ -1,4 +1,4 @@
-// 목회 비서 데스크톱 프로그램: 사이트(https://ministry-secretary.pages.dev)를 앱 창으로 여는 얇은 껍데기입니다.
+// 포네 데스크톱 프로그램: 사이트(https://ministry-secretary.pages.dev)를 앱 창으로 여는 얇은 껍데기입니다.
 // 화면과 기능은 사이트가 그대로 제공하므로, 사이트 버전(MB11.x)이 올라가면 이 프로그램도 열 때마다 자동으로 새 버전이 됩니다.
 // 데이터는 로그인 계정의 서버 저장소에 있어 그대로 이어집니다. 열어 주는 기능은 둘뿐입니다: ① 로그인 정보 저장(암호화) ② ‘내 컴퓨터에만 저장’용 정해진 폴더(내 문서\목회비서)의 데이터 파일 읽기·쓰기·백업.
 'use strict';
@@ -14,6 +14,8 @@ const BASE = (DEV && process.env.MB_SITE) || SITE; // 시험용 주소(설치본
 const ORIGIN = new URL(BASE).origin;
 const SMOKE = !app.isPackaged && process.env.MB_SMOKE; // 개발 중 시험용(설치본에서는 동작하지 않음)
 
+// 이름이 ‘목회 비서’에서 ‘포네’로 바뀌었어도 로그인 상태·저장해 둔 로그인 정보가 이어지도록 프로그램 데이터 폴더는 예전 자리를 그대로 쓴다.
+app.setPath('userData', path.join(app.getPath('appData'), '목회 비서'));
 app.setAppUserModelId('app.ministry-secretary.desktop');
 if (!app.requestSingleInstanceLock()) { app.quit(); }
 
@@ -21,7 +23,7 @@ let win = null;
 
 // ---- 로그인 정보 저장(사용자가 로그인 화면에서 ‘이 컴퓨터에 저장’을 고른 경우만) ----
 // Windows 사용자 계정으로 암호화(safeStorage, DPAPI)해 프로그램 데이터 폴더에 둔다. 다른 Windows 사용자는 풀 수 없다.
-// 요청은 목회 비서 사이트 화면에서 온 것만 받는다.
+// 요청은 포네 사이트 화면에서 온 것만 받는다.
 const credFile = () => path.join(app.getPath('userData'), 'login.bin');
 const fromSite = e => { try { return new URL(e.senderFrame.url).origin === ORIGIN; } catch (err) { return false; } };
 function registerCred() {
@@ -38,7 +40,7 @@ function registerCred() {
 }
 
 // ---- 내 컴퓨터에만 저장(사용자가 시작 화면에서 고른 경우만) ----
-// 정해진 폴더(내 문서\목회비서)의 data.json과 backup 폴더만 다룬다. 경로·파일 이름은 바깥에서 받지 않고(백업 이름은 형식 검사), 요청은 목회 비서 사이트 화면에서 온 것만 받는다.
+// 정해진 폴더(내 문서\목회비서)의 data.json과 backup 폴더만 다룬다. 경로·파일 이름은 바깥에서 받지 않고(백업 이름은 형식 검사), 요청은 포네 사이트 화면에서 온 것만 받는다.
 let LD = null; const ld = () => LD || (LD = localdata.create((DEV && process.env.MB_DATA_DIR) || path.join(app.getPath('documents'), '목회비서')));
 const NO = { ok: false, error: '허용되지 않은 요청이에요.' };
 function registerLocal() {
@@ -56,7 +58,7 @@ function registerLocal() {
 function openExternal(url) { try { const u = new URL(url); if (u.protocol === 'https:' || u.protocol === 'http:') shell.openExternal(u.toString()); } catch (e) { /* 잘못된 주소는 무시 */ } }
 
 function buildMenu() {
-  const about = () => dialog.showMessageBox(win, { type: 'info', title: '목회 비서', message: '목회 비서 데스크톱', detail: `프로그램 ${app.getVersion()}\n화면과 기능은 사이트(${SITE})를 불러오며, 사이트 버전은 설정 화면에서 볼 수 있어요.\n데이터는 로그인한 계정의 서버에 저장돼요.` });
+  const about = () => dialog.showMessageBox(win, { type: 'info', title: '포네', message: '포네 데스크톱', detail: `프로그램 ${app.getVersion()}\n화면과 기능은 사이트(${SITE})를 불러오며, 사이트 버전은 설정 화면에서 볼 수 있어요.\n데이터는 로그인한 계정의 서버에 저장돼요.` });
   Menu.setApplicationMenu(Menu.buildFromTemplate([
     { label: '파일', submenu: [{ label: '새로 고침', accelerator: 'CmdOrCtrl+R', click: () => win && win.webContents.reload() }, { type: 'separator' }, { label: '종료', role: 'quit' }] },
     { label: '편집', submenu: [{ role: 'undo', label: '실행 취소' }, { role: 'redo', label: '다시 실행' }, { type: 'separator' }, { role: 'cut', label: '잘라내기' }, { role: 'copy', label: '복사' }, { role: 'paste', label: '붙여넣기' }, { role: 'selectAll', label: '모두 선택' }] },
@@ -67,7 +69,7 @@ function buildMenu() {
 
 function createWindow() {
   win = new BrowserWindow({
-    width: 1280, height: 860, minWidth: 420, minHeight: 600, title: '목회 비서', backgroundColor: '#ffffff', autoHideMenuBar: true, show: !SMOKE,
+    width: 1280, height: 860, minWidth: 420, minHeight: 600, title: '포네', backgroundColor: '#d3d8ca', autoHideMenuBar: true, show: !SMOKE,
     icon: path.join(__dirname, 'build', 'icon.png'),
     webPreferences: { contextIsolation: true, nodeIntegration: false, sandbox: true, webSecurity: true, spellcheck: false, devTools: !app.isPackaged, preload: path.join(__dirname, 'preload.js') },
   });
@@ -88,7 +90,7 @@ function createWindow() {
 app.on('second-instance', () => { if (win) { if (win.isMinimized()) win.restore(); win.focus(); } });
 app.on('web-contents-created', (e, contents) => { contents.on('will-attach-webview', ev => ev.preventDefault()); });
 app.whenReady().then(() => {
-  // 허용하는 것은 ‘알림’(할 일 시간 알림) 하나뿐이고, 목회 비서 사이트에서 온 요청일 때만 허용한다. 카메라·위치 등은 모두 거부(영수증 사진은 파일 선택으로 올림).
+  // 허용하는 것은 ‘알림’(할 일 시간 알림) 하나뿐이고, 포네 사이트에서 온 요청일 때만 허용한다. 카메라·위치 등은 모두 거부(영수증 사진은 파일 선택으로 올림).
   const allowed = (permission, url) => { if (permission !== 'notifications') return false; try { return new URL(url).origin === ORIGIN; } catch (e) { return false; } };
   session.defaultSession.setPermissionRequestHandler((wc, permission, cb, details) => cb(allowed(permission, (details && details.requestingUrl) || wc.getURL())));
   session.defaultSession.setPermissionCheckHandler((wc, permission, requestingOrigin) => allowed(permission, requestingOrigin));
