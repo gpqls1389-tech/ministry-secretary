@@ -35,7 +35,13 @@ test('화면 연결: 메뉴는 icons.js의 아이콘, 홈은 7일 흐름, 강조
 
 test('로그인 화면: 소개 문장과 큰 로고가 하나씩 나타나고, 쓰는 함수는 가져온다', () => {
   const au = text('public/js/auth.js'); const css = text('public/style.css');
-  assert.ok(au.includes('포네(헬라어로)는 사역자를 돕는 사이트입니다.') && au.includes('class="auth-logo"') && au.includes('lp lp8'));
+  assert.ok(au.includes('포네는 사역자를 돕는 사이트입니다.') && au.includes('class="auth-logo"') && au.includes('lp lp8'));
   assert.match(au, /import \{[^}]*loadImages[^}]*\} from '\.\/images\.js'/);
   assert.ok(css.includes('@keyframes piece') && css.includes('.auth-hero.intro .lp1'));
+});
+
+test('시작(로딩) 화면: 정중앙 로고와 안내 문구, 앱이 열리면 걷고 로그인 화면에서는 바로 걷는다', () => {
+  const html = text('public/index.html'); const app = text('public/js/app.js'); const au = text('public/js/auth.js'); const css = text('public/style.css');
+  assert.ok(html.includes('id="splash"') && html.includes('class="splash-logo"') && html.includes('lp lp8') && html.includes('포네가 소리를 잇기 위해 최적화 작업 중입니다'));
+  assert.ok(app.includes("sp.classList.add('done')") && au.includes("getElementById('splash')?.remove()") && css.includes('splash-out') && !au.includes('헬라어로'));
 });
