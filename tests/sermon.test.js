@@ -12,7 +12,7 @@ const PUB = path.join(path.dirname(fileURLToPath(import.meta.url)), '..', 'publi
 const text = p => fs.readFileSync(path.join(PUB, p), 'utf8').replace(/\r\n/g, '\n');
 
 test('MB12.18 설교 노트 정리: 제목 필수, 길이·종류 제한, 점검 키만 남김', () => {
-  assert.throws(() => SM.cleanSermon({ title: ' ' }));
+  const auto = SM.cleanSermon({ title: ' ', date: '2026-12-06', scripture: '눅 19:1-10' }); assert.equal(auto.title, '12/6 눅 19:1-10 설교'); assert.equal(auto.titleAuto, true);
   const c = SM.cleanSermon({ title: ' 임마누엘 ', scripture: '마태복음 1:18-25', audience: 'zzz', minutes: 999, season: '없는절기', study: { context: 'a'.repeat(5000) }, core: { idea: '한 문장' }, checks: { verse: true, context: false, fake: true }, blocks: [{ title: '도입', min: 3, memo: '내용', guide: '질문' }, { title: '', min: 5 }, null] });
   assert.equal(c.title, '임마누엘'); assert.equal(c.audience, 'all'); assert.equal(c.minutes, 120); assert.equal(c.season, ''); assert.equal(c.study.context.length, SM.LIMITS.study);
   assert.deepEqual(c.checks, { verse: true }); assert.equal(c.blocks.length, 1); assert.equal(SM.cleanBlocks(Array.from({ length: 50 }, (_, i) => ({ title: 't' + i }))).length, SM.BLOCK_MAX);
@@ -40,7 +40,7 @@ test('시작 틀: 모두 올바르고 질문 카드가 있으며, 틀 시간 합
 
 test('저장소: 만들기·고치기·복제·삭제·검사, 예배 연결은 비어 있는 본문·제목만 채우고 예배당 노트 하나', () => {
   const s = mk(); s.startEmpty(); const d = s.depts()[0].id;
-  assert.throws(() => s.saveSermon({ title: '', dept_id: d }), ValidationError); assert.throws(() => s.saveSermon({ title: 'a', dept_id: 9999 }), ValidationError); assert.throws(() => s.saveSermon({ title: 'a', dept_id: d, service_id: 777 }), ValidationError);
+  assert.throws(() => s.saveSermon({ title: 'a', dept_id: 9999 }), ValidationError); assert.throws(() => s.saveSermon({ title: 'a', dept_id: d, service_id: 777 }), ValidationError);
   const sv = s.saveService({ dept_id: d, title: '주일예배', date: '2026-12-06', kind: 'regular' });
   const a = s.saveSermon({ title: '임마누엘', scripture: '마태복음 1:18-25', dept_id: d, service_id: sv, blocks: SM.starterBlocks('advent') });
   assert.equal(s.service(sv).scripture, '마태복음 1:18-25'); assert.equal(s.service(sv).sermon_title, '임마누엘'); assert.equal(s.sermonOfService(sv).id, a);
@@ -52,8 +52,40 @@ test('저장소: 만들기·고치기·복제·삭제·검사, 예배 연결은 
   s.deleteSermon(a); assert.equal(s.sermon(a), undefined);
 });
 
-test('화면 연결: 예배 메뉴·예배 상세 버튼, 5단계 탭, 자동 저장·떠날 때 저장, 점검표, 인쇄 스타일', () => {
-  const app = text('js/app.js'); const css = text('style.css');
-  for (const k of ["import * as SMN from './sermon.js'", 'sermon: vSermon', 'data-go="#sermon"', 'sermonForService', 'flushSermon()', "addEventListener('pagehide', flushSermon)", 'data-tab=', 'paintSCheck', 'data-ck=', 'SMN.sermonText', 'sermonNew:']) assert.ok(app.includes(k), k);
-  assert.ok(/'sermon', '설교'|sermon: '설교'/.test(text('js/nav.js'))); for (const k of ['.stabs', '.spanel.on', '.chk .ok', '.stabs { display:none; }']) assert.ok(css.includes(k), k);
+test('화면 연결: 예배 상세 버튼, 10단계 작업대, 자동 저장·떠날 때 저장, 점검, 강단·연습·출력, 인쇄 스타일', () => {
+  const app = text('js/app.js'); const view = text('js/sermon-view.js'); const css = text('style.css');
+  for (const k of ["import { makeSermonUI } from './sermon-view.js'", 'sermon: vSermon', 'data-act="sermonForService"', 'flushSermon()', "addEventListener('pagehide', flushSermon)", 'SERMON.leave()']) assert.ok(app.includes(k), k);
+  for (const k of ['data-sm="step"', 'data-sm="mode"', 'autoChecks', 'data-ck=', 'keepRevision', 'wakeLock', 'requestFullscreen', 'docBlocks', 'downloadHwpx', 'sermonNew:', 'serviceMismatch']) assert.ok(view.includes(k), k);
+  assert.ok(/'sermon', '설교'|sermon: '설교'/.test(text('js/nav.js'))); for (const k of ['.sw.ref-open', '.sw-steps', '.chk .ok', '.pulpit.dark', 'body.printing-doc', '@page sermon']) assert.ok(css.includes(k), k);
+});
+
+test('MB12.40 데이터: 예전 노트 호환, 이름 없는 블록 보존, 구조를 바꿔도 원고 유지, 시간 배분', () => {
+  const old = SM.cleanSermon({ title: '예전', scripture: '눅 2:1-7', study: { context: 'c' }, core: { idea: 'i' }, refs: [{ title: '주석', pages: '3' }], blocks: [{ id: 'abc', title: '', memo: '이름 없는 원고' }, { title: '', memo: ' ' }] });
+  assert.equal(old.blocks.length, 1); assert.equal(old.blocks[0].memo, '이름 없는 원고'); assert.ok(old.refs[0].id); assert.equal(old.titleAuto, undefined);
+  const again = SM.cleanSermon(old); assert.deepEqual(again, old, '다시 저장해도 값이 바뀌지 않는다');
+  const next = SM.applyStructure([{ id: 'aaa', title: '도입', min: 9, memo: '쓴 도입' }, { id: 'bbb', title: '내 블록', min: 2, memo: '남아야 함' }], 'three');
+  assert.equal(next[0].memo, '쓴 도입'); assert.equal(next.at(-1).memo, '남아야 함');
+  const full = SM.applyStructure(Array.from({ length: SM.BLOCK_MAX }, (_, i) => ({ title: 'x' + i, memo: 'm' + i })), 'three'); assert.equal(SM.cleanBlocks(full).filter(b => b.memo).length, SM.BLOCK_MAX);
+  const t = SM.allocate([{ min: 3 }, { min: 6 }, { min: 0 }], 20); assert.equal(t.reduce((a, x) => a + x, 0), 20); assert.ok(t.every(x => x >= 1) && t[1] > t[0]);
+});
+
+test('MB12.40 점검·검색·문서: 제목만 담은 주석은 연구로 보지 않고, 직접 인용은 짧게, 아카이브 본문 검색', () => {
+  const base = { title: 'x', scripture: '눅 19:1-10', refs: [{ id: 'rrr', title: '주석' }] };
+  const a = SM.cleanSermon(base); assert.equal(SM.autoChecks(a).find(c => c.key === 'refs').ok, false);
+  const b = SM.cleanSermon({ ...base, notes: [{ kind: 'quote', ref: 'rrr', page: '12', text: '가'.repeat(900) }] });
+  assert.equal(b.notes[0].text.length, SM.QUOTE_MAX); assert.equal(SM.autoChecks(b).find(c => c.key === 'refs').ok, true); assert.equal(SM.autoChecks(b).find(c => c.key === 'pages').ok, true);
+  assert.equal(SM.searchSermons([{ ...b, id: 1, dept_id: 1 }], { q: '눅 19:5' }).length, 1); assert.equal(SM.searchSermons([{ ...b, id: 1, dept_id: 1 }], { q: '눅 3:1' }).length, 0);
+  for (const k of Object.keys(SM.DOC_KINDS)) assert.ok(SM.docBlocks(k, b)[0].t === 'title', k);
+  assert.ok(SM.readingSpeed([{ practice: [{ total: 600, chars: 4000 }] }]).cpm > SM.CPM);
+  assert.deepEqual(Object.keys(SM.serviceMismatch({ scripture: '눅 2:1-7', title: 'a' }, { scripture: '누가복음 2:1~7', sermon_title: 'b', date: '2026-01-01' })), ['title']);
+});
+
+test('MB12.40 저장소: 임시 제목은 예배에 쓰지 않고, 뒤 기록은 주간 보고·인수인계에 나온다', async () => {
+  const OV = await import('../public/js/overview.js');
+  const s = mk(); s.startEmpty(); const d = s.depts()[0].id; const sv = s.saveService({ dept_id: d, title: '주일예배', date: '2026-11-08', kind: 'regular' });
+  const id = s.saveSermon({ scripture: '눅 19:1-10', dept_id: d, service_id: sv, date: '2026-11-08', after: { next: '적용을 앞에' } });
+  assert.equal(s.service(sv).sermon_title, ''); assert.equal(s.service(sv).scripture, '눅 19:1-10');
+  assert.ok(JSON.stringify(OV.weekReport(s, '2026-11-08', '2026-11-10')).includes('적용을 앞에'));
+  assert.ok(JSON.stringify(s.handoverDraft(d, '2026-11-10')).includes('적용을 앞에'));
+  validateState(JSON.parse(JSON.stringify(s.get())));
 });

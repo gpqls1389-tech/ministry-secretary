@@ -4,7 +4,8 @@
 //  · 출석률 = 출석 ÷ 기록한 인원(출석+결석). 기록 완료율 = 기록한 인원 ÷ 재적. 기록이 없으면 null(0명 출석과 구분).
 //  · 인원: 명단의 ‘재적(활동)’ 상태. 사용자가 같은 사람으로 연결한 기록(member_id)만 한 사람으로 센다.
 //  · 업무: 취소하지 않은 행사의 끝나지 않은 준비 업무.
-import { addDays, daysBetween, careContacts } from './dashboard.js';
+import { addDays, daysBetween, careContacts } from './dashboard.js';
+import { afterLine, sermonDate } from './sermon.js';
 import { retroLine } from './store.js';
 
 // 같은 데이터(저장 번호)에서는 한 번만 계산한다. 저장하거나 데이터가 바뀌면 다시 계산한다.
@@ -263,7 +264,7 @@ export function weekReport(store, day, t = store.today(), { depts = null } = {})
       id, name, services, events: held.map(e => e.title),
       spent: sum(spend, x => x.amount), spentCount: spend.length,
       done: S.tasks.filter(k => k.status === 'done' && k.done_at >= from && k.done_at <= to && (events.get(k.event_id) || {}).dept_id === id).map(k => k.title),
-      retros: [...services.filter(s => s.retro).map(s => `${s.title} — ${retroLine(s.retro)}`), ...held.filter(e => e.retro && e.end_date <= to).map(e => `${e.title} — ${retroLine(e.retro)}`)],
+      retros: [...services.filter(s => s.retro).map(s => `${s.title} — ${retroLine(s.retro)}`), ...(S.sermons || []).filter(m => m.dept_id === id && m.after && sermonDate(m) >= from && sermonDate(m) <= to && afterLine(m)).map(m => `설교 ‘${m.title}’ — ${afterLine(m)}`), ...held.filter(e => e.retro && e.end_date <= to).map(e => `${e.title} — ${retroLine(e.retro)}`)],
       next: next.filter(i => i.dept_id === id).map(i => ({ date: i.date, title: i.title })), check,
     };
   };

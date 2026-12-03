@@ -7,8 +7,8 @@ import { HANDOVER_FIELDS, HANDOVER_META, HANDOVER_MAX } from './handover.js';
 import { cleanInfo, mainPhone } from './people.js';
 import { formByKey, blankValues, PRIVACY_ROWS } from './admin.js';
 import { cleanOrder, orderText } from './order.js';
-import { cleanSermon, SERMON_MAX } from './sermon.js';
-import { SHELF_MAX } from './scripture.js';
+import { cleanSermon, SERMON_MAX, afterLine, sermonDate } from './sermon.js';
+import { SHELF_MAX, cleanShelf } from './scripture.js';
 import { cleanSheet, SHEET_MAX, toServiceItems, fromServiceItems, cleanBlocks } from './worship.js';
 
 function cleanRetro(r, t) {
@@ -709,25 +709,33 @@ export function createStore(storage, today = kstToday) {
       let o = raw.id ? S.sermons.find(x => x.id === Number(raw.id)) : null;
       if (!o) { if (S.sermons.length >= SERMON_MAX) throw new ValidationError(`설교 노트는 ${SERMON_MAX}개까지 만들 수 있어요. 안 쓰는 것을 지워 주세요.`); o = { id: nid() }; S.sermons.push(o); }
       if (sid != null) for (const x of S.sermons) if (x !== o && x.service_id === sid) x.service_id = null; // 예배 하나에는 설교 노트 하나만
+      for (const k of Object.keys(o)) if (k !== 'id') delete o[k]; // 지운 선택 항목이 남지 않게
       Object.assign(o, c, { dept_id, service_id: sid, updated: today() });
-      if (sv) { if (!sv.scripture && c.scripture) sv.scripture = c.scripture; if (!sv.sermon_title && c.title) sv.sermon_title = c.title; }
+      // 예배의 빈 칸만 채운다. 임시 제목은 예배에 쓰지 않는다.
+      if (sv) { if (!sv.scripture && c.scripture) sv.scripture = c.scripture; if (!sv.sermon_title && !c.titleAuto) sv.sermon_title = c.title; }
       save(); return o.id;
     },
+    // 설교와 연결한 예배의 본문·제목이 다를 때 사용자가 고른 쪽으로 맞춘다
+    pushSermonToService(id) { const o = api.sermon(id); const sv = o && o.service_id != null ? api.service(o.service_id) : null; if (!sv) throw new ValidationError('연결한 예배가 없습니다.'); if (o.scripture) sv.scripture = o.scripture; if (!o.titleAuto) sv.sermon_title = o.title; save(); },
     deleteSermon(id) { S.sermons = (S.sermons || []).filter(o => o.id !== id); save(); },
-    duplicateSermon(id) { const o = api.sermon(id); if (!o) throw new ValidationError('설교 노트를 찾을 수 없습니다.'); return api.saveSermon({ ...o, id: undefined, service_id: null, title: `${o.title} (복사)`.slice(0, 80), checks: {}, blocks: o.blocks.map(b => ({ ...b, id: undefined })) }); },
+    duplicateSermon(id) { const o = api.sermon(id); if (!o) throw new ValidationError('설교 노트를 찾을 수 없습니다.'); return api.saveSermon({ ...o, id: undefined, uid: undefined, service_id: null, title: `${o.title} (복사)`.slice(0, 80), titleAuto: false, date: '', checks: {}, practice: [], after: {}, blocks: o.blocks.map(b => ({ ...b, id: undefined })) }); },
     sermonOfService: sid => (S.sermons || []).find(o => o.service_id === sid) || null,
-    sermonForService(sid, blocks) { const have = api.sermonOfService(sid); if (have) return have.id; const s = api.service(sid); if (!s) throw new ValidationError('예배를 찾을 수 없습니다.'); return api.saveSermon({ title: (s.sermon_title || `${s.date.slice(5).replace('-', '/')} ${s.title} 설교`).slice(0, 80), scripture: s.scripture, dept_id: s.dept_id, service_id: sid, audience: 'all', blocks: blocks || [] }); },
+    sermonForService(sid, blocks, extra = {}) { const have = api.sermonOfService(sid); if (have) return have.id; const s = api.service(sid); if (!s) throw new ValidationError('예배를 찾을 수 없습니다.'); return api.saveSermon({ audience: 'all', ...extra, title: s.sermon_title || '', date: s.date, scripture: s.scripture, dept_id: s.dept_id, service_id: sid, blocks: blocks || [] }); },
 
-    // ----- 주석 서가(MB12.19): 가진 책의 이름·시리즈·다루는 성경 책만 보관한다(책 내용은 저장하지 않는다) -----
+    // ----- 주석 서가(MB12.19, MB12.40): 서지 정보·분류만 보관한다(책 내용과 파일은 이 저장소에 넣지 않는다) -----
     shelf: () => (S.shelf || []).slice(),
     addShelf(items) {
       S.shelf = S.shelf || []; const have = new Set(S.shelf.map(x => `${x.series}|${x.title}`)); let added = 0, skipped = 0;
       for (const x of items || []) {
-        const title = String((x && x.title) || '').trim().slice(0, 60); if (!title) continue; const series = String((x && x.series) || '').trim().slice(0, 30); const key = `${series}|${title}`;
+        const c = cleanShelf(x); if (!c) continue; const key = `${c.series}|${c.title}`;
         if (have.has(key)) { skipped++; continue; } if (S.shelf.length >= SHELF_MAX) throw new ValidationError(`서가는 ${SHELF_MAX}권까지 담을 수 있어요. 안 쓰는 항목을 지워 주세요.`);
-        S.shelf.push({ id: nid(), title, series, books: (Array.isArray(x.books) ? x.books : []).filter(n => Number.isInteger(n) && n >= 1 && n <= 66).slice(0, 66) }); have.add(key); added++;
+        S.shelf.push({ id: nid(), ...c }); have.add(key); added++;
       }
       save(); return { added, skipped, total: S.shelf.length };
+    },
+    updateShelf(id, patch) {
+      const i = (S.shelf || []).findIndex(x => x.id === id); if (i < 0) throw new ValidationError('서가 항목을 찾을 수 없습니다.');
+      const c = cleanShelf({ ...S.shelf[i], ...patch }); if (!c) throw new ValidationError('책 제목을 입력하세요.'); S.shelf[i] = { id, ...c }; save();
     },
     deleteShelf(id) { S.shelf = (S.shelf || []).filter(x => x.id !== id); save(); },
     clearShelf() { S.shelf = []; save(); },
@@ -881,6 +889,7 @@ export function createStore(storage, today = kstToday) {
       if (upLessons.length) out.worship.push(`다음 공과: ${upLessons.slice(0, 3).map(s => `${s.date.slice(5).replace('-', '/')} ${lessonLabel(s.lesson)}`).join(', ')}`);
       const lastRetro = regular.concat(S.services.filter(s => s.dept_id === deptId && s.kind !== 'regular' && s.date <= t)).filter(s => s.retro).sort((a, b) => b.date.localeCompare(a.date)).slice(0, 2);
       for (const s of lastRetro) out.worship.push(`예배 평가(${s.date.slice(5).replace('-', '/')} ${s.title}): ${retroLine(s.retro)}`);
+      for (const m of (S.sermons || []).filter(m => m.dept_id === deptId && afterLine(m)).sort((a, b) => sermonDate(b).localeCompare(sermonDate(a))).slice(0, 2)) out.worship.push(`설교 뒤 기록(${sermonDate(m).slice(5).replace('-', '/')} ${m.title}): ${afterLine(m)}`);
       for (const e of S.events.filter(e => e.dept_id === deptId && e.retro && e.end_date <= t).sort((a, b) => b.end_date.localeCompare(a.end_date)).slice(0, 3)) out.schedule.push(`지난 행사 평가(${e.title}): ${retroLine(e.retro)}`);
       if (last && last.order_text) out.worship.push('예배 순서는 포네 ‘예배’ 화면에 저장되어 있어요.');
       const evs = S.events.filter(e => e.dept_id === deptId && e.status !== 'cancelled' && e.end_date >= t && e.start_date <= until).sort((a, b) => a.start_date.localeCompare(b.start_date));
