@@ -47,9 +47,10 @@ test('서가 저장소: 이름만 보관·중복 건너뜀·검사, 설교 노�
   assert.equal(SM.cleanSermon({ title: 'x', refs: Array.from({ length: 40 }, (_, i) => ({ title: 't' + i })) }).refs.length, SM.REF_MAX);
 });
 
-test('화면 연결: 서가 화면은 파일 이름·폴더 이름만 읽고 내용은 읽지 않는다', () => {
-  const app = text('js/app.js'); const sc = text('js/scripture.js');
-  for (const k of ["import * as SC from './scripture.js'", 'shelf: vShelf', 'webkitdirectory', 'webkitRelativePath', 'data-shelf-add', 'paintSTheme', 'recStruct', 'shelfConfirm']) assert.ok(app.includes(k), k);
-  assert.ok(!/FileReader|\.text\(\)|arrayBuffer|readAs/.test(app.slice(app.indexOf('function vShelf'), app.indexOf('// ----- 설교 작업대(MB12.18)'))), '서가 가져오기는 파일 내용을 읽지 않는다');
-  assert.ok(!/fetch\(|XMLHttpRequest/.test(sc), '서버로 보내지 않는다');
+test('화면 연결: 서가의 이름 가져오기는 이름만 읽고, 파일 색인은 기기 안에서만(외부 전송 없음)', () => {
+  const app = text('js/app.js'); const view = text('js/library-view.js');
+  for (const k of ["import { makeSermonUI } from './sermon-view.js'", 'shelf: vShelf']) assert.ok(app.includes(k), k);
+  for (const k of ['webkitdirectory', 'webkitRelativePath', 'parseShelfPaths', '이용할 권한', 'confirmNames']) assert.ok(view.includes(k), k);
+  assert.ok(!/FileReader|\.text\(\)|arrayBuffer|readAs/.test(view.slice(view.indexOf('function confirmNames'))), '이름 가져오기는 파일 내용을 읽지 않는다');
+  for (const f of ['scripture.js', 'sermon.js', 'sermon-view.js', 'library-view.js', 'library.js', 'libindex.js']) assert.ok(!/fetch\(|XMLHttpRequest|sendBeacon|WebSocket/.test(text('js/' + f)), f + ': 서버로 보내지 않는다');
 });

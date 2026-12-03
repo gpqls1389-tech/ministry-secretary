@@ -2,13 +2,14 @@
 // 규칙: 사용자가 따로 말하기 전까지는 사이트를 고칠 때마다 번호를 하나씩 올립니다(MB11 → MB11.1 → MB11.2 …).
 //   1) 아래 CHANGELOG 맨 앞에 새 항목을 추가하고  2) VERSION 을 그 항목의 v 와 같게 바꿉니다(테스트가 둘이 같은지 확인합니다).
 // items 는 교사가 읽기 쉬운 짧은 문장으로 씁니다.
-export const VERSION = 'MB12.39';
+export const VERSION = 'MB12.40';
 
 // 데스크톱 프로그램(Windows 설치 파일). 사이트를 고칠 때마다 사이트 버전(MB11.N)과 같은 번호로 올립니다(MB11.5 ↔ 11.5.0).
 // desktop/package.json 의 version 과 같아야 하고, main 에 합쳐지면 GitHub Actions 가 설치 파일을 만들어 Release 로 올립니다(테스트가 세 값이 같은지 확인).
-export const DESKTOP = { version: '12.39.0', macFile: 'PHONE-Mac.dmg', macDownload: 'https://github.com/gpqls1389-tech/ministry-secretary/releases/latest/download/PHONE-Mac.dmg', file: 'PHONE-Setup.exe', download: 'https://github.com/gpqls1389-tech/ministry-secretary/releases/latest/download/PHONE-Setup.exe', page: 'https://github.com/gpqls1389-tech/ministry-secretary/releases/latest', sizeMB: 116 };
+export const DESKTOP = { version: '12.40.0', macFile: 'PHONE-Mac.dmg', macDownload: 'https://github.com/gpqls1389-tech/ministry-secretary/releases/latest/download/PHONE-Mac.dmg', file: 'PHONE-Setup.exe', download: 'https://github.com/gpqls1389-tech/ministry-secretary/releases/latest/download/PHONE-Setup.exe', page: 'https://github.com/gpqls1389-tech/ministry-secretary/releases/latest', sizeMB: 116 };
 
 export const CHANGELOG = [
+  { v: 'MB12.40', date: '2026-12-03', items: ['설교 작업대를 10단계(시작→관찰→연구→신학적 해석→중심 메시지→구성→원고→검토·연습→진행→평가)로 새로 구성. 초보자·전문가 모드, 제목은 나중에', '본문 표기 확인(여러 장·여러 본문·약어), 문학 형식별 연구 질문, 설교 형식 10가지(‘정식 설교’는 ‘세 대지 설교’로), 시간 자동 배분. 형식을 바꿔도 쓴 원고는 남음', '개인 주석 서가: 파일·폴더 등록(PDF·EPUB·TXT·DOCX·HWPX), 서지·분류·태그, 본문별 위치와 낱말 검색, 원문 쪽 보기. 파일과 색인은 이 기기에만 보관', '주석 연구 카드·여러 주석 비교·직접 인용/간접 인용/요약/내 생각 기록, 원고 수정 이력과 복구, 낭독 연습, 강단 모드, 문서 출력(인쇄·PDF·한글), 설교 뒤 기록과 검색'] },
   { v: 'MB12.39', date: '2026-12-03', items: ['출석: 예배 당시 재적을 남기고 출석·결석·미기록, 출석률과 기록 완료율을 따로 표시. 전체 현황은 이번 주·지난주를 나눠 집계', '교인 중복 확인: 자동으로 합치지 않고 확인해서 연결, 한 사람을 여러 부서에 소속', '주간 보고서: 본문 수정, 평가·특이사항·다음 주 계획, 임시 저장·확정·지난 보고서, A4 인쇄', '회계: 예산 미배정 부서의 지출을 따로 표시. 일정: 장소·담당자·물품이 겹치는 경우만 ‘조정’', '통합 검색, 예배·행사 평가와 지난 평가 참고, 휴대폰 부서 현황 접고 펼치기'] },
   { v: 'MB12.38', date: '2026-12-03', items: ['부서 선택의 ‘전체’를 ‘전체 사역 현황’으로: 요약 수치, 부서별 현황 비교, 오늘의 예배, 확인이 필요한 사역', '통합 업무·통합 일정(월·주, 부서·종류 필터, 겹침 표시)·출석 통계·통합 회계·주간 사역 보고(복사·인쇄·CSV)', '전체 모드의 목록에 부서 필터와 소속 부서 표시, 새로 등록할 때 부서 선택, 교회 공통 일정 추가'] },
   { v: 'MB12.37', date: '2026-12-03', items: ['홈을 업무 대시보드로: 오늘의 예배·출석 → 오늘 일정과 급한 일 → 내가 적은 할 일 → 돌봄·연락 → 확인이 필요한 사역 → 행사 준비 업무 → 달력 → 예산. 긴 목록은 ‘나머지 N건 보기’', '모든 ‘출석 체크’를 하나로: 오늘 예배가 하나면 바로 출석부, 여럿이면 고르기, 없으면 날짜 선택·예배 등록. 출석 마감과 현황(결석·새가족) 보기', '메뉴를 업무별로 묶고, 휴대폰 아래 탭에 출석', '저장 상태를 모든 화면에 표시(실패하면 눌러서 다시 시도), 입력 중인 대화상자가 실수로 닫히지 않게', '시작 화면은 약 2초 안에, 오래 걸리면 진행 상황 안내', '올리브 브랜드색으로 정리, 그림문자 아이콘 제거, 명단 이름 찾기, 전원 출석·마감 저장을 한 번에'] },
