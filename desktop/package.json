@@ -1,8 +1,8 @@
 {
   "name": "mokhoe-biseo-desktop",
-  "productName": "목회 비서",
-  "version": "12.32.0",
-  "description": "목회 비서 데스크톱 프로그램(웹 사이트를 앱 창으로 여는 껍데기)",
+  "productName": "포네",
+  "version": "12.33.0",
+  "description": "포네 데스크톱 프로그램(웹 사이트를 앱 창으로 여는 껍데기)",
   "main": "main.js",
   "private": true,
   "author": "gpqls1389-tech",
@@ -16,15 +16,15 @@
   },
   "build": {
     "appId": "app.ministry-secretary.desktop",
-    "productName": "목회 비서",
-    "copyright": "목회 비서",
+    "productName": "포네",
+    "copyright": "PHŌNĒ",
     "directories": { "output": "dist", "buildResources": "build" },
     "files": ["main.js", "preload.js", "localdata.js", "offline.html", "package.json"],
     "asar": true,
     "win": {
       "target": [{ "target": "nsis", "arch": ["x64"] }],
       "icon": "build/icon.ico",
-      "artifactName": "MokhoeBiseo-Setup.${ext}"
+      "artifactName": "PHONE-Setup.${ext}"
     },
     "nsis": {
       "oneClick": false,
@@ -32,7 +32,10 @@
       "allowToChangeInstallationDirectory": true,
       "createDesktopShortcut": true,
       "createStartMenuShortcut": true,
-      "shortcutName": "목회 비서",
+      "shortcutName": "포네",
+      "installerSidebar": "build/installerSidebar.bmp",
+      "uninstallerSidebar": "build/uninstallerSidebar.bmp",
+      "installerHeader": "build/installerHeader.bmp",
       "deleteAppDataOnUninstall": false,
       "language": "1042"
     }
