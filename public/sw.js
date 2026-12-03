@@ -2,13 +2,16 @@
 // - 화면 파일(html·js·css 등): 인터넷이 되면 항상 최신을 받고(받은 것을 저장), 안 되면 저장해 둔 것을 쓴다 → 새 버전이 나오면 연결될 때 자동으로 바뀐다.
 // - 글꼴·외부 라이브러리(fonts·vendor): 한 번 받으면 저장해 둔 것을 쓴다(파일이 바뀌지 않는 이름).
 // - /api/ 는 절대 저장하지 않는다(로그인·데이터는 서버/앱이 따로 처리).
-const CACHE = 'ms-shell-v1';
+const CACHE = 'ms-shell-v2';
 const TIMEOUT = 6000; // 연결이 느려도 6초 뒤에는 저장해 둔 화면으로 연다
 
+// 다른 주소로 넘겨진(redirected) 응답은 화면 열기에 그대로 쓸 수 없어(브라우저가 연결 실패로 처리) 내용만 옮겨 새 응답으로 만든다.
+const clean = async res => (res && res.redirected ? new Response(await res.blob(), { status: res.status, statusText: res.statusText, headers: res.headers }) : res);
+const keep = async (c, key, res) => { if (res && res.ok && res.type === 'basic') await c.put(key, await clean(res.clone())); };
 self.addEventListener('install', e => {
   e.waitUntil((async () => {
     const c = await caches.open(CACHE);
-    try { const list = await (await fetch('precache.json', { cache: 'reload' })).json(); await Promise.all(list.map(u => c.add(new Request(u, { cache: 'reload' })).catch(() => {}))); } catch { /* 목록을 못 받아도 설치는 진행(실행하면서 저장) */ }
+    try { const list = await (await fetch('precache.json', { cache: 'reload' })).json(); await Promise.all(list.map(async u => { try { await keep(c, new Request(u), await fetch(new Request(u, { cache: 'reload' }))); } catch { /* 하나가 실패해도 계속 */ } })); } catch { /* 목록을 못 받아도 설치는 진행(실행하면서 저장) */ }
     await self.skipWaiting();
   })());
 });
@@ -18,17 +21,18 @@ const withTimeout = (p, ms) => Promise.race([p, new Promise((_, no) => setTimeou
 async function networkFirst(req, fallbackKey) {
   const c = await caches.open(CACHE);
   try {
-    const res = await withTimeout(fetch(req, { cache: 'no-cache' }), TIMEOUT);
-    if (res && res.ok && res.type === 'basic') c.put(fallbackKey || req, res.clone());
+    // 화면 열기(navigate) 요청은 원래 요청의 헤더를 옮기지 않고 주소만으로 새로 받는다(설치 프로그램의 한글 이름이 든 헤더 때문에 실패하던 문제)
+    const res = await clean(await withTimeout(fetch(fallbackKey ? req.url : req, { cache: 'no-cache' }), TIMEOUT));
+    await keep(c, fallbackKey || req, res);
     return res;
   } catch (err) {
-    const hit = await c.match(fallbackKey || req, { ignoreSearch: true }); if (hit) return hit;
+    const hit = await c.match(fallbackKey || req, { ignoreSearch: true }); if (hit) return clean(hit);
     throw err;
   }
 }
 async function cacheFirst(req) {
   const c = await caches.open(CACHE); const hit = await c.match(req); if (hit) return hit;
-  const res = await fetch(req); if (res && res.ok && res.type === 'basic') c.put(req, res.clone()); return res;
+  const res = await fetch(req); await keep(c, req, res); return res;
 }
 self.addEventListener('fetch', e => {
   const req = e.request; if (req.method !== 'GET') return;

@@ -37,7 +37,7 @@ async function loadSw({ online = true, files = {} } = {}) {
 
 test('서비스 워커: 인터넷이 되면 최신을 받아 저장하고, 끊기면 저장해 둔 것을 쓰며, /api는 건드리지 않는다', async () => {
   const files = { '/precache.json': ['index.html', 'js/app.js', 'missing-file.js'], '/index.html': 'INDEX', '/js/app.js': 'APP-v1', '/style.css': 'CSS', '/fonts/a.woff2': 'FONT' };
-  const sw = await loadSw({ files }); const events = []; const waits = []; await sw.handlers.install({ waitUntil: p => waits.push(p) }); await Promise.all(waits); assert.ok([...sw.caches.get('ms-shell-v1').keys()].includes('/index.html'), '설치할 때 미리 저장(없는 파일이 있어도 설치는 계속)');
+  const sw = await loadSw({ files }); const events = []; const waits = []; await sw.handlers.install({ waitUntil: p => waits.push(p) }); await Promise.all(waits); assert.ok([...sw.caches.get('ms-shell-v2').keys()].includes('/index.html'), '설치할 때 미리 저장(없는 파일이 있어도 설치는 계속)');
   assert.equal(await sw.fire('/api/state'), 'passthrough', '/api 통과'); assert.equal(await sw.fire('/x', 'cors', 'POST'), 'passthrough', 'POST 통과'); assert.equal(await sw.fire('/sw.js'), 'passthrough');
   assert.equal((await sw.fire('/js/app.js')).body, 'APP-v1', '온라인: 네트워크에서');
   files['/js/app.js'] = 'APP-v2'; assert.equal((await sw.fire('/js/app.js')).body, 'APP-v2', '온라인이면 항상 최신');
@@ -62,4 +62,18 @@ test('오프라인 계정 시작·표시·로그아웃 정리: 코드 연결', (
   for (const k of ['function offlineStart', 'if (e.offline) { const off = offlineStart(); if (off) return off; }', "AUTH.status = 'offline'", 'makeAdapter(usePend ? pend.state : copy.state, copy.state, usePend)', "if (e.offline) { set('offline'", 'AUTH.clearOffline', 'AUTH.mirrorNow', 'makeAdapter(initial, st.state)']) assert.ok(au.includes(k), k);
   for (const k of ['data-offline', 'offline: [\'◌ 오프라인 · 연결되면 저장\'', 'offlineOn() || navigator.onLine === false', 'A.clearOffline(); await accountApi.logout()', 'A.clearOffline(); await accountApi.logoutAll()', '(A.clearOffline(), accountApi.deleteAccount(o.pw))', 'function paintBar', "bar.dataset.kind = off ? 'offline'"]) assert.ok(app.includes(k), k);
   assert.ok(!/makeAdapter\(initial\);/.test(au), '서버 내용(st.state)을 넘기지 않으면 되살린 변경이 올라가지 않는다(MB12.23 오류)');
+});
+
+test('서비스 워커: 넘겨진 응답은 새 응답으로 바꿔 저장하고, 화면 열기는 주소만으로 새로 받는다', async () => {
+  const src = fs.readFileSync(path.join(PUB, 'sw.js'), 'utf8'); const seen = []; const store = new Map(); const handlers = {};
+  class Req { constructor(u) { this.url = new URL(u.url || u, 'https://x.test/').href; this.method = 'GET'; this.mode = 'cors'; } }
+  class Res { constructor(body, o = {}) { Object.assign(this, { body, ok: true, type: 'basic', redirected: false, status: 200, headers: {} }, o); } clone() { return new Res(this.body, { redirected: this.redirected }); } async blob() { return this.body; } }
+  const cache = { async put(k, v) { store.set(new URL(k.url || k, 'https://x.test/').pathname, v); }, async match(k) { return store.get(new URL(k.url || k, 'https://x.test/').pathname); } };
+  const ctx = vm.createContext({ self: { addEventListener: (t, f) => { handlers[t] = f; }, location: { origin: 'https://x.test' }, skipWaiting: async () => {} }, caches: { open: async () => cache }, Request: Req, Response: Res, URL, Promise, setTimeout, clearTimeout,
+    fetch: async r => { seen.push(r); const u = new URL(r.url || r, 'https://x.test/').pathname; if (u === '/precache.json') return { json: async () => ['index.html'] }; return new Res('PAGE', { redirected: u === '/index.html' }); } });
+  vm.runInContext(src, ctx); const waits = []; handlers.install({ waitUntil: p => waits.push(p) }); await Promise.all(waits);
+  assert.equal(store.get('/index.html').redirected, false, '308로 넘겨진 index.html도 그대로 쓸 수 있게 저장');
+  seen.length = 0; let p; handlers.fetch({ request: { url: 'https://x.test/', method: 'GET', mode: 'navigate' }, respondWith: x => { p = x; } }); assert.equal((await p).body, 'PAGE');
+  assert.equal(seen[0], 'https://x.test/', '화면 열기는 요청 객체가 아니라 주소로 받는다');
+  assert.ok(fs.readFileSync(path.join(PUB, '..', 'desktop', 'main.js'), 'utf8').includes('app.userAgentFallback'));
 });
