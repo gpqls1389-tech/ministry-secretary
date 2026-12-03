@@ -23,6 +23,8 @@
  "js/nav.js",
  "js/offline.js",
  "js/order.js",
+ "js/overview-view.js",
+ "js/overview.js",
  "js/pdfimport.js",
  "js/pdfparsers.js",
  "js/pending.js",

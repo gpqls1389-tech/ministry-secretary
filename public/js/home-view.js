@@ -27,6 +27,20 @@ export function makeHome(ctx) {
       return `<div class="svrow"><a class="svinfo" href="#service/${s.id}"><b>${esc(s.title)}</b><small>${[s.time, s.place, s.sermon_title].filter(Boolean).map(esc).join(' · ') || '시간 미정'}</small></a>${deptTag(s.dept_id)}<span class="svcount ${done ? 'done' : ''}">${a.recorded ? `출석 ${a.present}/${Math.max(a.total, a.recorded)}` : `명단 ${a.total}명`}</span><button class="${done ? '' : 'pri'} noprint" data-go="#att/${s.id}">${done ? '출석 현황' : a.recorded ? '출석 이어서' : '출석 체크'}</button></div>`; }).join('');
   }
 
+  // 내가 적은 할 일(부서 홈과 전체 현황이 함께 쓴다)
+  function todoSection() {
+    const t = today();
+    const nowK = kstNow(); const all = store.todos(); const mine = all.filter(x => x.date === t); const past = all.filter(x => x.date < t && !x.done); const openN = mine.filter(x => !x.done).length;
+    const todoRow = (x, old) => `<div class="todo ${x.done ? 'done' : ''}"><label class="tchk"><input type="checkbox" data-todo="${x.id}" ${x.done ? 'checked' : ''} aria-label="${esc(x.title)} 완료"></label><span class="tt sp">${esc(x.title)}</span>${x.time ? `<span class="tag ${!x.done && !old && x.time <= nowK.time ? 'warn' : ''}">${esc(x.time)}</span>` : ''}${old ? `<span class="tag">${md(x.date)}</span><button class="sm" data-act="moveTodo" data-id="${x.id}">오늘로</button>` : ''}<button class="sm ghost noprint" data-act="editTodo" data-id="${x.id}">수정</button><button class="sm ghost noprint iconbtn" data-act="delTodo" data-id="${x.id}" aria-label="${esc(x.title)} 삭제">${IC.close}</button></div>`;
+    const np = notifyPermission();
+    const notif = np === 'granted' ? '바탕화면 알림이 켜져 있어요.' : np === 'denied' ? '바탕화면 알림은 꺼져 있어요(브라우저·앱 설정에서 허용).' : np === 'unsupported' ? '이 환경에서는 화면 팝업으로만 알려요.' : '<button class="sm ghost" data-act="enableNotif">바탕화면 알림 켜기</button>';
+    return `<section class="lst" id="todo-box">${head('내가 적은 할 일', openN)}
+      <form data-todoform class="todoadd noprint"><input name="title" placeholder="할 일을 적고 Enter" maxlength="120" required aria-label="할 일"><input type="time" name="time" aria-label="알림 시간(선택)" title="시간을 정하면 그 시간에 알려 줘요"><button>추가</button></form>
+      ${mine.map(x => todoRow(x, false)).join('') || '<p class="blank">오늘 할 일이 없어요. 위에 적으면 여기에 쌓여요.</p>'}
+      ${past.length ? `<details class="small"><summary>지난 할 일 ${past.length}건 (아직 안 끝남)</summary>${past.map(x => todoRow(x, true)).join('')}</details>` : ''}
+      <p class="help fine noprint">시간을 정한 할 일은 앱이나 사이트를 열어 둔 동안 알려 드려요. ${notif}</p></section>`;
+  }
+
   function home() {
     const H = store.home(did()); const t = today(); const S0 = store.get(); const year = Number(t.slice(0, 4)); const month = Number(t.slice(5, 7)); const ym = t.slice(0, 7);
     const services = store.services(did()); const todays = servicesOn(services, t);
@@ -41,16 +55,7 @@ export function makeHome(ctx) {
     const sched = onDay(t).filter(i => i.type !== 'service').map(i => `<a class="care" href="#${i.type}/${i.id}"><i aria-hidden="true"></i><span><b>${esc(i.title)}</b><small>${[i.time, i.type === 'event' ? '행사' : i.kind || '일정'].filter(Boolean).map(esc).join(' · ')}</small></span></a>`);
     const urg = urgent.map(c => `<a class="care p${c.pri}" href="#${c.go}"><i aria-hidden="true"></i><span><b>${esc(c.title)}</b><small>${esc(c.reason)}${c.detail ? ' · ' + esc(c.detail) : ''}</small></span><em class="tag bad">급함</em></a>`);
 
-    // 내가 적은 할 일
-    const nowK = kstNow(); const all = store.todos(); const mine = all.filter(x => x.date === t); const past = all.filter(x => x.date < t && !x.done); const openN = mine.filter(x => !x.done).length;
-    const todoRow = (x, old) => `<div class="todo ${x.done ? 'done' : ''}"><label class="tchk"><input type="checkbox" data-todo="${x.id}" ${x.done ? 'checked' : ''} aria-label="${esc(x.title)} 완료"></label><span class="tt sp">${esc(x.title)}</span>${x.time ? `<span class="tag ${!x.done && !old && x.time <= nowK.time ? 'warn' : ''}">${esc(x.time)}</span>` : ''}${old ? `<span class="tag">${md(x.date)}</span><button class="sm" data-act="moveTodo" data-id="${x.id}">오늘로</button>` : ''}<button class="sm ghost noprint" data-act="editTodo" data-id="${x.id}">수정</button><button class="sm ghost noprint iconbtn" data-act="delTodo" data-id="${x.id}" aria-label="${esc(x.title)} 삭제">${IC.close}</button></div>`;
-    const np = notifyPermission();
-    const notif = np === 'granted' ? '바탕화면 알림이 켜져 있어요.' : np === 'denied' ? '바탕화면 알림은 꺼져 있어요(브라우저·앱 설정에서 허용).' : np === 'unsupported' ? '이 환경에서는 화면 팝업으로만 알려요.' : '<button class="sm ghost" data-act="enableNotif">바탕화면 알림 켜기</button>';
-    const todoHtml = `<section class="lst" id="todo-box">${head('내가 적은 할 일', openN)}
-      <form data-todoform class="todoadd noprint"><input name="title" placeholder="할 일을 적고 Enter" maxlength="120" required aria-label="할 일"><input type="time" name="time" aria-label="알림 시간(선택)" title="시간을 정하면 그 시간에 알려 줘요"><button>추가</button></form>
-      ${mine.map(x => todoRow(x, false)).join('') || '<p class="blank">오늘 할 일이 없어요. 위에 적으면 여기에 쌓여요.</p>'}
-      ${past.length ? `<details class="small"><summary>지난 할 일 ${past.length}건 (아직 안 끝남)</summary>${past.map(x => todoRow(x, true)).join('')}</details>` : ''}
-      <p class="help fine noprint">시간을 정한 할 일은 앱이나 사이트를 열어 둔 동안 알려 드려요. ${notif}</p></section>`;
+    const todoHtml = todoSection();
 
     // ④ 돌봄·연락
     const careRows = care.map(c => `<button type="button" class="care ${c.over ? 'p1' : ''}" data-act="careOpen" data-id="${c.personId}" data-go-kind="${c.go}" data-dept-id="${c.deptId}"><i aria-hidden="true"></i><span><b>${esc(c.name)}</b><small>${esc(c.reason)}</small></span>${deptTag(c.deptId)}</button>`);
@@ -114,5 +119,5 @@ export function makeHome(ctx) {
       <p class="fine noprint">명단 추가·반 이동·심방 기록은 <a href="#people">인원·출석</a>에서 해요.</p>`);
   }
 
-  return { home, checkin };
+  return { home, checkin, serviceRows, todoSection };
 }
