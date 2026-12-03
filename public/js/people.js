@@ -42,3 +42,17 @@ export const mainPhone = info => (info && (info.phone || info.guardian_phone)) |
 export const maskPhone = v => String(v || '').replace(/(\d{2,3})[- ]?(\d{3,4})[- ]?(\d{4})/, (m, a, b, c) => `${a}-${'*'.repeat(b.length)}-${c}`);
 // 이번 달(또는 주어진 날짜의 달) 생일
 export const birthdayIn = (info, ym) => !!(info && info.birth && info.birth.slice(5, 7) === ym.slice(5, 7));
+
+// 그 해의 생일 날짜(2월 29일생은 평년에 2월 28일)
+export function birthdayDate(birth, year) {
+  const md = String(birth || '').slice(5, 10); if (!/^\d\d-\d\d$/.test(md)) return '';
+  const leap = (year % 4 === 0 && year % 100 !== 0) || year % 400 === 0;
+  return `${year}-${md === '02-29' && !leap ? '02-28' : md}`;
+}
+// 명단 파일에 적힌 생일(2018-3-5, 2018.03.05, 2018/3/5, 20180305) → YYYY-MM-DD. 빈 칸은 '', 알 수 없으면 null
+export function parseBirth(text) {
+  const s = String(text || '').trim().replace(/\.$/, ''); if (!s) return '';
+  const m = /^(\d{4})\s*[-./]\s*(\d{1,2})\s*[-./]\s*(\d{1,2})$/.exec(s) || /^(\d{4})(\d\d)(\d\d)$/.exec(s); if (!m) return null;
+  const v = `${m[1]}-${m[2].padStart(2, '0')}-${m[3].padStart(2, '0')}`; const d = new Date(v + 'T00:00:00Z');
+  return !Number.isNaN(d.getTime()) && d.toISOString().slice(0, 10) === v && Number(m[1]) >= 1900 ? v : null;
+}
