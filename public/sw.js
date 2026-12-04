@@ -45,6 +45,7 @@ self.addEventListener('fetch', e => {
   const url = new URL(req.url); if (url.origin !== self.location.origin) return;
   if (url.pathname.startsWith('/api/')) return; // 서버 호출은 그대로 통과
   if (url.pathname === '/sw.js' || url.pathname === '/precache.json') return;
+  if (url.pathname.startsWith('/privacy')) return; // 방침 같은 따로 있는 문서는 앱 화면 저장본을 덮어쓰지 않게 그대로 통과
   if (url.pathname.startsWith('/fonts/') || url.pathname.startsWith('/vendor/')) { e.respondWith(cacheFirst(e, req)); return; }
   if (req.mode === 'navigate') { e.respondWith(networkFirst(e, req, new Request('index.html'))); return; } // 어느 주소로 열어도 같은 앱 화면
   e.respondWith(networkFirst(e, req));

@@ -6,6 +6,8 @@
  "js/app.js",
  "js/attsearch.js",
  "js/auth.js",
+ "js/church-view.js",
+ "js/churchshare.js",
  "js/community.js",
  "js/csv.js",
  "js/curriculum.js",
