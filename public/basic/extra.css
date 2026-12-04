@@ -1,0 +1,17 @@
+a[href="#community"],
+a[href^="#community/"],
+[data-go="#community"],
+[data-go^="#community/"],
+a[href="#post"],
+a[href^="#post/"],
+[data-go="#post"],
+[data-go^="#post/"],
+a[href="#dm"],
+a[href^="#dm/"],
+[data-go="#dm"],
+[data-go^="#dm/"],
+a[href="#chat"],
+a[href^="#chat/"],
+[data-go="#chat"],
+[data-go^="#chat/"] { display:none !important; }
+#licbox .box.pad, #stbox.box.pad { padding:14px 16px; margin-bottom:20px; }

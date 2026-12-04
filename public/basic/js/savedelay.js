@@ -1,0 +1,1 @@
+export const SAVE_DELAY=5e3;export const SAVE_MAX_WAIT=3e4;export const nextDelay=(e,t,o=5e3,n=3e4)=>Math.max(0,Math.min(o,t+n-e));
