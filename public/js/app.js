@@ -36,8 +36,8 @@ import { makeHome } from './home-view.js';
 import { NAV_GROUPS, NAV_LABEL, NAV_ICON, TABS, baseOf, tabOf } from './nav.js';
 import { saveLabel, isBusy } from './savestate.js';
 import { attendanceSummary } from './dashboard.js';
-import { signupSection, paintSignups } from './signup-admin.js';
-import { initAuth, accountApi, openLoginPreview, receiptApi, imageApi, desktopCred, deviceLabel, communityApi, churchApi } from './auth.js';
+import { consoleView } from './console-admin.js';
+import { initAuth, accountApi, openLoginPreview, openInstallGuide, receiptApi, imageApi, desktopCred, deviceLabel, communityApi, churchApi } from './auth.js';
 import { makeChurch } from './church-view.js';
 import { makeCommunity } from './community.js';
 import { HANDOVER_STEPS, HANDOVER_FIELDS, HANDOVER_META, HANDOVER_MAX } from './handover.js';
@@ -151,7 +151,7 @@ function paintAcct() {
   if (GUEST) { el.innerHTML = '<div class="acct-box"><div class="acct-u">게스트</div><button class="sm" style="margin-top:6px" data-act="guestLogin">로그인하기</button></div>'; return; }
   if (A.reason === 'file') { el.innerHTML = `<div class="acct-box"><div class="acct-u" title="${esc(A.filePath || '')}">이 컴퓨터에 저장</div><button class="sm" style="margin-top:6px" data-go="#settings">저장 방식</button></div>`; return; }
   if (A.mode !== 'account') { el.innerHTML = `<div class="acct-l mute small">이 브라우저에만 저장됨${A.reason === 'not-configured' ? '<br>로그인 서버 설정 전' : ''}</div>`; return; }
-  el.innerHTML = `<div class="acct-box row"><div class="acct-u sp" title="${esc(A.user.email)}">${esc(A.user.name || A.user.email)}</div><button class="sm" data-act="logout">로그아웃</button></div>${A.admin && A.pending ? `<button class="sm pri" style="margin-top:6px;width:100%" data-go="#settings">가입 신청 ${A.pending}건</button>` : ''}`;
+  el.innerHTML = `<div class="acct-box row"><div class="acct-u sp" title="${esc(A.user.email)}">${esc(A.user.name || A.user.email)}</div><button class="sm" data-act="logout">로그아웃</button></div>${A.admin && A.pending ? `<button class="sm pri" style="margin-top:6px;width:100%" data-go="#console/1">가입 신청 ${A.pending}건</button>` : ''}`;
 }
 A.onStatus = (s, m) => { paintSave(); if (s === 'offline' || s === 'saved' || s === 'failed') paintBar(); if (s === 'failed' && m) toast(m, true); };
 A.onConflict = serverVersion => {
@@ -214,6 +214,7 @@ function paintNav(base) {
   const group = ([label, keys]) => `<div class="navgroup" role="group" aria-label="${label}"><p class="navh" aria-hidden="true">${label}</p>${keys.filter(k => !(GUEST && (k === 'community' || k === 'church'))).map(item).join('')}</div>`;
   const old = $('#nav .navscroll'); const top = old ? old.scrollTop : 0;
   $('#nav').innerHTML = `<div class="navscroll">${NAV_GROUPS.slice(0, -1).map(group).join('')}</div><div class="navfixed">${group(NAV_GROUPS[NAV_GROUPS.length - 1])}</div>`;
+  if (A.mode === 'account' && A.admin) $('#nav .navfixed .navgroup').insertAdjacentHTML('beforeend', `<a data-go="#console" class="${base === 'console' ? 'on' : ''}"${base === 'console' ? ' aria-current="page"' : ''}><span class="ico">${IC.admin}</span>관리자</a>`);
   $('#nav .navscroll').scrollTop = top;
 }
 let lastRoute = '';
@@ -236,12 +237,12 @@ function render() {
   document.body.dataset.theme = UI.dept === 'all' ? 'all' : (Object.hasOwn(DEPT_KINDS, dk(did())) ? dk(did()) : 'all'); // 아동부 노랑 · 중고등부 빨강 · 청년부 파랑 · 전체 초록
   paintBar();
   paintSave();
-  overview(); const V = { checkin: vCheckin, home: vHome, allwork: vAllWork, weekrep: vWeekRep, dups: vDups, search: vSearch, plan: vPlan, events: vEvents, event: vEvent, services: vServices, service: vService, worship: vWorship, att: vAtt, sermon: vSermon, shelf: vShelf, schedule: vSchedule, assets: vAssets, asset: vAsset, admin: vAdmin, doc: vDoc, report: vReport, annual: vAnnual, ministry: vMinistry, curricula: vCurricula, curriculum: vCurriculum, resources: vResources, guides: vGuides, season: vSeason, people: vPeople, money: vMoney, settings: vSettings, handover: vHandover, brief: vBrief, church: vChurch, cshare: vShare, cpost: vNews, community: vCommunity, post: vPost, dm: vDm, chat: vChat, 'login-preview': vLoginPreview }[view] || vHome;
+  overview(); const V = { checkin: vCheckin, home: vHome, allwork: vAllWork, weekrep: vWeekRep, dups: vDups, search: vSearch, plan: vPlan, events: vEvents, event: vEvent, services: vServices, service: vService, worship: vWorship, att: vAtt, sermon: vSermon, shelf: vShelf, schedule: vSchedule, assets: vAssets, asset: vAsset, admin: vAdmin, console: vConsole, doc: vDoc, report: vReport, annual: vAnnual, ministry: vMinistry, curricula: vCurricula, curriculum: vCurriculum, resources: vResources, guides: vGuides, season: vSeason, people: vPeople, money: vMoney, settings: vSettings, handover: vHandover, brief: vBrief, church: vChurch, cshare: vShare, cpost: vNews, community: vCommunity, post: vPost, dm: vDm, chat: vChat, 'login-preview': vLoginPreview }[view] || vHome;
   document.body.dataset.view = V[view] ? view : 'home'; // 화면별 모양(홈은 달력 중심)
   $('#main').innerHTML = ''; $('#main').classList.toggle('attmode', view === 'att');
-  try { V(id ? Number(id) : null); addRelated(view, id ? Number(id) : null); } catch (e) { console.error(e); screenError(); } // 한 화면의 오류가 빈 화면이 되지 않게
+  try { V(id ? Number(id) : null); addRelated(view, id ? Number(id) : null); paintNotice(view); } catch (e) { console.error(e); screenError(); } // 한 화면의 오류가 빈 화면이 되지 않게
   document.body.classList.remove('nav-open');
-  $('#crumb').textContent = (view === 'att' || view === 'checkin' ? '출석 체크' : NAV_LABEL[base] || NAV_LABEL.home) + (UI.dept === 'all' ? '' : ' · ' + (store.dept(did()) || {}).name);
+  $('#crumb').textContent = (view === 'console' ? '관리자' : view === 'att' || view === 'checkin' ? '출석 체크' : NAV_LABEL[base] || NAV_LABEL.home) + (UI.dept === 'all' ? '' : ' · ' + (store.dept(did()) || {}).name);
   restore(); a11yPass();
   if (moved) { const m = $('#main'); m.classList.remove('enter'); void m.offsetWidth; m.classList.add('enter'); }
 }
@@ -983,13 +984,21 @@ function changelogHtml() {
   return [...new Set(CHANGELOG.map(x => major(x.v)))].map(k => { const all = CHANGELOG.filter(x => major(x.v) === k); const base = all.find(x => x.v === k) || all[all.length - 1]; const minor = all.filter(x => x !== base);
     return `<section class="vgroup"><div class="row"><b>${esc(k)}</b> <span class="mute small">${esc(base.date)}</span>${major(VERSION) === k ? ' <span class="tag ok">현재</span>' : ''}</div>${list(base)}${minor.length ? `<details class="vmore"><summary>자세히 보기 (소수점 버전 ${minor.length}개)</summary>${minor.map(x => `<details><summary><b>${esc(x.v)}</b> <span class="mute small">${esc(x.date)}</span>${x.v === VERSION ? ' <span class="tag ok">현재</span>' : ''}</summary>${list(x)}</details>`).join('')}</details>` : ''}</section>`; }).join('');
 }
+function vConsole(tab) {
+  consoleView({ A, api: accountApi, page, esc, ask, toast, modal, root: () => $('#main'), onCount: n => { A.pending = n; paintAcct(); } }, tab || 0);
+}
+// 관리자가 올린 공지: 홈 화면 위에 보이고, 닫으면 새 공지가 올라올 때까지 다시 보이지 않는다
+function paintNotice(view) {
+  if (view !== 'home' || !A.notice || lsGet('ms:notice') === String(A.notice.at)) return;
+  $('#main').insertAdjacentHTML('afterbegin', `<div class="callout noprint" id="notice"><span class="ci">${IC.alert}</span><div class="sp"><b>공지</b><br><span style="white-space:pre-wrap">${esc(A.notice.text)}</span></div><button class="sm" data-act="noticeHide">닫기</button></div>`);
+}
 function vSettings() {
   setTimeout(paintStorage, 0);
   const S = store.get(); const acct = A.mode === 'account';
-  if (acct && A.admin) setTimeout(() => paintSignups(accountApi, { esc, ask, toast, onCount: n => { A.pending = n; paintAcct(); } }), 0); const ds = store.daysSinceExport();
+  const ds = store.daysSinceExport();
   const where = acct ? `<b>${esc(A.user.email)}</b> 계정의 서버 저장소에 저장됩니다. 같은 사이트를 써도 계정마다 데이터가 따로이고, 다른 기기에서 같은 계정으로 로그인하면 같은 데이터를 볼 수 있어요.` : `<b>이 브라우저(이 기기)</b>에만 저장되며 서버로 전송되지 않습니다. 다른 기기와 자동으로 공유되지 않으므로 아래 ‘내보내기’로 백업하세요.${A.reason === 'not-configured' ? ' (로그인 서버가 아직 연결되지 않았어요. README의 ‘로그인 켜기’를 따라 하면 사용자별 로그인이 켜져요.)' : ''}`;
   page('⚙️', '설정', '데이터 관리와 배포 정보', `
-  ${acct && A.admin ? signupSection() : ''}
+  ${acct && A.admin ? `<h2 style="margin-top:0">관리자</h2><div class="card"><div class="row"><div class="sp">인원·서버 사용량, 가입 승인, 회원 관리, 공지${A.pending ? ` · <b>가입 신청 ${A.pending}건</b>` : ''}</div><button class="pri" data-go="#console">관리자 화면 열기</button></div></div>` : ''}
   ${acct ? `<h2${A.admin ? '' : ' style="margin-top:0"'}>내 계정</h2><div class="card"><div class="row"><div class="sp"><b>${esc(A.user.name || A.user.email)}</b><br><span class="mute small">${esc(A.user.email)}</span></div><button data-act="logout">로그아웃</button><button data-act="changePw">비밀번호 변경</button><button data-act="history">이전 저장본으로 되돌리기</button><button data-act="logoutAll">모든 기기에서 로그아웃</button><button class="dng" data-act="deleteAcct">계정 삭제</button></div><p class="mute small" style="margin:10px 0 0">가입 방식: ${A.signup ? '신청 후 관리자 승인' : '<span class="tag ok">새 신청 닫힘</span>'}<br>저장 상태: ${esc(saveInfo().title || saveInfo().text)} · 계정을 삭제하면 서버의 내 데이터가 모두 지워져요(되돌릴 수 없음). 삭제 전에 ‘내보내기’로 백업하세요.</p></div>` : ''}
   ${acct ? offlineCard() : ''}
   ${acct ? `<h2>간편 로그인·로그인 정보 저장</h2><div class="box pad" id="pinbox"><p class="mute small">확인 중…</p></div>` : ''}
@@ -1011,7 +1020,7 @@ function vSettings() {
     <label class="f">품질<select id="imgq"><option value="medium">보통</option><option value="low">빠르게(낮은 품질)</option></select></label>
     <div class="row"><button class="pri" id="imggo">그림 만들기</button><span class="mute small" id="imgleft"></span></div></div><div id="imgresult" style="margin-top:12px"></div></div>` : ''}
   <h2>앱으로 설치 (컴퓨터·휴대폰)</h2><div class="callout"><span class="ci">${IC.alert}</span><div class="sp">${isStandalone() ? '지금 <b>설치된 앱</b>으로 실행 중이에요.' : '이 사이트를 <b>앱처럼 설치</b>하면 바탕화면·작업 표시줄에서 바로 열 수 있어요.'} 설치한 앱은 열 때마다 <b>최신 버전</b>(지금 ${esc(VERSION)})을 불러와서 <b>자동으로 업그레이드</b>돼요. ${acct ? '로그인한 계정의 데이터는 서버에 있어서 앱에서도 <b>그대로 이어져요</b>.' : '지금은 데이터가 이 브라우저에만 저장돼요. 설치 전에 아래 ‘내보내기’로 백업하세요.'}</div></div>
-  <div class="row" style="margin:12px 0">${!isStandalone() && canPromptInstall() ? '<button class="pri" data-act="installApp">앱으로 설치</button>' : ''}<button data-act="checkUpdate">새 버전 확인</button></div>
+  <div class="row" style="margin:12px 0">${!isStandalone() && canPromptInstall() ? '<button class="pri" data-act="installApp">앱으로 설치</button>' : ''}<button data-act="iosGuide">아이폰·아이패드 설치법</button><button data-act="checkUpdate">새 버전 확인</button></div>
   ${(() => { const dv = desktopVersion(); if (dv) { const old = cmpSemver(dv, DESKTOP.version) < 0; return `<div class="callout ${old ? 'warn' : ''}"><span class="ci">${IC.alert}</span><div class="sp">지금 <b>데스크톱 프로그램 ${esc(dv)}</b>로 실행 중이에요(화면과 기능은 사이트 ${esc(VERSION)}).${old ? ` 새 설치 파일 <b>${esc(DESKTOP.version)}</b>이 있어요. <a href="${esc(/Macintosh/.test(navigator.userAgent) ? DESKTOP.macDownload : DESKTOP.download)}" target="_blank" rel="noopener noreferrer">다운로드</a>` : ' 프로그램 파일도 최신이에요.'}</div></div>`; }
     return `<h3 style="margin:16px 0 6px">컴퓨터 프로그램 내려받기</h3><p class="help small" style="margin:0 0 8px">프로그램은 사이트를 앱 창으로 여는 것이라, <b>사이트 버전(${esc(VERSION)})이 올라가면 열 때마다 자동으로 새 버전</b>이 돼요. 데이터는 로그인한 계정에 그대로 이어져요.</p><div class="dlgrid"><section class="dlbox" data-os="win"><h4>Windows</h4><p class="small mute">Windows 10·11 (64비트)</p><a class="btnlike pri" href="${esc(DESKTOP.download)}" target="_blank" rel="noopener noreferrer">Windows 설치 파일 받기 (${esc(DESKTOP.file)})</a><div class="callout warn"><span class="ci">${IC.alert}</span><div class="sp"><b>코드 서명이 없는 파일이에요.</b> Windows가 ‘알 수 없는 게시자’ 경고를 띄우면 ‘추가 정보 → 실행’을 누르세요. <b>스마트 앱 컨트롤이 켜진 PC에서는 실행이 막힐 수 있어요.</b> 그럴 때는 위의 ‘앱으로 설치’(브라우저 설치)를 쓰세요. 출처가 의심되면 받은 파일의 SHA-256 해시를 릴리스 페이지의 값과 비교하세요.</div></div></section><section class="dlbox" data-os="mac"><h4>Mac</h4><p class="small mute">Intel · Apple 실리콘 겸용</p><a class="btnlike pri" href="${esc(DESKTOP.macDownload)}" target="_blank" rel="noopener noreferrer">Mac 설치 파일 받기 (${esc(DESKTOP.macFile)})</a><div class="callout warn"><div class="sp"><b>Apple의 확인(공증)을 받지 않은 파일이에요.</b> 파일을 열어 ‘포네’를 응용 프로그램 폴더로 옮긴 뒤 실행하세요. 처음에 차단되면 <b>시스템 설정 → 개인정보 보호 및 보안 → ‘그래도 열기’</b>를 누르세요. 이 페이지의 주소에서 받은 파일일 때만 여세요.</div></div></section></div><p class="small"><a href="${esc(DESKTOP.page)}" target="_blank" rel="noopener noreferrer">릴리스 페이지·해시값</a> · 설치 프로그램 ${esc(DESKTOP.version)}</p>`; })()}
   <details class="small"><summary>설치 방법과 알아 둘 점</summary><ul><li><b>컴퓨터(Chrome·Edge)</b>: 주소창 오른쪽의 설치 아이콘, 또는 브라우저 메뉴에서 ‘앱으로 설치’(이름은 버전에 따라 조금 달라요)를 고르세요. 위의 ‘앱으로 설치’ 버튼이 보이면 그 버튼으로도 설치돼요.</li><li><b>Mac Safari</b>: 파일 메뉴 → ‘Dock에 추가’. <b>휴대폰</b>: 브라우저 메뉴의 ‘홈 화면에 추가’.</li><li>설치 버튼이 안 보이면 이미 설치했거나 이 브라우저가 지원하지 않는 경우예요. 그래도 사이트 주소로 그대로 쓸 수 있어요.</li><li>설치한 앱도 <b>인터넷 연결이 필요</b>해요(오프라인에서는 열리지 않아요).</li><li>설치한 앱에서 로그인 상태나 로컬 데이터가 브라우저와 따로 보이면, 설정의 ‘내보내기’·‘가져오기’로 옮기세요.</li><li>지우려면 앱 창의 메뉴(또는 운영체제의 앱 목록)에서 제거하세요. 로그인한 데이터는 지워지지 않아요.</li></ul></details>
@@ -1579,6 +1588,8 @@ const ACT = {
   delTodo: d => { guard(() => store.deleteTodo(Number(d.id))); render(); },
   moveTodo: d => { guard(() => store.moveTodoToToday(Number(d.id)), '오늘로 옮겼어요.'); render(); },
   enableNotif: async () => { const r = await askNotifyPermission(); toast(r === 'granted' ? '바탕화면 알림을 켰어요.' : '알림을 켜지 않았어요. 화면 팝업으로는 계속 알려요.'); render(); },
+  iosGuide: () => openInstallGuide(document.body),
+  noticeHide: () => { lsSet('ms:notice', String(A.notice?.at || '')); $('#notice')?.remove(); },
   installApp: async () => { const r = await promptInstall(); if (r === 'accepted') toast('설치했어요. 바탕화면·시작 메뉴에서 ‘포네’를 열어 보세요.'); else if (r === 'unavailable') toast('이 브라우저에서는 설치 버튼을 쓸 수 없어요. 아래 설치 방법을 보세요.', true); render(); },
   reloadApp: () => location.reload(),
   checkUpdate: async () => { const v = await fetchLatestVersion(); if (!v) { toast('새 버전을 확인하지 못했어요. 인터넷 연결을 확인하세요.', true); return; } if (v !== VERSION) showUpdateBar(v); else toast(`최신 버전이에요 (${VERSION}).`); },

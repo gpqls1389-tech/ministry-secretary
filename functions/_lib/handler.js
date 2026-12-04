@@ -2,6 +2,7 @@
 import { validateState } from '../../public/js/store.js';
 import { handleCommunity, communityPurge, isCommunityAdmin } from './community.js';
 import { ensureSignup, userCount, pendingCount, signupOpen, requestSignup, listSignups, approveSignup, rejectSignup } from './signup.js';
+import { handleConsole, isSuspended, currentNotice, adminLog } from './console.js';
 import { handleChurch, churchPurge } from './church.js';
 import { IMAGE_KINDS, IMAGE_SIZES, IMAGE_QUALITIES, PROMPT_MIN, PROMPT_MAX, imageConfig, emailAllowed, callOpenAI, rateKeys, DAY_MS } from './imagegen.js';
 
@@ -65,6 +66,7 @@ async function currentUser(db, request, secure, now) {
   return db.prepare('SELECT u.id, u.email, u.name FROM sessions s JOIN users u ON u.id=s.user_id WHERE s.token_hash=? AND s.expires_at>?').bind(await sha256Hex(t), now).first();
 }
 
+async function blockSuspended(db, env, u) { if ((await isSuspended(db, u.id)) && !(await isCommunityAdmin(db, env, u))) throw new HttpError(403, '이용이 정지된 계정이에요. 관리자에게 문의해 주세요.', { code: 'suspended' }); }
 const emailOk = e => typeof e === 'string' && e.length <= 254 && /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(e);
 function pwCheck(p, email = '') {
   if (typeof p !== 'string' || p.length < 10) throw new HttpError(400, '비밀번호는 10자 이상이어야 합니다.'); if (p.length > 128) throw new HttpError(400, '비밀번호는 128자 이하여야 합니다.');
@@ -161,7 +163,7 @@ export async function handle(request, env, now = Date.now()) {
       const base = { ok: true, configured: true, signup: signupOpen(env), quick: dev ? { email: maskEmail(dev.email) } : null };
       if (!user) return json({ ...base, bootstrap: inviteReady(env) && (await userCount(db)) === 0, user: null }); // 계정이 하나도 없을 때만 초대 코드로 첫 계정
       const admin = await isCommunityAdmin(db, env, user); let pending = 0; if (admin) { await ensureSignup(db, now); pending = await pendingCount(db); }
-      return json({ ...base, admin, pending, user: { email: user.email, name: user.name } });
+      return json({ ...base, admin, pending, notice: await currentNotice(db), user: { email: user.email, name: user.name } });
     }
 
     if (path === '/api/pin/login' && method === 'POST') {
@@ -174,6 +176,7 @@ export async function handle(request, env, now = Date.now()) {
         if (left <= 0) { await db.prepare('DELETE FROM devices WHERE id=?').bind(dev.id).run(); return json({ ok: false, error: `번호를 ${PIN_FAILS}번 틀려 이 기기의 간편 로그인을 해제했어요. 비밀번호로 로그인한 뒤 설정에서 다시 만드세요.`, code: 'no-device' }, 401, { 'Set-Cookie': setDeviceCookie(secure, '', 0) }); }
         await db.prepare('UPDATE devices SET fails=fails+1 WHERE id=?').bind(dev.id).run(); throw new HttpError(401, `번호가 맞지 않아요. ${left}번 더 틀리면 간편 로그인이 해제돼요.`);
       }
+      await blockSuspended(db, env, { id: dev.user_id, email: dev.email });
       await db.prepare('UPDATE devices SET fails=0, last_used=?, expires_at=? WHERE id=?').bind(now, now + DEVICE_MS, dev.id).run();
       const token = await newSession(db, dev.user_id, now);
       return json({ ok: true, user: { email: dev.email, name: dev.name } }, 200, { 'Set-Cookie': setCookie(secure, token, SESSION_MS / 1000) });
@@ -212,6 +215,7 @@ export async function handle(request, env, now = Date.now()) {
       const ok = await verifyPassword(String(b.password || ''), u ? u.pw_hash : wait ? wait.pw_hash : DUMMY); // 없는 계정도 같은 계산을 해서 응답 시간 차이를 줄임
       if (wait && ok) throw new HttpError(403, '아직 승인 전이에요. 관리자가 승인하면 로그인할 수 있어요.', { code: 'pending' }); // 비밀번호까지 맞은 신청자에게만 알려 준다
       if (!u || !ok) { await fail(db, `le:${email}`, now); await fail(db, `li:${ip}`, now); throw new HttpError(401, '이메일 또는 비밀번호가 맞지 않습니다.'); }
+      await blockSuspended(db, env, u); // 비밀번호까지 맞은 본인에게만 알려 준다
       await clear(db, `le:${email}`); const token = await newSession(db, u.id, now);
       return json({ ok: true, user: { email: u.email, name: u.name } }, 200, { 'Set-Cookie': setCookie(secure, token, SESSION_MS / 1000) });
     }
@@ -258,9 +262,11 @@ export async function handle(request, env, now = Date.now()) {
       const m = method === 'POST' && /^\/api\/admin\/signups\/(approve|reject)$/.exec(path);
       if (m) {
         const id = Number((await body(request)).id); if (!Number.isSafeInteger(id) || id < 1) throw new HttpError(400, '신청을 골라 주세요.');
-        if (m[1] === 'approve') return json({ ok: true, ...(await approveSignup(db, env, id, now, HttpError)) });
-        await rejectSignup(db, id, now, HttpError); return json({ ok: true });
+        if (m[1] === 'approve') { const r = await approveSignup(db, env, id, now, HttpError); await adminLog(db, now, user.email, '가입 승인', r.email); return json({ ok: true, ...r }); }
+        await ensureSignup(db, now); const who = await db.prepare('SELECT email FROM signup_requests WHERE id=?').bind(id).first();
+        await rejectSignup(db, id, now, HttpError); await adminLog(db, now, user.email, '가입 거절', who?.email || ''); return json({ ok: true });
       }
+      const res = await handleConsole({ db, env, user, request, path, method, now, body, json, HttpError, limited, fail, hashPassword, verifyPassword, dropDevices }); if (res) return res;
       throw new HttpError(404, '찾을 수 없습니다.');
     }
     // ---- 커뮤니티(게시판): 로그인한 계정끼리 글·댓글·좋아요 ----

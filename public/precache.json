@@ -9,6 +9,7 @@
  "js/church-view.js",
  "js/churchshare.js",
  "js/community.js",
+ "js/console-admin.js",
  "js/csv.js",
  "js/curriculum.js",
  "js/dashboard.js",
