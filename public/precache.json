@@ -47,6 +47,7 @@
  "js/sermon-guides.js",
  "js/sermon-view.js",
  "js/sermon.js",
+ "js/signup-admin.js",
  "js/splash.js",
  "js/store.js",
  "js/templates.js",

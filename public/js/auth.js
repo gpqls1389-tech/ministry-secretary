@@ -18,6 +18,9 @@ async function req(method, path, body) {
 export const accountApi = {
   logout: async () => { try { await req('POST', '/api/logout', {}); } finally { /* 쿠키는 서버가 지움 */ } },
   logoutAll: () => req('POST', '/api/logout-all', {}),
+  signups: () => req('GET', '/api/admin/signups'),
+  signupApprove: id => req('POST', '/api/admin/signups/approve', { id }),
+  signupReject: id => req('POST', '/api/admin/signups/reject', { id }),
   changePassword: (current, next) => req('POST', '/api/password', { current, next }),
   deleteAccount: password => req('POST', '/api/delete-account', { password }),
   pinStatus: () => req('GET', '/api/pin'),
@@ -170,13 +173,13 @@ function makeAdapter(initial, serverStr = initial, startDirty = false) {
 // 로고(로고/phone-logo-stacked.svg): 조각마다 class를 붙여 하나씩 나타나게 한다
 const LOGO = `<svg class="auth-logo" viewBox="0 0 1000 1100" role="img" aria-label="PHŌNĒ 포네"><g transform="translate(-141 -60)"><g fill="#43512E"><path class="lp lp1" d="M365 410 Q365 388 380 376 L482 293 V523 L571 577 V692 Q471 666 379 599 Q365 588 365 566Z"/><path class="lp lp2" d="M571 336 Q571 317 586 302 L785 147 Q807 130 827 143 L899 193 Q918 206 918 229 V480 Q918 501 901 515 L810 582 V339 Q810 327 799 320 L690 260 V792 L571 893Z"/><path class="lp lp3" fill="#303B23" d="M379 599 L482 523 L571 577 V692 Q474 665 379 599Z M690 582 H810 L690 680Z"/></g></g><g transform="translate(95 890)"><g fill="#43512E" fill-rule="evenodd"><path class="lp lp4" d="M0 20H51Q100 20 100 60Q100 100 51 100H24V146H0Z M24 40V80H49Q76 80 76 60Q76 40 49 40Z"/><path class="lp lp5" d="M168 20H192V70H256V20H280V146H256V91H192V146H168Z"/><path class="lp lp6" d="M459 83A67 67 0 1 1 325 83A67 67 0 1 1 459 83Z M435 83A43 47 0 1 0 349 83A43 47 0 1 0 435 83Z M357 0H427V14H357Z"/><path class="lp lp7" d="M528 20H551L619 106V20H642V146H620L551 57V146H528Z"/><path class="lp lp8" d="M718 20H810V41H742V70H801V91H742V125H810V146H718Z M730 0H798V14H730Z"/></g></g></svg>`;
 // 로그인·가입 화면(왼쪽 소개 + 오른쪽 입력). preview=true면 서버 없이 모양만 보여 준다(설정 → 로그인 화면 미리보기).
-function showLogin(signupOpen, { preview = false, quick = null } = {}) {
+function showLogin(signupOpen, { preview = false, quick = null, bootstrap = false } = {}) {
   document.body.dataset.theme = 'all'; // 로그인 화면은 항상 기본(진한 초록) 색
   return new Promise(resolve => {
     try { localStorage.removeItem('ms:splash'); } catch { /* */ } // 로그인이 필요한 상태: 다음에도 로딩 화면 없이 로그인 화면부터
     document.getElementById('splash')?.remove(); // 로그인이 필요하면 시작(로딩) 화면은 바로 걷는다(로그인 화면에 같은 등장 효과가 있다)
     document.getElementById('auth')?.remove();
-    const el = document.createElement('div'); el.id = 'auth'; document.body.appendChild(el); let tab = quick ? 'quick' : 'login'; const cred = desktopCred();
+    const el = document.createElement('div'); el.id = 'auth'; document.body.appendChild(el); let tab = quick ? 'quick' : 'login'; const cred = desktopCred(); let note = '';
     let intro = true; // 로고 등장 효과는 화면을 처음 열 때만(탭을 바꿀 때는 다시 재생하지 않는다)
     const draw = (err = '') => {
       el.innerHTML = `<div class="auth-wrap">
@@ -187,17 +190,18 @@ function showLogin(signupOpen, { preview = false, quick = null } = {}) {
         <section class="auth-pane">
           ${preview ? '<div class="auth-preview"><span>👀 미리보기 화면이에요. 실제 로그인은 되지 않아요.</span><span class="sp"></span><button class="sm" id="pv-close" type="button">닫기</button></div>' : ''}
           <div class="auth-card">
-            <h2>${tab === 'register' ? '계정 만들기' : '다시 만나서 반가워요'}</h2><p class="sub2">${tab === 'quick' ? `<b>${esc(quick.email)}</b> · 이 기기에 설정한 번호 6자리를 입력하세요.` : tab === 'login' ? '이메일과 비밀번호로 로그인하세요.' : '관리자에게 받은 초대 코드가 필요해요.'}</p>
-            <div class="tabs" style="margin:0 0 16px">${quick ? `<a data-t="quick" class="${tab === 'quick' ? 'on' : ''}">간편 로그인</a>` : ''}<a data-t="login" class="${tab === 'login' ? 'on' : ''}">${quick ? '비밀번호' : '로그인'}</a><a data-t="register" class="${tab === 'register' ? 'on' : ''}">가입</a></div>
+            <h2>${tab === 'register' ? (bootstrap ? '첫 관리자 계정 만들기' : '가입 신청') : '다시 만나서 반가워요'}</h2><p class="sub2">${tab === 'quick' ? `<b>${esc(quick.email)}</b> · 이 기기에 설정한 번호 6자리를 입력하세요.` : tab === 'login' ? '이메일과 비밀번호로 로그인하세요.' : bootstrap ? '아직 계정이 없어요. 초대 코드로 관리자 계정을 만드세요.' : '신청하면 관리자가 확인한 뒤 승인해요.'}</p>
+            <div class="tabs" style="margin:0 0 16px">${quick ? `<a data-t="quick" class="${tab === 'quick' ? 'on' : ''}">간편 로그인</a>` : ''}<a data-t="login" class="${tab === 'login' ? 'on' : ''}">${quick ? '비밀번호' : '로그인'}</a><a data-t="register" class="${tab === 'register' ? 'on' : ''}">${bootstrap ? '가입' : '가입 신청'}</a></div>
+            ${note ? `<div class="callout" role="status" style="margin:0 0 14px"><div class="sp small">${esc(note)}</div></div>` : ''}
             ${tab === 'quick' ? `<form autocomplete="off" class="quickf"><label class="f">간편 로그인 번호<input name="pin" type="password" inputmode="numeric" pattern="[0-9]{6}" maxlength="6" autocomplete="off" class="pinbox" required aria-describedby="pinhelp"></label><p id="pinhelp" class="small" style="color:var(--mute);margin:-4px 0 10px">번호는 이 기기에서만 쓸 수 있어요. 5번 틀리면 해제되고 비밀번호로 로그인해야 해요.</p><div class="err" role="alert">${esc(err)}</div><button class="pri">로그인</button><p class="small" style="margin-top:12px"><a href="#" id="pinforget">이 기기에서 간편 로그인 지우기</a></p></form>` : `<form autocomplete="on">
               <label class="f">이메일<input name="email" type="email" autocomplete="username" required></label>
-              ${tab === 'register' ? '<label class="f">이름 (선택)<input name="name" autocomplete="name" maxlength="40"></label>' : ''}
+              ${tab === 'register' ? `<label class="f">이름${bootstrap ? ' (선택)' : ''}<input name="name" autocomplete="name" maxlength="40"${bootstrap ? '' : ' required'}></label>${bootstrap ? '' : '<label class="f">교회·부서 (선택)<input name="org" maxlength="60" placeholder="예: 새빛교회 초등부"><span class="hint">관리자가 누구인지 알아볼 수 있게 적어 주세요.</span></label>'}` : ''}
               <label class="f">비밀번호${tab === 'register' ? ' (10자 이상)' : ''}<input name="password" type="password" autocomplete="${tab === 'login' ? 'current-password' : 'new-password'}" minlength="${tab === 'register' ? 10 : 1}" required></label>
               <label class="small" style="display:flex;gap:6px;align-items:center;margin:-4px 0 10px;color:var(--mute)"><input type="checkbox" id="showpw"> 비밀번호 보기</label>
               ${tab === 'login' ? `<label class="small" style="display:flex;gap:6px;align-items:center;margin:-4px 0 10px;color:var(--mute)"><input type="checkbox" id="savelogin"> ${cred ? '이 컴퓨터에 이메일·비밀번호 저장 (내 컴퓨터 계정으로 암호화)' : '이메일 기억하기 (비밀번호는 브라우저의 ‘비밀번호 저장’을 쓰세요)'}</label>` : ''}
-              ${tab === 'register' ? `<p class="small">가입하면 계정 정보와 입력한 내용이 서버에 저장돼요. <a href="/privacy.html" target="_blank" rel="noopener">개인정보처리방침</a></p><label class="f">초대 코드<input name="invite" autocomplete="off" required><span class="hint">${signupOpen ? '관리자에게 받은 코드나 교회 초대 코드를 입력하세요.' : '지금은 가입이 닫혀 있어요(관리자가 초대 코드를 설정해야 열립니다).'}</span></label>` : ''}
+              ${tab !== 'register' ? '' : `<p class="small">${bootstrap ? '가입하면' : '신청 정보는 관리자가 보며, 승인되면'} 계정 정보와 입력한 내용이 서버에 저장돼요. <a href="/privacy.html" target="_blank" rel="noopener">개인정보처리방침</a></p>${bootstrap ? '<label class="f">초대 코드<input name="invite" autocomplete="off" required><span class="hint">관리자가 Cloudflare에 설정한 INVITE_CODE예요.</span></label>' : `<label class="f">교회 초대 코드 (선택)<input name="church" autocomplete="off" maxlength="20"><span class="hint">${signupOpen ? '교회 관리자에게 받았다면 적어 주세요. 승인되면 바로 참여해요.' : '지금은 가입 신청을 받지 않아요.'}</span></label>`}`}
               <div class="err" role="alert">${esc(err)}</div>
-              <button class="pri">${tab === 'login' ? '로그인' : '가입하고 시작'}</button>
+              <button class="pri"${tab === 'register' && !bootstrap && !signupOpen ? ' disabled' : ''}>${tab === 'login' ? '로그인' : bootstrap ? '가입하고 시작' : '가입 신청 보내기'}</button>
             </form>`}
             ${preview || tab === 'register' || !desktopFile() ? '' : '<div class="guestbox"><button class="ghost" id="filego" type="button">내 컴퓨터에만 저장하고 쓰기</button><p class="small">서버·로그인 없이 이 컴퓨터(내 문서\\목회비서 폴더)에만 저장해요. 다른 기기와는 동기화되지 않고, 설정에서 언제든 서버 계정으로 옮길 수 있어요.</p></div>'}
             ${preview || tab === 'register' ? '' : '<div class="guestbox"><a class="btnlike ghost basicgo" href="/basic/">Phone-Basic 무료로 쓰기</a><p class="small">로그인 없이 바로 써요. 부서 하나, 교인 30명 같은 한도가 있고, 자료는 이 브라우저에만 저장돼요.</p></div>'}
@@ -206,7 +210,7 @@ function showLogin(signupOpen, { preview = false, quick = null } = {}) {
           <p class="auth-foot">로그인하면 사용자마다 따로 저장돼요. 같은 사이트를 써도 다른 사람의 데이터는 보이지 않아요. 공용 컴퓨터에서는 사용 후 꼭 로그아웃하세요. 비밀번호를 잊으면 관리자에게 문의하세요(자동 재설정은 아직 없어요).</p>
         </section></div>`;
       intro = false;
-      el.querySelectorAll('[data-t]').forEach(a => { a.onclick = () => { tab = a.dataset.t; draw(); }; a.tabIndex = 0; a.setAttribute('role', 'button'); a.onkeydown = e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); a.click(); } }; });
+      el.querySelectorAll('[data-t]').forEach(a => { a.onclick = () => { tab = a.dataset.t; note = ''; draw(); }; a.tabIndex = 0; a.setAttribute('role', 'button'); a.onkeydown = e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); a.click(); } }; });
       if (tab === 'quick') {
         const pin = el.querySelector('[name=pin]'); pin.focus();
         pin.oninput = () => { pin.value = pin.value.replace(/\D/g, '').slice(0, 6); if (pin.value.length === 6 && !preview) el.querySelector('form').requestSubmit(); };
@@ -230,14 +234,15 @@ function showLogin(signupOpen, { preview = false, quick = null } = {}) {
           return;
         }
         try {
-          const body = { email: f.get('email'), password: f.get('password') }; if (tab === 'register') { body.name = f.get('name') || ''; body.invite = f.get('invite'); }
+          const body = { email: f.get('email'), password: f.get('password') }; if (tab === 'register') { body.name = f.get('name') || ''; if (bootstrap) body.invite = f.get('invite'); else { body.org = f.get('org') || ''; body.church = f.get('church') || ''; } }
+          if (tab === 'register' && !bootstrap) { await req('POST', '/api/signup', body); tab = 'login'; note = '가입 신청을 보냈어요. 관리자가 승인하면 이 이메일과 비밀번호로 로그인할 수 있어요. 이미 가입했거나 신청한 이메일이면 새로 접수되지 않아요.'; draw(); return; }
           await req('POST', tab === 'login' ? '/api/login' : '/api/register', body);
           if (tab === 'login') { const keep = el.querySelector('#savelogin').checked;
             if (cred) { try { if (keep) await cred.save(body.email, body.password); else await cred.clear(); } catch { /* 저장 실패해도 로그인은 계속 */ } }
             else lsSet(EMAIL_KEY, keep ? String(body.email).trim() : null); }
           el.remove(); resolve();
         }
-        catch (er) { draw(er.message); const em = el.querySelector('[name=email]'); if (em) em.value = f.get('email'); }
+        catch (er) { note = ''; draw(er.message); for (const k of ['email', 'name', 'org', 'church']) { const i = el.querySelector(`[name=${k}]`); if (i && f.get(k)) i.value = f.get(k); } }
       };
     };
     draw();
@@ -279,14 +284,14 @@ export async function initAuth() {
   await images;
   if (!me.configured) { AUTH.reason = 'not-configured'; AUTH.storage = localStorageSafe(); return AUTH; }
   if (!me.user) {
-    const r = await showLogin(me.signup, { quick: me.quick });
+    const r = await showLogin(me.signup, { quick: me.quick, bootstrap: me.bootstrap });
     if (r === 'file') return fileStart(desktopFile());
     if (r === 'guest') { // 게스트: 서버·이 브라우저 어디에도 저장하지 않고 메모리의 가상 데이터로만 쓴다
       const m = new Map(); AUTH.mode = 'guest'; AUTH.user = { name: '게스트', email: '' }; AUTH.storage = { getItem: k => (m.has(k) ? m.get(k) : null), setItem: (k, v) => { m.set(k, String(v)); } }; return AUTH;
     }
     me = await req('GET', '/api/me');
   }
-  AUTH.mode = 'account'; AUTH.user = me.user; AUTH.signup = !!me.signup;
+  AUTH.mode = 'account'; AUTH.user = me.user; AUTH.signup = !!me.signup; AUTH.admin = !!me.admin; AUTH.pending = me.pending || 0;
   boot('사역 데이터를 불러오는 중');
   const st = (early && await early) || await req('GET', '/api/state'); AUTH.version = st.version;
   let initial = st.state ?? JSON.stringify(emptyState()); // 새 계정은 가상 데이터 없이 빈 상태로 시작

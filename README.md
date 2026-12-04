@@ -114,9 +114,9 @@ Workers & Pages → Create → **Pages → Connect to Git**(화면에 ‘Continu
 1. **D1 데이터베이스 만들기**: Cloudflare 대시보드 → Storage & databases(또는 Workers & Pages) → **D1** → Create database → 이름 `ministry-secretary-db`
 2. **테이블 만들기**: 만든 데이터베이스 → **Console** → `migrations/0001_init.sql` 파일 내용 전체를 붙여넣고 실행
 3. **Pages 프로젝트에 연결**: Workers & Pages → 프로젝트 → **Settings → Bindings → Add → D1 database** → Variable name을 **`DB`**(대문자 그대로)로 입력 → 위 데이터베이스 선택
-4. **초대 코드 정하기**: **Settings → Variables and Secrets → Add** → 이름 **`INVITE_CODE`**, 값은 **12자 이상**의 길고 추측하기 어려운 문장(짧으면 가입이 자동으로 닫힘), **Encrypt(비밀)** 체크 → Save. 이 코드를 아는 사람만 가입할 수 있습니다. (설정하지 않으면 가입이 닫혀 있습니다.) 혼자 쓴다면 같은 화면에서 **MAX_USERS** = 1도 추가하고, **내 계정을 만든 뒤에는 INVITE_CODE를 삭제**해 가입을 완전히 닫으세요. 자세한 점검 결과와 설정은 [SECURITY.md](SECURITY.md)를 보세요.
+4. **첫 계정용 초대 코드**(MB12.51부터 이후 가입은 ‘가입 신청 → 관리자 승인’, 신청을 닫으려면 `SIGNUP_CLOSED=1`, 관리자는 `ADMIN_EMAILS`, 없으면 가장 먼저 가입한 계정): **Settings → Variables and Secrets → Add** → 이름 **`INVITE_CODE`**, 값은 **12자 이상**의 길고 추측하기 어려운 문장(짧으면 가입이 자동으로 닫힘), **Encrypt(비밀)** 체크 → Save. 계정이 하나도 없을 때 이 코드로 첫 관리자 계정을 만듭니다. 혼자 쓴다면 같은 화면에서 **MAX_USERS** = 1을 추가하고, 첫 계정을 만든 뒤에는 INVITE_CODE를 삭제해도 됩니다. 자세한 점검 결과와 설정은 [SECURITY.md](SECURITY.md)를 보세요.
 5. **다시 배포**: Deployments에서 최신 배포를 다시 실행(Retry) — 바인딩과 변수는 다음 배포부터 적용됩니다. 프로덕션 환경에 설정했는지 확인하세요(미리보기 환경은 따로 설정).
-6. 사이트를 열면 **로그인·가입 화면**이 나옵니다. 가입 탭에서 이메일·비밀번호(10자 이상)·초대 코드를 입력하세요.
+6. 사이트를 열면 **로그인·가입 화면**이 나옵니다. 첫 계정은 가입 탭에서 이메일·비밀번호(10자 이상)·초대 코드를 입력하세요. 그다음 사람은 ‘가입 신청’을 하고, 관리자가 설정의 ‘가입 관리’에서 승인합니다.
 
 ### AI 이미지 만들기 켜기 (선택)
 설정의 ‘이미지 만들기(AI)’는 OpenAI 이미지 생성 API를 서버(Pages Function)를 거쳐 부릅니다. 켜려면 **Cloudflare Pages → Settings → Variables and Secrets** 에 다음을 추가하고 다시 배포하세요(키는 **Encrypt(비밀)** 로).

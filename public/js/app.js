@@ -36,6 +36,7 @@ import { makeHome } from './home-view.js';
 import { NAV_GROUPS, NAV_LABEL, NAV_ICON, TABS, baseOf, tabOf } from './nav.js';
 import { saveLabel, isBusy } from './savestate.js';
 import { attendanceSummary } from './dashboard.js';
+import { signupSection, paintSignups } from './signup-admin.js';
 import { initAuth, accountApi, openLoginPreview, receiptApi, imageApi, desktopCred, deviceLabel, communityApi, churchApi } from './auth.js';
 import { makeChurch } from './church-view.js';
 import { makeCommunity } from './community.js';
@@ -150,7 +151,7 @@ function paintAcct() {
   if (GUEST) { el.innerHTML = '<div class="acct-box"><div class="acct-u">게스트</div><button class="sm" style="margin-top:6px" data-act="guestLogin">로그인하기</button></div>'; return; }
   if (A.reason === 'file') { el.innerHTML = `<div class="acct-box"><div class="acct-u" title="${esc(A.filePath || '')}">이 컴퓨터에 저장</div><button class="sm" style="margin-top:6px" data-go="#settings">저장 방식</button></div>`; return; }
   if (A.mode !== 'account') { el.innerHTML = `<div class="acct-l mute small">이 브라우저에만 저장됨${A.reason === 'not-configured' ? '<br>로그인 서버 설정 전' : ''}</div>`; return; }
-  el.innerHTML = `<div class="acct-box row"><div class="acct-u sp" title="${esc(A.user.email)}">${esc(A.user.name || A.user.email)}</div><button class="sm" data-act="logout">로그아웃</button></div>`;
+  el.innerHTML = `<div class="acct-box row"><div class="acct-u sp" title="${esc(A.user.email)}">${esc(A.user.name || A.user.email)}</div><button class="sm" data-act="logout">로그아웃</button></div>${A.admin && A.pending ? `<button class="sm pri" style="margin-top:6px;width:100%" data-go="#settings">가입 신청 ${A.pending}건</button>` : ''}`;
 }
 A.onStatus = (s, m) => { paintSave(); if (s === 'offline' || s === 'saved' || s === 'failed') paintBar(); if (s === 'failed' && m) toast(m, true); };
 A.onConflict = serverVersion => {
@@ -984,10 +985,12 @@ function changelogHtml() {
 }
 function vSettings() {
   setTimeout(paintStorage, 0);
-  const S = store.get(); const acct = A.mode === 'account'; const ds = store.daysSinceExport();
+  const S = store.get(); const acct = A.mode === 'account';
+  if (acct && A.admin) setTimeout(() => paintSignups(accountApi, { esc, ask, toast, onCount: n => { A.pending = n; paintAcct(); } }), 0); const ds = store.daysSinceExport();
   const where = acct ? `<b>${esc(A.user.email)}</b> 계정의 서버 저장소에 저장됩니다. 같은 사이트를 써도 계정마다 데이터가 따로이고, 다른 기기에서 같은 계정으로 로그인하면 같은 데이터를 볼 수 있어요.` : `<b>이 브라우저(이 기기)</b>에만 저장되며 서버로 전송되지 않습니다. 다른 기기와 자동으로 공유되지 않으므로 아래 ‘내보내기’로 백업하세요.${A.reason === 'not-configured' ? ' (로그인 서버가 아직 연결되지 않았어요. README의 ‘로그인 켜기’를 따라 하면 사용자별 로그인이 켜져요.)' : ''}`;
   page('⚙️', '설정', '데이터 관리와 배포 정보', `
-  ${acct ? `<h2 style="margin-top:0">내 계정</h2><div class="card"><div class="row"><div class="sp"><b>${esc(A.user.name || A.user.email)}</b><br><span class="mute small">${esc(A.user.email)}</span></div><button data-act="logout">로그아웃</button><button data-act="changePw">비밀번호 변경</button><button data-act="history">이전 저장본으로 되돌리기</button><button data-act="logoutAll">모든 기기에서 로그아웃</button><button class="dng" data-act="deleteAcct">계정 삭제</button></div><p class="mute small" style="margin:10px 0 0">가입 상태: ${A.signup ? '<span class="tag warn">열려 있음</span> (초대 코드를 아는 사람은 가입할 수 있어요. 필요한 사람이 모두 가입했다면 관리자가 Cloudflare에서 INVITE_CODE를 삭제하고 다시 배포하면 닫혀요)' : '<span class="tag ok">닫힘</span>'}<br>저장 상태: ${esc(saveInfo().title || saveInfo().text)} · 계정을 삭제하면 서버의 내 데이터가 모두 지워져요(되돌릴 수 없음). 삭제 전에 ‘내보내기’로 백업하세요.</p></div>` : ''}
+  ${acct && A.admin ? signupSection() : ''}
+  ${acct ? `<h2${A.admin ? '' : ' style="margin-top:0"'}>내 계정</h2><div class="card"><div class="row"><div class="sp"><b>${esc(A.user.name || A.user.email)}</b><br><span class="mute small">${esc(A.user.email)}</span></div><button data-act="logout">로그아웃</button><button data-act="changePw">비밀번호 변경</button><button data-act="history">이전 저장본으로 되돌리기</button><button data-act="logoutAll">모든 기기에서 로그아웃</button><button class="dng" data-act="deleteAcct">계정 삭제</button></div><p class="mute small" style="margin:10px 0 0">가입 방식: ${A.signup ? '신청 후 관리자 승인' : '<span class="tag ok">새 신청 닫힘</span>'}<br>저장 상태: ${esc(saveInfo().title || saveInfo().text)} · 계정을 삭제하면 서버의 내 데이터가 모두 지워져요(되돌릴 수 없음). 삭제 전에 ‘내보내기’로 백업하세요.</p></div>` : ''}
   ${acct ? offlineCard() : ''}
   ${acct ? `<h2>간편 로그인·로그인 정보 저장</h2><div class="box pad" id="pinbox"><p class="mute small">확인 중…</p></div>` : ''}
   ${storageCard()}

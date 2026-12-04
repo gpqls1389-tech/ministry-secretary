@@ -86,7 +86,7 @@ async function call(env, method, path, { body, cookie, headers = {}, ip = '1.1.1
   const text = await res.text(); let json = null; try { json = JSON.parse(text); } catch { /* 이미지 */ } return { status: res.status, json, text, res, cookie: sc ? sc.split(';')[0] : null };
 }
 const newEnv = () => ({ DB: fakeD1(), INVITE_CODE: INVITE });
-async function signup(env, email, ip) { const r = await call(env, 'POST', '/api/register', { body: { email, password: PW, invite: INVITE }, ip }); assert.equal(r.status, 201, JSON.stringify(r.json)); return r.cookie; }
+async function signup(env, email, ip) { const r = await joinAs(call, env, email, { password: PW, ip }); assert.equal(r.status, 201, JSON.stringify(r.json)); return r.cookie; }
 const jpegB64 = (n = 2000, magic = [0xFF, 0xD8, 0xFF, 0xE0]) => { const u = new Uint8Array(n); u.set(magic); for (let i = magic.length; i < n; i++) u[i] = (i * 7) % 256; return Buffer.from(u).toString('base64'); };
 const dataUrl = (b64, mime = 'image/jpeg') => `data:${mime};base64,${b64}`;
 
@@ -314,6 +314,7 @@ test('[PDF 일괄 등록] 거래·예산·비품·월별 주제: 중복 건너�
 
 // ---------- 자료실: 내가 추가한 사이트 ----------
 import { safeUrl } from '../public/js/store.js';
+import { joinAs } from './_signup_util.js';
 
 test('[자료실] 외부 사이트 주소는 http/https 전체 주소만 받고, 위험한 모양은 거부한다', () => {
   assert.equal(safeUrl('https://www.kmc.or.kr/'), 'https://www.kmc.or.kr/'); assert.equal(safeUrl('  https://lectionary.kmc.or.kr  '), 'https://lectionary.kmc.or.kr/'); assert.equal(safeUrl('http://example.co.kr/a?b=1'), 'http://example.co.kr/a?b=1');
