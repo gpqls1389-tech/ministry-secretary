@@ -775,7 +775,7 @@ dialog { border:1px solid var(--line); border-radius:14px; }
 
 /* 왼쪽 메뉴와 새 로고 */
 #side { background:var(--card); border-right:1px solid var(--line); }
-#side .brand { padding-left:6px; } .brand .wordmark { width:170px; height:38px; border-radius:0; }
+#side .brand { padding-left:6px; } .brand .wordmark { width:176px; height:38px; border-radius:0; }
 #nav a:hover { background:var(--soft); } #nav a.on { background:var(--soft); }
 
 /* 로그인 화면: 소개 문장 아래 큰 로고가 조각마다 나타난다 */
