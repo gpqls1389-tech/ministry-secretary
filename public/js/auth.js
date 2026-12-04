@@ -43,6 +43,30 @@ export const imageApi = {
   generate: b => req('POST', '/api/image/generate', b),
 };
 // 커뮤니티(게시판, MB12.9)
+const id_ = v => encodeURIComponent(v);
+export const churchApi = {
+  info: () => req('GET', '/api/church'),
+  create: (name, person) => req('POST', '/api/church', { name, person }),
+  join: (code, person) => req('POST', '/api/church/join', { code, person }),
+  newInvite: () => req('POST', '/api/church/invite', {}),
+  members: () => req('GET', '/api/church/members'),
+  saveMe: name => req('PUT', '/api/church/me', { name }),
+  saveMember: (id, patch) => req('PUT', '/api/church/members/' + id_(id), patch),
+  removeMember: id => req('DELETE', '/api/church/members/' + id_(id), {}),
+  leave: () => req('POST', '/api/church/leave', {}),
+  shares: o => req('GET', '/api/church/shares?' + new URLSearchParams(o)),
+  share: id => req('GET', '/api/church/shares/' + id_(id)),
+  saveShare: b => req('POST', '/api/church/shares', b),
+  imported: id => req('POST', `/api/church/shares/${id_(id)}/imported`, {}),
+  deleteShare: id => req('DELETE', '/api/church/shares/' + id_(id), {}),
+  posts: (before = 0) => req('GET', '/api/church/posts?before=' + id_(before)),
+  post: id => req('GET', '/api/church/posts/' + id_(id)),
+  savePost: (title, body) => req('POST', '/api/church/posts', { title, body }),
+  deletePost: id => req('DELETE', '/api/church/posts/' + id_(id), {}),
+  pray: (id, on) => req('POST', `/api/church/posts/${id_(id)}/pray`, { on }),
+  comment: (kind, id, body) => req('POST', '/api/church/comments', { kind, id, body }),
+  deleteComment: id => req('DELETE', '/api/church/comments/' + id_(id), {}),
+};
 export const communityApi = {
   posts: ({ category = '', before = 0, q = '', mine = '' } = {}) => req('GET', `/api/community/posts?category=${encodeURIComponent(category)}&before=${Number(before) || 0}&q=${encodeURIComponent(q)}&mine=${encodeURIComponent(mine)}`),
   me: () => req('GET', '/api/community/me'),
@@ -171,7 +195,7 @@ function showLogin(signupOpen, { preview = false, quick = null } = {}) {
               <label class="f">비밀번호${tab === 'register' ? ' (10자 이상)' : ''}<input name="password" type="password" autocomplete="${tab === 'login' ? 'current-password' : 'new-password'}" minlength="${tab === 'register' ? 10 : 1}" required></label>
               <label class="small" style="display:flex;gap:6px;align-items:center;margin:-4px 0 10px;color:var(--mute)"><input type="checkbox" id="showpw"> 비밀번호 보기</label>
               ${tab === 'login' ? `<label class="small" style="display:flex;gap:6px;align-items:center;margin:-4px 0 10px;color:var(--mute)"><input type="checkbox" id="savelogin"> ${cred ? '이 컴퓨터에 이메일·비밀번호 저장 (내 컴퓨터 계정으로 암호화)' : '이메일 기억하기 (비밀번호는 브라우저의 ‘비밀번호 저장’을 쓰세요)'}</label>` : ''}
-              ${tab === 'register' ? `<label class="f">초대 코드<input name="invite" autocomplete="off" required><span class="hint">${signupOpen ? '관리자에게 받은 코드를 입력하세요.' : '지금은 가입이 닫혀 있어요(관리자가 초대 코드를 설정해야 열립니다).'}</span></label>` : ''}
+              ${tab === 'register' ? `<p class="small">가입하면 계정 정보와 입력한 내용이 서버에 저장돼요. <a href="/privacy.html" target="_blank" rel="noopener">개인정보처리방침</a></p><label class="f">초대 코드<input name="invite" autocomplete="off" required><span class="hint">${signupOpen ? '관리자에게 받은 코드나 교회 초대 코드를 입력하세요.' : '지금은 가입이 닫혀 있어요(관리자가 초대 코드를 설정해야 열립니다).'}</span></label>` : ''}
               <div class="err" role="alert">${esc(err)}</div>
               <button class="pri">${tab === 'login' ? '로그인' : '가입하고 시작'}</button>
             </form>`}

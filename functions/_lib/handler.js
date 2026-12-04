@@ -1,6 +1,7 @@
 // 로그인·사용자별 저장 API (Cloudflare Pages Functions + D1). 웹 표준 API만 사용하므로 Node 테스트에서도 그대로 실행된다.
 import { validateState } from '../../public/js/store.js';
 import { handleCommunity, communityPurge } from './community.js';
+import { handleChurch, churchPurge, churchByCode, addMember, CHURCH_LIMITS } from './church.js';
 import { IMAGE_KINDS, IMAGE_SIZES, IMAGE_QUALITIES, PROMPT_MIN, PROMPT_MAX, imageConfig, emailAllowed, callOpenAI, rateKeys, DAY_MS } from './imagegen.js';
 
 const ITER = 100000;                       // Workers WebCrypto의 PBKDF2 반복 횟수 상한(확인된 값)
@@ -182,12 +183,15 @@ export async function handle(request, env, now = Date.now()) {
       if (await limited(db, 'inv:all', 30, now)) throw new HttpError(429, '잘못된 초대 코드 입력이 많아 가입이 1시간 동안 잠겼습니다.'); // 여러 주소에서 코드를 추측하는 공격 대비
       const b = await body(request); const email = String(b.email || '').trim().toLowerCase(); const name = String(b.name || '').trim().slice(0, 40);
       await fail(db, `reg:${ip}`, now, 3600e3); // 가입 시도도 횟수에 포함(성공해도 1시간에 10번까지)
-      if (!same(String(b.invite || ''), env.INVITE_CODE)) { await fail(db, 'inv:all', now, 3600e3); throw new HttpError(403, '초대 코드가 맞지 않습니다.'); }
+      // 사이트 초대 코드가 아니면 교회 초대 코드인지 본다(맞으면 가입하면서 그 교회에 참여)
+      let church = null;
+      if (!same(String(b.invite || ''), env.INVITE_CODE)) { church = await churchByCode(db, b.invite); if (!church || church.members >= CHURCH_LIMITS.members) { await fail(db, 'inv:all', now, 3600e3); throw new HttpError(403, '초대 코드가 맞지 않습니다.'); } }
       if (!emailOk(email)) throw new HttpError(400, '이메일 형식이 올바르지 않습니다.'); pwCheck(b.password, email);
       const maxUsers = Number(env.MAX_USERS); // 선택: 가입 가능한 최대 인원(혼자 쓰면 1로 설정)
       if (Number.isInteger(maxUsers) && maxUsers > 0 && (await db.prepare('SELECT COUNT(*) c FROM users').bind().first()).c >= maxUsers) throw new HttpError(403, '가입 가능한 인원이 모두 찼습니다.');
       if (await db.prepare('SELECT 1 x FROM users WHERE email=?').bind(email).first()) throw new HttpError(409, '이미 가입된 이메일입니다.');
       const id = crypto.randomUUID(); await db.prepare('INSERT INTO users(id,email,name,pw_hash,created_at) VALUES(?,?,?,?,?)').bind(id, email, name, await hashPassword(b.password), now).run();
+      if (church) await addMember(db, church.id, id, name || email.slice(0, 2) + '***', now);
       const token = await newSession(db, id, now);
       return json({ ok: true, user: { email, name } }, 201, { 'Set-Cookie': setCookie(secure, token, SESSION_MS / 1000) });
     }
@@ -238,6 +242,7 @@ export async function handle(request, env, now = Date.now()) {
       return json({ ok: true }, 200, { 'Set-Cookie': setDeviceCookie(secure, '', 0) });
     }
     // ---- 커뮤니티(게시판): 로그인한 계정끼리 글·댓글·좋아요 ----
+    if (path === '/api/church' || path.startsWith('/api/church/')) { const res = await handleChurch({ db, user, request, path, method, now, body, json, HttpError, limited, fail }); if (res) return res; throw new HttpError(404, '찾을 수 없습니다.'); }
     if (path.startsWith('/api/community')) { const res = await handleCommunity({ db, env, user, request, path, method, now, body, json, HttpError, limited, fail }); if (res) return res; throw new HttpError(404, '찾을 수 없습니다.'); }
 
     // ---- 저장 이력: 목록 · 한 건 내려받기 · 되돌리기 (항상 '내' 이력만: user_id는 세션에서만 얻는다) ----
@@ -293,7 +298,7 @@ export async function handle(request, env, now = Date.now()) {
       const b = await body(request); const u = await db.prepare('SELECT pw_hash FROM users WHERE id=?').bind(user.id).first();
       if (await limited(db, `pw:${user.id}`, 8, now)) throw new HttpError(429, '시도가 너무 많습니다. 잠시 후 다시 해 주세요.');
       if (!(await verifyPassword(String(b.password || ''), u.pw_hash))) { await fail(db, `pw:${user.id}`, now); throw new HttpError(401, '비밀번호가 맞지 않습니다.'); }
-      await ensureReceipts(db); await db.prepare('DELETE FROM receipts WHERE user_id=?').bind(user.id).run(); await dropDevices(db, user.id); await ensureHistory(db); await db.prepare('DELETE FROM state_history WHERE user_id=?').bind(user.id).run(); await communityPurge(db, user.id); await db.prepare('DELETE FROM user_state WHERE user_id=?').bind(user.id).run(); await db.prepare('DELETE FROM sessions WHERE user_id=?').bind(user.id).run(); await db.prepare('DELETE FROM users WHERE id=?').bind(user.id).run();
+      await ensureReceipts(db); await db.prepare('DELETE FROM receipts WHERE user_id=?').bind(user.id).run(); await dropDevices(db, user.id); await ensureHistory(db); await db.prepare('DELETE FROM state_history WHERE user_id=?').bind(user.id).run(); await communityPurge(db, user.id); await churchPurge(db, user.id); await db.prepare('DELETE FROM user_state WHERE user_id=?').bind(user.id).run(); await db.prepare('DELETE FROM sessions WHERE user_id=?').bind(user.id).run(); await db.prepare('DELETE FROM users WHERE id=?').bind(user.id).run();
       return json({ ok: true }, 200, { 'Set-Cookie': setCookie(secure, '', 0) });
     }
     // ---- 영수증 사진 (항상 '내' 사진만: user_id는 세션에서만 얻는다) ----

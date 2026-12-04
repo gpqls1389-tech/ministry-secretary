@@ -23,6 +23,7 @@
     // 사이트(웹) 메뉴용
     ministry: ic('<path d="M12 21v-9"/><path d="M12 12c0-4 3-6 7-6 0 4-3 6-7 6z"/><path d="M12 15c0-3-2.2-5-6-5 0 3 2.2 5 6 5z"/>'),
     admin: ic('<path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/>'),
+    church: ic('<path d="M12 2.5v5M9.5 4.8h5M5 21v-9l7-4.5 7 4.5v9M3 21h18M10 21v-4a2 2 0 0 1 4 0v4"/>'),
     community: ic('<path d="M4 5h16v11H9l-5 4z"/><path d="M8 9.5h8M8 12.5h5"/>'),
     sermon: ic('<path d="M4 20l1-4L16.5 4.5l3 3L8 19z"/><path d="M14 7l3 3"/><path d="M4 20h6"/>'),
     resources: ic('<path d="M5 4h4v16H5zM9 4h4v16H9z"/><path d="M14.5 5.5l3.8-1 3 14.5-3.8 1z"/>'),
