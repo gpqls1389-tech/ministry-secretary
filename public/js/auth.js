@@ -21,6 +21,13 @@ export const accountApi = {
   signups: () => req('GET', '/api/admin/signups'),
   signupApprove: id => req('POST', '/api/admin/signups/approve', { id }),
   signupReject: id => req('POST', '/api/admin/signups/reject', { id }),
+  adminOverview: () => req('GET', '/api/admin/overview'),
+  adminUsage: () => req('GET', '/api/admin/usage'),
+  adminMembers: () => req('GET', '/api/admin/members'),
+  adminMember: (action, id, password) => req('POST', '/api/admin/members/' + action, { id, password }),
+  adminNotice: () => req('GET', '/api/admin/notice'),
+  adminNoticeSave: text => req('POST', '/api/admin/notice', { text }),
+  adminLog: () => req('GET', '/api/admin/log'),
   changePassword: (current, next) => req('POST', '/api/password', { current, next }),
   deleteAccount: password => req('POST', '/api/delete-account', { password }),
   pinStatus: () => req('GET', '/api/pin'),
@@ -173,9 +180,9 @@ function makeAdapter(initial, serverStr = initial, startDirty = false) {
 // 로고(로고/phone-logo-stacked.svg): 조각마다 class를 붙여 하나씩 나타나게 한다
 const PROMO_URL = 'https://phone-intro.pages.dev/'; // 홍보 사이트(별도 Pages 프로젝트). 열 때 아무 정보도 덧붙이지 않는다
 // 아이폰·아이패드 홈 화면에 추가하는 방법. 이미 홈 화면에서 열었거나 설치형 앱 안이면 버튼을 보이지 않는다.
-const canGuideInstall = () => !(window.Capacitor?.isNativePlatform?.() || window.mbDesktop || window.navigator.standalone || window.matchMedia?.('(display-mode: standalone)').matches);
+export const canGuideInstall = () => !(window.Capacitor?.isNativePlatform?.() || window.mbDesktop || window.navigator.standalone || window.matchMedia?.('(display-mode: standalone)').matches);
 const INSTALL_GUIDE = `<div class="dlg"><h3>아이폰·아이패드에 설치하는 법</h3><ol class="auth-steps"><li><b>Safari</b>로 이 사이트(ministry-secretary.pages.dev)를 여세요. 카카오톡 같은 앱 안에서 열었다면 Safari로 다시 열어 주세요.</li><li><b>공유 버튼</b>(네모에서 위로 화살표가 나가는 모양)을 누르세요. 보이지 않으면 ‘⋯’ 메뉴 안에 있어요.</li><li>목록에서 <b>홈 화면에 추가</b>를 고르세요.</li><li>오른쪽 위 <b>추가</b>를 누르면 홈 화면에 포네 아이콘이 생겨요.</li></ol><p class="small">무료이고, App Store를 거치지 않아요. 아이콘으로 열면 앱처럼 쓰고 항상 최신 화면이 열려요. 처음 열 때 한 번 다시 로그인해야 할 수 있어요.</p><div class="dlg-foot"><button class="pri" type="button" data-close>닫기</button></div></div>`;
-function openInstallGuide(host) {
+export function openInstallGuide(host) {
   const d = document.createElement('dialog'); d.innerHTML = INSTALL_GUIDE; host.appendChild(d);
   d.addEventListener('close', () => d.remove()); d.querySelector('[data-close]').onclick = () => d.close(); d.showModal();
 }
@@ -299,7 +306,7 @@ export async function initAuth() {
     }
     me = await req('GET', '/api/me');
   }
-  AUTH.mode = 'account'; AUTH.user = me.user; AUTH.signup = !!me.signup; AUTH.admin = !!me.admin; AUTH.pending = me.pending || 0;
+  AUTH.mode = 'account'; AUTH.user = me.user; AUTH.signup = !!me.signup; AUTH.admin = !!me.admin; AUTH.pending = me.pending || 0; AUTH.notice = me.notice || null;
   boot('사역 데이터를 불러오는 중');
   const st = (early && await early) || await req('GET', '/api/state'); AUTH.version = st.version;
   let initial = st.state ?? JSON.stringify(emptyState()); // 새 계정은 가상 데이터 없이 빈 상태로 시작
