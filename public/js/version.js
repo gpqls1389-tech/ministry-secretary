@@ -2,13 +2,14 @@
 // 규칙: 사용자가 따로 말하기 전까지는 사이트를 고칠 때마다 번호를 하나씩 올립니다(MB11 → MB11.1 → MB11.2 …).
 //   1) 아래 CHANGELOG 맨 앞에 새 항목을 추가하고  2) VERSION 을 그 항목의 v 와 같게 바꿉니다(테스트가 둘이 같은지 확인합니다).
 // items 는 교사가 읽기 쉬운 짧은 문장으로 씁니다.
-export const VERSION = 'MB12.49';
+export const VERSION = 'MB12.50';
 
 // 데스크톱 프로그램(Windows 설치 파일). 사이트를 고칠 때마다 사이트 버전(MB11.N)과 같은 번호로 올립니다(MB11.5 ↔ 11.5.0).
 // desktop/package.json 의 version 과 같아야 하고, main 에 합쳐지면 GitHub Actions 가 설치 파일을 만들어 Release 로 올립니다(테스트가 세 값이 같은지 확인).
-export const DESKTOP = { version: '12.49.0', macFile: 'PHONE-Mac.dmg', macDownload: 'https://github.com/gpqls1389-tech/ministry-secretary/releases/latest/download/PHONE-Mac.dmg', file: 'PHONE-Setup.exe', download: 'https://github.com/gpqls1389-tech/ministry-secretary/releases/latest/download/PHONE-Setup.exe', page: 'https://github.com/gpqls1389-tech/ministry-secretary/releases/latest', sizeMB: 116 };
+export const DESKTOP = { version: '12.50.0', macFile: 'PHONE-Mac.dmg', macDownload: 'https://github.com/gpqls1389-tech/ministry-secretary/releases/latest/download/PHONE-Mac.dmg', file: 'PHONE-Setup.exe', download: 'https://github.com/gpqls1389-tech/ministry-secretary/releases/latest/download/PHONE-Setup.exe', page: 'https://github.com/gpqls1389-tech/ministry-secretary/releases/latest', sizeMB: 116 };
 
 export const CHANGELOG = [
+  { v: 'MB12.50', date: '2026-12-04', items: ['Phone-Basic의 ‘Basic · Pro 비교’ 표를 실제 기능에 맞게 고쳤어요(기도 제목, AI 이미지 만들기, 모바일 이용).', 'Phone-Basic에서 Pro·Business 알아보기를 누르면 안내를 보여 준 뒤 홍보 사이트로 이동해요.'] },
   { v: 'MB12.49', date: '2026-12-04', items: ['로고의 PRO·BASIC 글자를 굵고 자연스러운 간격으로 다시 그렸어요.', '시작 화면과 로그인 화면의 로고에서는 PRO 글자를 뺐어요.'] },
   { v: 'MB12.48', date: '2026-12-04', items: ['로고를 PHŌNĒ PRO로 바꿨어요(시작 화면, 로그인 화면, 왼쪽 메뉴).', '로그인 화면에서 ‘Phone-Basic 무료로 쓰기’를 고르면 로그인 없이 브라우저에서 Basic을 쓸 수 있어요. 부서 하나와 등록 한도가 있고, 자료는 이 브라우저에만 따로 저장돼요.'] },
   { v: 'MB12.47', date: '2026-12-04', items: ['새 메뉴 ‘우리 교회’(Phone-Business 1단계): 초대 코드로 우리 교회 공간에 모여 활동 소식을 올리고 댓글·‘함께 기도해요’를 남겨요. 로그인한 계정에서 쓸 수 있어요.', '사역 자료실: 설교 노트·예배 순서지·교재 계획·행사 준비안·행정 문서를 교회에 나누고, 다른 분의 자료는 내 포네에 복사본으로 가져와요. 명단·심방·출석·회계는 나눔 대상이 아니에요.', '개인정보처리방침 페이지를 만들었어요.'] },
