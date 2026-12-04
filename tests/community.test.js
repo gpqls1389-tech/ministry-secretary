@@ -4,6 +4,7 @@ import fs from 'node:fs';
 import { DatabaseSync } from 'node:sqlite';
 import { handle } from '../functions/_lib/handler.js';
 import { COMMUNITY_CATS } from '../functions/_lib/community.js';
+import { joinAs } from './_signup_util.js';
 
 // 커뮤니티(MB12.9) API 시험: 실제 SQLite로 같은 SQL을 실행한다(api.test.js와 같은 방식)
 function fakeD1() {
@@ -18,7 +19,7 @@ async function call(env, method, path, { body, cookie, origin = BASE, ip = '1.1.
 }
 const envOf = (extra = {}) => ({ DB: fakeD1(), INVITE_CODE: 'invite-xyz-12345', ...extra });
 const PW = 'correct-horse-9';
-async function signup(env, email, ip, name = '') { const r = await call(env, 'POST', '/api/register', { body: { email, name, password: PW, invite: 'invite-xyz-12345' }, ip }); assert.equal(r.status, 201, JSON.stringify(r.json)); return r.cookie; }
+async function signup(env, email, ip, name = '') { const r = await joinAs(call, env, email, { name, password: PW, ip }); assert.equal(r.status, 201, JSON.stringify(r.json)); return r.cookie; }
 const mkUsers = async () => { const env = envOf(); const a = await signup(env, 'admin@church.kr', '1.1.1.1'); const b = await signup(env, 'bob@church.kr', '2.2.2.2'); const c = await signup(env, 'carol@church.kr', '3.3.3.3'); return { env, a, b, c }; };
 const post = (env, ck, body, now) => call(env, 'POST', '/api/community/posts', { cookie: ck, body, now });
 const del = (env, ck, path) => call(env, 'DELETE', path, { cookie: ck, body: {} });

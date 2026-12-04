@@ -4,6 +4,7 @@ import fs from 'node:fs';
 import { DatabaseSync } from 'node:sqlite';
 import { handle, hashPassword, verifyPassword } from '../functions/_lib/handler.js';
 import { createStore } from '../public/js/store.js';
+import { joinAs } from './_signup_util.js';
 
 // D1과 같은 인터페이스를 실제 SQLite(node:sqlite)로 구현 → 마이그레이션 SQL과 쿼리를 그대로 검증
 export function fakeD1() {
@@ -20,7 +21,7 @@ async function call(env, method, path, { body, cookie, origin = BASE, ip = '1.1.
 }
 const envOf = (extra = {}) => ({ DB: fakeD1(), INVITE_CODE: 'invite-xyz-12345', ...extra });
 const PW = 'correct-horse-9';
-async function signup(env, email = 'a@church.kr', ip) { const r = await call(env, 'POST', '/api/register', { body: { email, name: '관리자', password: PW, invite: 'invite-xyz-12345' }, ip }); assert.equal(r.status, 201, JSON.stringify(r.json)); return r.cookie; }
+async function signup(env, email = 'a@church.kr', ip) { const r = await joinAs(call, env, email, { name: '관리자', password: PW, ip }); assert.equal(r.status, 201, JSON.stringify(r.json)); return r.cookie; }
 
 test('서버 설정 전(D1 없음): /api/me는 configured:false, 나머지는 503', async () => {
   const r = await call({}, 'GET', '/api/me'); assert.equal(r.status, 200); assert.equal(r.json.configured, false); assert.equal(r.json.user, null);
@@ -41,7 +42,7 @@ test('가입: 초대 코드 필수, 설정 안 했으면 가입 닫힘, 입력 �
   assert.equal((await call(env, 'POST', '/api/register', { body: { email: 'a@b.kr', password: 'short', invite: 'invite-xyz-12345' } })).status, 400);
   const ok = await call(env, 'POST', '/api/register', { body: { email: 'A@B.kr', name: '홍', password: PW, invite: 'invite-xyz-12345' } });
   assert.equal(ok.status, 201); for (const a of ['HttpOnly', 'Secure', 'SameSite=Strict', 'Path=/', '__Host-ms_session']) assert.ok(ok.setCookie.includes(a), a);
-  assert.equal((await call(env, 'POST', '/api/register', { body: { email: 'a@b.kr', password: PW, invite: 'invite-xyz-12345' } })).status, 409); // 이메일은 대소문자 무시
+  assert.equal((await call(env, 'POST', '/api/register', { body: { email: 'c@b.kr', password: PW, invite: 'invite-xyz-12345' } })).status, 403); // 초대 코드는 첫 계정에만
   const row = env.DB.raw.prepare('SELECT * FROM users').get(); assert.equal(row.email, 'a@b.kr'); assert.ok(!JSON.stringify(row).includes(PW));
   const sess = env.DB.raw.prepare('SELECT token_hash FROM sessions').get(); assert.ok(!ok.cookie.includes(sess.token_hash) && sess.token_hash.length === 64); // 토큰 원문이 아닌 해시만 저장
 });

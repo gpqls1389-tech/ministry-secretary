@@ -6,6 +6,7 @@ import { handle } from '../functions/_lib/handler.js';
 import { createStore } from '../public/js/store.js';
 import { SHARE_KINDS, cleanShare, buildShare, listSources, shareText, importShare } from '../public/js/churchshare.js';
 import { ADMIN_FORMS } from '../public/js/admin.js';
+import { joinAs } from './_signup_util.js';
 
 function fakeD1() {
   const db = new DatabaseSync(':memory:'); db.exec('PRAGMA foreign_keys=ON'); db.exec(fs.readFileSync(new URL('../migrations/0001_init.sql', import.meta.url), 'utf8'));
@@ -19,7 +20,7 @@ async function call(env, method, path, { body, cookie, ip = '1.1.1.1' } = {}) {
   const sc = res.headers.get('Set-Cookie'); return { status: res.status, json: await res.json(), cookie: sc ? sc.split(';')[0] : null };
 }
 let ipn = 0;
-async function signup(env, email, invite = INV) { const r = await call(env, 'POST', '/api/register', { body: { email, name: email.split('@')[0], password: PW, invite }, ip: `9.9.9.${++ipn}` }); assert.equal(r.status, 201, JSON.stringify(r.json)); return r.cookie; }
+async function signup(env, email, church) { const r = await joinAs(call, env, email, { name: email.split('@')[0], password: PW, church, ip: `9.9.9.${++ipn}` }); assert.equal(r.status, 201, JSON.stringify(r.json)); return r.cookie; }
 async function world() {
   const env = { DB: fakeD1(), INVITE_CODE: INV };
   const a = await signup(env, 'a@x.kr'); const made = await call(env, 'POST', '/api/church', { cookie: a, body: { name: '새빛교회', person: '가 목사' } }); assert.equal(made.status, 201);

@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import { DatabaseSync } from 'node:sqlite';
 import { handle } from '../functions/_lib/handler.js';
+import { joinAs } from './_signup_util.js';
 
 export function fakeD1() {
   const db = new DatabaseSync(':memory:'); db.exec('PRAGMA foreign_keys=ON'); db.exec(fs.readFileSync(new URL('../migrations/0001_init.sql', import.meta.url), 'utf8'));
@@ -17,7 +18,7 @@ export async function call(env, method, path, { body, cookie, origin = BASE, ip 
 }
 export const envOf = (extra = {}) => ({ DB: fakeD1(), INVITE_CODE: 'invite-xyz-12345', ...extra });
 let ipSeq = 10;
-export async function signup(env, email, name = '') { const r = await call(env, 'POST', '/api/register', { body: { email, name, password: PW, invite: 'invite-xyz-12345' }, ip: `9.9.9.${ipSeq++}` }); assert.equal(r.status, 201, JSON.stringify(r.json)); return r.cookie; }
+export async function signup(env, email, name = '') { const r = await joinAs(call, env, email, { name, password: PW, ip: `9.9.9.${ipSeq++}` }); assert.equal(r.status, 201, JSON.stringify(r.json)); return r.cookie; }
 export async function mkUsers() { const env = envOf(); const a = await signup(env, 'admin@church.kr'); const b = await signup(env, 'bob@church.kr'); const c = await signup(env, 'carol@church.kr'); return { env, a, b, c }; }
 export const post = (env, ck, body, now) => call(env, 'POST', '/api/community/posts', { cookie: ck, body, now });
 export const get = (env, ck, path, now) => call(env, 'GET', '/api/community' + path, { cookie: ck, now });

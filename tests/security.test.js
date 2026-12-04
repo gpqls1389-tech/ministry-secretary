@@ -5,6 +5,7 @@ import fs from 'node:fs';
 import { DatabaseSync } from 'node:sqlite';
 import { handle } from '../functions/_lib/handler.js';
 import { createStore } from '../public/js/store.js';
+import { joinAs } from './_signup_util.js';
 
 function fakeD1() {
   const db = new DatabaseSync(':memory:'); db.exec('PRAGMA foreign_keys=ON'); db.exec(fs.readFileSync(new URL('../migrations/0001_init.sql', import.meta.url), 'utf8'));
@@ -19,7 +20,7 @@ async function call(env, method, path, { body, cookie, headers = {}, ip = '1.1.1
   const sc = res.headers.get('Set-Cookie'); const raw = await res.text(); return { status: res.status, json: JSON.parse(raw), cookie: sc ? sc.split(';')[0] : null, res, text: raw };
 }
 const newEnv = (extra = {}) => ({ DB: fakeD1(), INVITE_CODE: INVITE, ...extra });
-async function signup(env, email, ip = '1.1.1.1') { const r = await call(env, 'POST', '/api/register', { body: { email, password: PW, invite: INVITE }, ip }); assert.equal(r.status, 201, JSON.stringify(r.json)); return r.cookie; }
+async function signup(env, email, ip = '1.1.1.1') { const r = await joinAs(call, env, email, { password: PW, ip }); assert.equal(r.status, 201, JSON.stringify(r.json)); return r.cookie; }
 
 test('[로그아웃 상태] 보호된 모든 기능은 401이고 아무 데이터도 반환·변경되지 않는다', async () => {
   const env = newEnv(); const a = await signup(env, 'a@church.kr'); await call(env, 'PUT', '/api/state', { cookie: a, body: { baseVersion: 0, state: mkState('비공개 아동') } });
@@ -56,8 +57,8 @@ test('[권한] 관리자 권한은 존재하지 않는다: 가입 시 role/is_ad
 test('[가입 통제] 초대 코드 필수·12자 미만이면 닫힘·전체 무차별 대입 잠금·최대 인원 제한·약한 비밀번호 거부', async () => {
   assert.equal((await call({ DB: fakeD1() }, 'POST', '/api/register', { body: { email: 'a@b.kr', password: PW, invite: 'x' } })).status, 403); // 코드 미설정 → 닫힘
   const short = { DB: fakeD1(), INVITE_CODE: 'short-code' }; const rs = await call(short, 'POST', '/api/register', { body: { email: 'a@b.kr', password: PW, invite: 'short-code' } }); assert.equal(rs.status, 403); // 올바른 코드여도 짧으면 거부
-  assert.equal((await call(short, 'GET', '/api/me')).json.signup, false);
-  const env = newEnv({ MAX_USERS: '1' }); await signup(env, 'one@church.kr'); const two = await call(env, 'POST', '/api/register', { body: { email: 'two@church.kr', password: PW, invite: INVITE }, ip: '5.5.5.5' }); assert.equal(two.status, 403); assert.equal(env.DB.raw.prepare('SELECT COUNT(*) c FROM users').get().c, 1);
+  assert.equal((await call(short, 'GET', '/api/me')).json.bootstrap, false);
+  const env = newEnv({ MAX_USERS: '1' }); await signup(env, 'one@church.kr'); const two = await call(env, 'POST', '/api/signup', { body: { email: 'two@church.kr', name: '둘', password: PW }, ip: '5.5.5.5' }); assert.equal(two.status, 403); assert.equal(env.DB.raw.prepare('SELECT COUNT(*) c FROM users').get().c, 1);
   const atk = newEnv(); for (let i = 0; i < 30; i++) await call(atk, 'POST', '/api/register', { body: { email: `z${i}@x.kr`, password: PW, invite: `guess-${i}-guess` }, ip: `9.9.${i}.1` }); // 서로 다른 주소 30곳에서 추측
   const locked = await call(atk, 'POST', '/api/register', { body: { email: 'real@church.kr', password: PW, invite: INVITE }, ip: '7.7.7.7' }); assert.equal(locked.status, 429); assert.equal(atk.DB.raw.prepare('SELECT COUNT(*) c FROM users').get().c, 0);
   const env2 = newEnv(); for (const pw of ['short', '1234567890', 'aaaaaaaaaaaa', 'password123', 'newuser-secret-9']) { const r = await call(env2, 'POST', '/api/register', { body: { email: 'newuser@church.kr', password: pw, invite: INVITE }, ip: `3.3.3.${Math.floor(Math.random() * 200)}` }); assert.equal(r.status, 400, pw); } // 이메일 일부를 포함한 비밀번호도 거부
@@ -67,8 +68,8 @@ test('[주입] SQL 주입 시도는 데이터를 건드리지 못하고 500도 �
   const env = newEnv(); const a = await signup(env, 'victim@church.kr');
   const evil = ["' OR '1'='1", "victim@church.kr' --", "x'; DROP TABLE users; --@x.kr", 'a"b@x.kr'];
   for (const e of evil) { const r = await call(env, 'POST', '/api/login', { body: { email: e, password: "' OR '1'='1" }, ip: `4.4.4.${evil.indexOf(e)}` }); assert.ok([400, 401].includes(r.status), `${e} -> ${r.status}`); }
-  const r2 = await call(env, 'POST', '/api/register', { body: { email: "a'--@x.co", password: PW, invite: INVITE }, ip: '6.6.6.6' }); assert.ok([201, 400].includes(r2.status));
-  if (r2.status === 201) assert.equal(env.DB.raw.prepare("SELECT email FROM users WHERE email=?").get("a'--@x.co").email, "a'--@x.co"); // 문자 그대로 저장
+  const r2 = await call(env, 'POST', '/api/signup', { body: { email: "a'--@x.co", name: "x'); DROP TABLE users;--", password: PW }, ip: '6.6.6.6' }); assert.ok([202, 400].includes(r2.status));
+  if (r2.status === 202) assert.equal(env.DB.raw.prepare("SELECT email FROM signup_requests WHERE email=?").get("a'--@x.co").email, "a'--@x.co"); // 문자 그대로 저장
   assert.equal(env.DB.raw.prepare("SELECT name FROM sqlite_master WHERE name='users'").get().name, 'users'); assert.equal(env.DB.raw.prepare("SELECT COUNT(*) c FROM users WHERE email='victim@church.kr'").get().c, 1);
   assert.equal((await call(env, 'GET', '/api/state', { cookie: a })).status, 200);
 });
