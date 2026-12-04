@@ -172,6 +172,13 @@ function makeAdapter(initial, serverStr = initial, startDirty = false) {
 
 // 로고(로고/phone-logo-stacked.svg): 조각마다 class를 붙여 하나씩 나타나게 한다
 const PROMO_URL = 'https://phone-intro.pages.dev/'; // 홍보 사이트(별도 Pages 프로젝트). 열 때 아무 정보도 덧붙이지 않는다
+// 아이폰·아이패드 홈 화면에 추가하는 방법. 이미 홈 화면에서 열었거나 설치형 앱 안이면 버튼을 보이지 않는다.
+const canGuideInstall = () => !(window.Capacitor?.isNativePlatform?.() || window.mbDesktop || window.navigator.standalone || window.matchMedia?.('(display-mode: standalone)').matches);
+const INSTALL_GUIDE = `<div class="dlg"><h3>아이폰·아이패드에 설치하는 법</h3><ol class="auth-steps"><li><b>Safari</b>로 이 사이트(ministry-secretary.pages.dev)를 여세요. 카카오톡 같은 앱 안에서 열었다면 Safari로 다시 열어 주세요.</li><li><b>공유 버튼</b>(네모에서 위로 화살표가 나가는 모양)을 누르세요. 보이지 않으면 ‘⋯’ 메뉴 안에 있어요.</li><li>목록에서 <b>홈 화면에 추가</b>를 고르세요.</li><li>오른쪽 위 <b>추가</b>를 누르면 홈 화면에 포네 아이콘이 생겨요.</li></ol><p class="small">무료이고, App Store를 거치지 않아요. 아이콘으로 열면 앱처럼 쓰고 항상 최신 화면이 열려요. 처음 열 때 한 번 다시 로그인해야 할 수 있어요.</p><div class="dlg-foot"><button class="pri" type="button" data-close>닫기</button></div></div>`;
+function openInstallGuide(host) {
+  const d = document.createElement('dialog'); d.innerHTML = INSTALL_GUIDE; host.appendChild(d);
+  d.addEventListener('close', () => d.remove()); d.querySelector('[data-close]').onclick = () => d.close(); d.showModal();
+}
 const LOGO = `<svg class="auth-logo" viewBox="0 0 1000 1100" role="img" aria-label="PHŌNĒ 포네"><g transform="translate(-141 -60)"><g fill="#43512E"><path class="lp lp1" d="M365 410 Q365 388 380 376 L482 293 V523 L571 577 V692 Q471 666 379 599 Q365 588 365 566Z"/><path class="lp lp2" d="M571 336 Q571 317 586 302 L785 147 Q807 130 827 143 L899 193 Q918 206 918 229 V480 Q918 501 901 515 L810 582 V339 Q810 327 799 320 L690 260 V792 L571 893Z"/><path class="lp lp3" fill="#303B23" d="M379 599 L482 523 L571 577 V692 Q474 665 379 599Z M690 582 H810 L690 680Z"/></g></g><g transform="translate(95 890)"><g fill="#43512E" fill-rule="evenodd"><path class="lp lp4" d="M0 20H51Q100 20 100 60Q100 100 51 100H24V146H0Z M24 40V80H49Q76 80 76 60Q76 40 49 40Z"/><path class="lp lp5" d="M168 20H192V70H256V20H280V146H256V91H192V146H168Z"/><path class="lp lp6" d="M459 83A67 67 0 1 1 325 83A67 67 0 1 1 459 83Z M435 83A43 47 0 1 0 349 83A43 47 0 1 0 435 83Z M357 0H427V14H357Z"/><path class="lp lp7" d="M528 20H551L619 106V20H642V146H620L551 57V146H528Z"/><path class="lp lp8" d="M718 20H810V41H742V70H801V91H742V125H810V146H718Z M730 0H798V14H730Z"/></g></g></svg>`;
 // 로그인·가입 화면(왼쪽 소개 + 오른쪽 입력). preview=true면 서버 없이 모양만 보여 준다(설정 → 로그인 화면 미리보기).
 function showLogin(signupOpen, { preview = false, quick = null, bootstrap = false } = {}) {
@@ -187,7 +194,7 @@ function showLogin(signupOpen, { preview = false, quick = null, bootstrap = fals
         <section class="auth-hero${intro ? ' intro' : ''}">
           <p class="auth-say"><span>포네는 사역자를 돕는 사이트입니다.</span> <span>사역자의 행정을 함께 도와 더 나은 교회를 만들어갑니다.</span></p>
           ${LOGO}
-          <a class="auth-promo" href="${PROMO_URL}" target="_blank" rel="noopener noreferrer">포네 소개 홈페이지 보기 ↗</a>
+          <div class="auth-links"><a class="auth-promo" href="${PROMO_URL}" target="_blank" rel="noopener noreferrer">포네 소개 홈페이지 보기 ↗</a>${canGuideInstall() ? '<button class="auth-promo" type="button" id="ioshelp">아이폰·아이패드 설치법</button>' : ''}</div>
         </section>
         <section class="auth-pane">
           ${preview ? '<div class="auth-preview"><span>👀 미리보기 화면이에요. 실제 로그인은 되지 않아요.</span><span class="sp"></span><button class="sm" id="pv-close" type="button">닫기</button></div>' : ''}
@@ -210,6 +217,7 @@ function showLogin(signupOpen, { preview = false, quick = null, bootstrap = fals
           </div>
         </section></div>`;
       intro = false;
+      const ih = el.querySelector('#ioshelp'); if (ih) ih.onclick = () => openInstallGuide(el);
       el.querySelectorAll('[data-t]').forEach(a => { a.onclick = () => { tab = a.dataset.t; note = ''; draw(); }; a.tabIndex = 0; a.setAttribute('role', 'button'); a.onkeydown = e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); a.click(); } }; });
       if (tab === 'quick') {
         const pin = el.querySelector('[name=pin]'); pin.focus();

@@ -2,13 +2,14 @@
 // 규칙: 사용자가 따로 말하기 전까지는 사이트를 고칠 때마다 번호를 하나씩 올립니다(MB11 → MB11.1 → MB11.2 …).
 //   1) 아래 CHANGELOG 맨 앞에 새 항목을 추가하고  2) VERSION 을 그 항목의 v 와 같게 바꿉니다(테스트가 둘이 같은지 확인합니다).
 // items 는 교사가 읽기 쉬운 짧은 문장으로 씁니다.
-export const VERSION = 'MB12.54';
+export const VERSION = 'MB12.55';
 
 // 데스크톱 프로그램(Windows 설치 파일). 사이트를 고칠 때마다 사이트 버전(MB11.N)과 같은 번호로 올립니다(MB11.5 ↔ 11.5.0).
 // desktop/package.json 의 version 과 같아야 하고, main 에 합쳐지면 GitHub Actions 가 설치 파일을 만들어 Release 로 올립니다(테스트가 세 값이 같은지 확인).
-export const DESKTOP = { version: '12.54.0', macFile: 'PHONE-Mac.dmg', macDownload: 'https://github.com/gpqls1389-tech/ministry-secretary/releases/latest/download/PHONE-Mac.dmg', file: 'PHONE-Setup.exe', download: 'https://github.com/gpqls1389-tech/ministry-secretary/releases/latest/download/PHONE-Setup.exe', page: 'https://github.com/gpqls1389-tech/ministry-secretary/releases/latest', sizeMB: 116 };
+export const DESKTOP = { version: '12.55.0', macFile: 'PHONE-Mac.dmg', macDownload: 'https://github.com/gpqls1389-tech/ministry-secretary/releases/latest/download/PHONE-Mac.dmg', file: 'PHONE-Setup.exe', download: 'https://github.com/gpqls1389-tech/ministry-secretary/releases/latest/download/PHONE-Setup.exe', page: 'https://github.com/gpqls1389-tech/ministry-secretary/releases/latest', sizeMB: 116 };
 
 export const CHANGELOG = [
+  { v: 'MB12.55', date: '2026-12-04', items: ['로그인 화면에 ‘아이폰·아이패드 설치법’ 안내를 넣었어요. Safari에서 홈 화면에 추가하면 앱처럼 쓸 수 있어요.'] },
   { v: 'MB12.54', date: '2026-12-04', items: ['아이패드에 맞게 다듬었어요: 손가락으로 누르기 쉬운 버튼·메뉴 크기, Safari 도구 막대에 가리지 않는 왼쪽 메뉴, 세로 화면의 로그인과 아래 메뉴 크기, 좁은 가로 폭의 표.'] },
   { v: 'MB12.53', date: '2026-12-04', items: ['로그인 화면을 한 화면에 들어오게 정리했어요: 로고를 줄이고 아래 안내 문장을 뺐어요.', '로고 아래에 포네 소개 홈페이지 링크를 넣었어요.'] },
   { v: 'MB12.52', date: '2026-12-04', items: ['브라우저에서 쓰는 Phone-Basic의 설정에 ‘로그인 화면으로 가기’를 넣었어요.'] },
