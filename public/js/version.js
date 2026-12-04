@@ -2,13 +2,14 @@
 // 규칙: 사용자가 따로 말하기 전까지는 사이트를 고칠 때마다 번호를 하나씩 올립니다(MB11 → MB11.1 → MB11.2 …).
 //   1) 아래 CHANGELOG 맨 앞에 새 항목을 추가하고  2) VERSION 을 그 항목의 v 와 같게 바꿉니다(테스트가 둘이 같은지 확인합니다).
 // items 는 교사가 읽기 쉬운 짧은 문장으로 씁니다.
-export const VERSION = 'MB12.44';
+export const VERSION = 'MB12.45';
 
 // 데스크톱 프로그램(Windows 설치 파일). 사이트를 고칠 때마다 사이트 버전(MB11.N)과 같은 번호로 올립니다(MB11.5 ↔ 11.5.0).
 // desktop/package.json 의 version 과 같아야 하고, main 에 합쳐지면 GitHub Actions 가 설치 파일을 만들어 Release 로 올립니다(테스트가 세 값이 같은지 확인).
-export const DESKTOP = { version: '12.44.0', macFile: 'PHONE-Mac.dmg', macDownload: 'https://github.com/gpqls1389-tech/ministry-secretary/releases/latest/download/PHONE-Mac.dmg', file: 'PHONE-Setup.exe', download: 'https://github.com/gpqls1389-tech/ministry-secretary/releases/latest/download/PHONE-Setup.exe', page: 'https://github.com/gpqls1389-tech/ministry-secretary/releases/latest', sizeMB: 116 };
+export const DESKTOP = { version: '12.45.0', macFile: 'PHONE-Mac.dmg', macDownload: 'https://github.com/gpqls1389-tech/ministry-secretary/releases/latest/download/PHONE-Mac.dmg', file: 'PHONE-Setup.exe', download: 'https://github.com/gpqls1389-tech/ministry-secretary/releases/latest/download/PHONE-Setup.exe', page: 'https://github.com/gpqls1389-tech/ministry-secretary/releases/latest', sizeMB: 116 };
 
 export const CHANGELOG = [
+  { v: 'MB12.45', date: '2026-12-04', items: ['Microsoft Store용 ‘포네 라이트’ 개인정보처리방침 페이지(/privacy-lite)를 추가했어요.'] },
   { v: 'MB12.44', date: '2026-12-03', items: ['명단에 생일을 넣으면(등록·수정·명단의 ‘+ 생일’·한꺼번에 등록) 해마다 그날 홈 달력, 일정·계획 달력, 날짜 팝업에 생일이 표시돼요. 누르면 그 사람의 정보가 열려요.'] },
   { v: 'MB12.43', date: '2026-12-03', items: ['앱을 켤 때 흰 화면에서 멈출 수 있던 문제를 줄였어요: 기기 저장소가 늦거나 멈춰도 화면을 바로 열고, 연결이 느리면 4초 뒤 저장해 둔 화면으로 열어요.'] },
   { v: 'MB12.42', date: '2026-12-03', items: ['로그인해서 쓸 때(설치 프로그램 포함) 설정 화면이 빈 화면으로 열리던 오류를 고쳤어요.', '어떤 화면에서 오류가 나도 빈 화면 대신 안내와 새로 고침 버튼이 보여요.'] },
