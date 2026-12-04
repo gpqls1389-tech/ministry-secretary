@@ -20,3 +20,7 @@ test('Phone-Basic 브라우저판: 파일 연결, 로그인 화면 버튼, 서�
   assert.match(read('sw.js'), /url\.pathname\.startsWith\('\/basic\/'\)/);
   assert.match(read('img/logo-horizontal.svg'), /PH&#332;N&#274; PRO/);
 });
+
+test('Phone-Basic 브라우저판: 설정에서 로그인 화면으로 갈 수 있다', () => {
+  assert.match(read('basic/js/phone-basic.js'), /로그인 화면으로 가기/);
+});
