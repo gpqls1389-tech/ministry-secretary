@@ -171,6 +171,7 @@ function makeAdapter(initial, serverStr = initial, startDirty = false) {
 }
 
 // 로고(로고/phone-logo-stacked.svg): 조각마다 class를 붙여 하나씩 나타나게 한다
+const PROMO_URL = 'https://phone-intro.pages.dev/'; // 홍보 사이트(별도 Pages 프로젝트). 열 때 아무 정보도 덧붙이지 않는다
 const LOGO = `<svg class="auth-logo" viewBox="0 0 1000 1100" role="img" aria-label="PHŌNĒ 포네"><g transform="translate(-141 -60)"><g fill="#43512E"><path class="lp lp1" d="M365 410 Q365 388 380 376 L482 293 V523 L571 577 V692 Q471 666 379 599 Q365 588 365 566Z"/><path class="lp lp2" d="M571 336 Q571 317 586 302 L785 147 Q807 130 827 143 L899 193 Q918 206 918 229 V480 Q918 501 901 515 L810 582 V339 Q810 327 799 320 L690 260 V792 L571 893Z"/><path class="lp lp3" fill="#303B23" d="M379 599 L482 523 L571 577 V692 Q474 665 379 599Z M690 582 H810 L690 680Z"/></g></g><g transform="translate(95 890)"><g fill="#43512E" fill-rule="evenodd"><path class="lp lp4" d="M0 20H51Q100 20 100 60Q100 100 51 100H24V146H0Z M24 40V80H49Q76 80 76 60Q76 40 49 40Z"/><path class="lp lp5" d="M168 20H192V70H256V20H280V146H256V91H192V146H168Z"/><path class="lp lp6" d="M459 83A67 67 0 1 1 325 83A67 67 0 1 1 459 83Z M435 83A43 47 0 1 0 349 83A43 47 0 1 0 435 83Z M357 0H427V14H357Z"/><path class="lp lp7" d="M528 20H551L619 106V20H642V146H620L551 57V146H528Z"/><path class="lp lp8" d="M718 20H810V41H742V70H801V91H742V125H810V146H718Z M730 0H798V14H730Z"/></g></g></svg>`;
 // 로그인·가입 화면(왼쪽 소개 + 오른쪽 입력). preview=true면 서버 없이 모양만 보여 준다(설정 → 로그인 화면 미리보기).
 function showLogin(signupOpen, { preview = false, quick = null, bootstrap = false } = {}) {
@@ -182,10 +183,11 @@ function showLogin(signupOpen, { preview = false, quick = null, bootstrap = fals
     const el = document.createElement('div'); el.id = 'auth'; document.body.appendChild(el); let tab = quick ? 'quick' : 'login'; const cred = desktopCred(); let note = '';
     let intro = true; // 로고 등장 효과는 화면을 처음 열 때만(탭을 바꿀 때는 다시 재생하지 않는다)
     const draw = (err = '') => {
-      el.innerHTML = `<div class="auth-wrap">
+      el.innerHTML = `<div class="auth-wrap${tab === 'register' ? ' reg' : ''}">
         <section class="auth-hero${intro ? ' intro' : ''}">
           <p class="auth-say"><span>포네는 사역자를 돕는 사이트입니다.</span> <span>사역자의 행정을 함께 도와 더 나은 교회를 만들어갑니다.</span></p>
           ${LOGO}
+          <a class="auth-promo" href="${PROMO_URL}" target="_blank" rel="noopener noreferrer">포네 소개 홈페이지 보기 ↗</a>
         </section>
         <section class="auth-pane">
           ${preview ? '<div class="auth-preview"><span>👀 미리보기 화면이에요. 실제 로그인은 되지 않아요.</span><span class="sp"></span><button class="sm" id="pv-close" type="button">닫기</button></div>' : ''}
@@ -204,10 +206,8 @@ function showLogin(signupOpen, { preview = false, quick = null, bootstrap = fals
               <button class="pri"${tab === 'register' && !bootstrap && !signupOpen ? ' disabled' : ''}>${tab === 'login' ? '로그인' : bootstrap ? '가입하고 시작' : '가입 신청 보내기'}</button>
             </form>`}
             ${preview || tab === 'register' || !desktopFile() ? '' : '<div class="guestbox"><button class="ghost" id="filego" type="button">내 컴퓨터에만 저장하고 쓰기</button><p class="small">서버·로그인 없이 이 컴퓨터(내 문서\\목회비서 폴더)에만 저장해요. 다른 기기와는 동기화되지 않고, 설정에서 언제든 서버 계정으로 옮길 수 있어요.</p></div>'}
-            ${preview || tab === 'register' ? '' : '<div class="guestbox"><a class="btnlike ghost basicgo" href="/basic/">Phone-Basic 무료로 쓰기</a><p class="small">로그인 없이 바로 써요. 부서 하나, 교인 30명 같은 한도가 있고, 자료는 이 브라우저에만 저장돼요.</p></div>'}
-            ${preview || tab === 'register' ? '' : '<div class="guestbox"><button class="ghost" id="guestgo" type="button">게스트로 둘러보기</button><p class="small">로그인 없이 가상 데이터로 써 볼 수 있어요. 입력한 내용은 저장되지 않고, 창을 닫거나 새로고침하면 사라져요.</p></div>'}
+            ${preview || tab === 'register' ? '' : '<div class="guestbox"><div class="guestrow"><a class="btnlike ghost basicgo" href="/basic/">Phone-Basic 무료로 쓰기</a><button class="ghost" id="guestgo" type="button">게스트로 둘러보기</button></div><p class="small">Basic은 로그인 없이 이 브라우저에만 저장(한도 있음), 게스트는 가상 데이터라 저장되지 않아요.</p></div>'}
           </div>
-          <p class="auth-foot">로그인하면 사용자마다 따로 저장돼요. 같은 사이트를 써도 다른 사람의 데이터는 보이지 않아요. 공용 컴퓨터에서는 사용 후 꼭 로그아웃하세요. 비밀번호를 잊으면 관리자에게 문의하세요(자동 재설정은 아직 없어요).</p>
         </section></div>`;
       intro = false;
       el.querySelectorAll('[data-t]').forEach(a => { a.onclick = () => { tab = a.dataset.t; note = ''; draw(); }; a.tabIndex = 0; a.setAttribute('role', 'button'); a.onkeydown = e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); a.click(); } }; });
