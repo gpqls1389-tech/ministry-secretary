@@ -240,7 +240,7 @@ function render() {
   paintBar();
   paintSave();
   overview(); const V = { teacher: vTeacher, checkin: vCheckin, home: vHome, allwork: vAllWork, weekrep: vWeekRep, dups: vDups, search: vSearch, plan: vPlan, events: vEvents, event: vEvent, services: vServices, service: vService, worship: vWorship, att: vAtt, sermon: vSermon, shelf: vShelf, schedule: vSchedule, assets: vAssets, asset: vAsset, admin: vAdmin, console: vConsole, doc: vDoc, report: vReport, annual: vAnnual, ministry: vMinistry, curricula: vCurricula, curriculum: vCurriculum, resources: vResources, guides: vGuides, season: vSeason, people: vPeople, money: vMoney, settings: vSettings, handover: vHandover, brief: vBrief, church: vChurch, cshare: vShare, cpost: vNews, community: vCommunity, post: vPost, dm: vDm, chat: vChat, 'login-preview': vLoginPreview }[view] || vHome;
-  document.body.dataset.view = V[view] ? view : 'home'; // 화면별 모양(홈은 달력 중심)
+  document.body.dataset.view = V === vHome ? 'home' : view; // 화면별 모양(홈은 달력 중심)
   $('#main').innerHTML = ''; $('#main').classList.toggle('attmode', view === 'att');
   try { V(id ? Number(id) : null); addRelated(view, id ? Number(id) : null); paintNotice(view); } catch (e) { console.error(e); screenError(); } // 한 화면의 오류가 빈 화면이 되지 않게
   document.body.classList.remove('nav-open');
