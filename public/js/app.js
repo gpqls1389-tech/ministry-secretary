@@ -714,7 +714,7 @@ function gospelForm() {
   const d = modal(`<form method="dialog" class="dlg wide"><h3>가스펠 프로젝트 목차 넣기</h3>
     <p class="help mute small">두란노 《가스펠 프로젝트》의 권·단원·과 <b>제목만</b> 새 교재로 만들어요. 교재 본문·활동은 들어 있지 않고, 과별 성경 본문은 공개 목차에 없어 비워 둬요. 지금 있는 교재와 예배는 바뀌지 않아요. <a href="${GOSPEL_HOME}" target="_blank" rel="noopener noreferrer">출처: 두란노 공식 커리큘럼</a> (일부 권은 예스24·두란노몰 상품 목차 · ${GOSPEL_CHECKED} 확인)</p>
     <div class="tablewrap"><table class="t"><thead><tr><th>연령</th><th>넣을 부서</th></tr></thead><tbody>${rows}</tbody></table></div>
-    <fieldset class="gpvols"><legend>넣을 권 (12권 모두면 3년 과정 · 차례대로 한 해 4권씩)</legend>${GOSPEL_VOLUMES.map(v => `<label><input type="checkbox" name="vol" value="${v.code}" checked> ${esc(v.short)} ${esc(v.title)} <span class="mute small">(${esc(v.books)})</span></label>`).join('')}</fieldset>
+    <fieldset class="gpvols"><legend>넣을 권 (12권 모두면 3년 과정 · 차례대로 한 해 4권씩)</legend>${GOSPEL_VOLUMES.map(v => `<label><input type="checkbox" name="vol" value="${v.code}" checked> <span>${esc(v.short)} ${esc(v.title)} <span class="mute small">(${esc(v.books)})</span></span></label>`).join('')}</fieldset>
     <p class="help mute small">절기 교재 ‘성탄과 부활’과 영유아부는 넣지 않았어요(성탄과 부활은 과 목차를 확인하지 못했어요).</p>
     <div class="err"></div><div class="dlg-foot"><button type="button" data-x>취소</button><button class="pri">교재 만들기</button></div></form>`);
   $('[data-x]', d).onclick = () => d.close();

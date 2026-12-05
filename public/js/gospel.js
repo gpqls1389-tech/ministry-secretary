@@ -37,7 +37,7 @@ export function gospelDept(lineKey, depts) {
 export function gospelUrl(vol, lineKey) {
   const e = GOSPEL_DATA[vol] && GOSPEL_DATA[vol][lineKey]; if (!e) return '';
   if (e.src[0] === 'y') return `https://www.yes24.com/product/goods/${e.src.slice(1)}`;
-  if (e.src[0] === 'm') return `https://www.duranno.com/Store/test/item_detail.asp?itm_num=${e.src.slice(1)}`;
+  if (e.src[0] === 'm') return `https://mall.duranno.com/detail/detail.asp?itm_num=${e.src.slice(1)}`;
   return `${SITE}book_detail.asp?cd=${vol}${lineKey}_${e.src}`;
 }
 export const gospelSourceName = (vol, lineKey) => ({ y: '예스24 상품 목차', m: '두란노몰 상품 목차' }[(GOSPEL_DATA[vol][lineKey].src)[0]] || '두란노 공식 교재 안내');
