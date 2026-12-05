@@ -78,3 +78,9 @@ test('용량·사용량 표시', () => {
   assert.equal(size(1_500_000), '1.5MB'); assert.match(meter('요청', 90_000, 100_000), /90%/); assert.match(meter('요청', 90_000, 100_000), /class="hot"/);
   assert.match(usageHtml({ linked: false }, s => s), /CF_ANALYTICS_TOKEN/);
 });
+
+test('설치 안내: 아이폰·갤럭시 순서가 있고 로그인 화면에는 없다', async () => {
+  const { installGuideHtml } = await import('../public/js/install.js');
+  assert.match(installGuideHtml('ios'), /Safari/); assert.match(installGuideHtml('galaxy'), /삼성 인터넷/);
+  const fs = await import('node:fs'); assert.doesNotMatch(fs.readFileSync(new URL('../public/js/auth.js', import.meta.url), 'utf8'), /ioshelp|설치법/);
+});
