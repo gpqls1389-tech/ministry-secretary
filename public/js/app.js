@@ -64,6 +64,7 @@ import { GUIDES, GUIDE_CHECKED, guideKeyFor, guideTasks } from './guides.js';
 import { VERSION, CHANGELOG, DESKTOP } from './version.js';
 import { DEPT_KINDS, NEWCOMER_STEPS, AWAY_REASONS, AWAY_EVERY, EXAM_TYPE, MAX_CHECKS, KIND_INFO, PRESET_DEPTS, personKindOf, starterKeyOf, sermonKeyOf, SELF_CONTACT, DEPT_MAX } from './ministry.js';
 import { CURRICULUM_PRESETS, PICK_PRESETS, LESSON_FIELDS, parseLessonText, lessonLabel, bundleItems, guessCurriculumDept } from './curriculum.js';
+import { GOSPEL_LINES, GOSPEL_VOLUMES, GOSPEL_HOME, GOSPEL_CHECKED, gospelDept, gospelSources } from './gospel.js';
 import { enhanceDates, ganttChart, lineChart } from './ui.js';
 import { isStandalone, canPromptInstall, promptInstall, fetchLatestVersion, watchUpdates, desktopVersion, cmpSemver, installGuideHtml } from './install.js';
 import { kstNow, startReminders, snoozeTodo, notifyPermission, askNotifyPermission, desktopNotify } from './reminders.js';
@@ -667,7 +668,7 @@ function lessonEditor(id) {
 function curriculumForm(v = {}) {
   const isNew = !v.id;
   form({ title: isNew ? '새 교재 만들기' : '교재 정보 수정', values: { dept_id: v.dept_id ?? workDept(), preset: 'custom', years: v.years || '', perYear: '', ...v },
-    intro: isNew ? '<p class="help mute small">교재 ‘틀’을 고르면 몇 년 주기·과 수가 채워진 빈 교재가 만들어져요. 과 제목·본문은 가지고 있는 교재 목차를 보고 적거나 붙여 넣으세요(출판사 교재 내용은 저작권 때문에 앱에 넣어 두지 않았어요).</p>' : '',
+    intro: isNew ? '<p class="help mute small">교재 ‘틀’을 고르면 몇 년 주기·과 수가 채워진 빈 교재가 만들어져요. 과 제목·본문은 가지고 있는 교재 목차를 보고 적거나 붙여 넣으세요(교재 틀에는 과 제목·본문이 들어 있지 않아요).</p>' : '',
     fields: [...(isNew ? [{ k: 'preset', label: '교재 틀', type: 'select', options: CURRICULUM_PRESETS.map(p => [p.key, p.name]) }] : []), { k: 'name', label: isNew ? '교재 이름 (비우면 틀 이름)' : '교재 이름', req: !isNew, ph: '예: 2027 유치부 공과' }, { k: 'dept_id', label: '부서', type: 'select', options: [[0, '모든 부서'], ...deptOpts()] },
       { k: 'years', label: '주기(년)', type: 'select', options: [['', isNew ? '틀에 맞춤' : String(v.years)], [1, '1년'], [2, '2년'], [3, '3년']], hint: '2~3년 교재도 배치할 때 ‘몇 년차’를 골라 한 해씩 끊어 쓸 수 있어요.' }, ...(isNew ? [{ k: 'perYear', label: '한 해 과 수 (비우면 틀에 맞춤)', type: 'number', hint: '교재 목차의 과 수에 맞춰 주세요. 예: 24, 26, 52' }] : [])],
     onOpen: d => { const sel = d.querySelector('[name=preset]'); if (!sel) return; const note = document.createElement('div'); note.className = 'tplnote'; sel.closest('label').after(note); const show = () => { const p = CURRICULUM_PRESETS.find(x => x.key === sel.value); note.innerHTML = `${esc(p.note)}<br><span class="mute">기본 ${p.years}년 · 한 해 ${p.perYear}과${p.source ? ` · <a href="${esc(p.source)}" target="_blank" rel="noopener noreferrer">출처</a>` : ''}</span>`; }; sel.onchange = show; show(); },
@@ -706,6 +707,23 @@ function installDone(res) {
     <p class="help mute small">고치는 방법: 교재 이름을 누르면 과 제목·본문을 표에서 고칠 수 있어요(고친 뒤 다시 ‘연간 배치’하면 예배에 반영돼요). 한 주만 바꾸려면 ‘공과 배치 현황’에서 ✏️ 수정을, 다른 예배가 끼면 ⤵ 한 주 밀기를 누르세요.</p><div class="dlg-foot"><button class="pri" data-x>확인</button></div></div>`);
   d.querySelectorAll('[data-x]').forEach(b => b.onclick = () => d.close());
 }
+// 가스펠 프로젝트: 연령별 목차를 새 교재로 만든다(배치는 교재의 ‘연간 배치’에서)
+function gospelForm() {
+  const depts = store.depts(); const opt = (v, cur, lab) => `<option value="${v}"${String(v) === String(cur) ? ' selected' : ''}>${esc(lab)}</option>`;
+  const rows = GOSPEL_LINES.map(l => { const g = gospelDept(l.key, depts); return `<tr><td><label><input type="checkbox" name="on${l.key}" checked> <b>${esc(l.label)}</b></label></td><td><select name="dept${l.key}" aria-label="${esc(l.label)} 교재를 넣을 부서">${opt(0, g, '모든 부서')}${depts.map(x => opt(x.id, g, x.name)).join('')}${depts.some(x => x.name === l.dept) ? '' : opt('new', g, `＋ ‘${l.dept}’ 부서 새로 만들기`)}</select></td></tr>`; }).join('');
+  const d = modal(`<form method="dialog" class="dlg wide"><h3>가스펠 프로젝트 목차 넣기</h3>
+    <p class="help mute small">두란노 《가스펠 프로젝트》의 권·단원·과 <b>제목만</b> 새 교재로 만들어요. 교재 본문·활동은 들어 있지 않고, 과별 성경 본문은 공개 목차에 없어 비워 둬요. 지금 있는 교재와 예배는 바뀌지 않아요. <a href="${GOSPEL_HOME}" target="_blank" rel="noopener noreferrer">출처: 두란노 공식 커리큘럼</a> (일부 권은 예스24·두란노몰 상품 목차 · ${GOSPEL_CHECKED} 확인)</p>
+    <div class="tablewrap"><table class="t"><thead><tr><th>연령</th><th>넣을 부서</th></tr></thead><tbody>${rows}</tbody></table></div>
+    <fieldset class="gpvols"><legend>넣을 권 (12권 모두면 3년 과정 · 차례대로 한 해 4권씩)</legend>${GOSPEL_VOLUMES.map(v => `<label><input type="checkbox" name="vol" value="${v.code}" checked> <span>${esc(v.short)} ${esc(v.title)} <span class="mute small">(${esc(v.books)})</span></span></label>`).join('')}</fieldset>
+    <p class="help mute small">절기 교재 ‘성탄과 부활’과 영유아부는 넣지 않았어요(성탄과 부활은 과 목차를 확인하지 못했어요).</p>
+    <div class="err"></div><div class="dlg-foot"><button type="button" data-x>취소</button><button class="pri">교재 만들기</button></div></form>`);
+  $('[data-x]', d).onclick = () => d.close();
+  $('form', d).onsubmit = e => { e.preventDefault(); const f = e.target;
+    const picks = GOSPEL_LINES.filter(l => f.elements['on' + l.key].checked).map(l => { const v = f.elements['dept' + l.key].value; return { line: l.key, dept_id: v === 'new' ? v : Number(v) }; });
+    const codes = [...f.querySelectorAll('[name=vol]:checked')].map(x => x.value);
+    try { const res = store.addGospel(picks, codes); d.close(); toast(`교재 ${res.length}개를 만들었어요. ‘연간 배치’로 주일예배에 넣으세요.`); location.hash = '#curricula'; render(); }
+    catch (err) { $('.err', d).textContent = err.message; } };
+}
 function applyForm(cid) {
   const c = store.curriculum(cid); if (!c) return; const t = today(); const y0 = Number(t.slice(5, 7)) >= 11 ? Number(t.slice(0, 4)) + 1 : Number(t.slice(0, 4)); const start = y0 > Number(t.slice(0, 4)) ? `${y0}-01-01` : t;
   form({ title: `‘${c.name}’ 연간 배치`, submit: '배치하기', values: { dept_id: c.dept_id || workDept(), year: 1, start, until: `${y0}-12-31`, pick: 'basic', create: 'yes', fill: 'yes', skip5: c.publisher === '히즈쇼' && c.lessons.filter(l => l.year === 1).length <= 48 ? 'yes' : 'no' },
@@ -718,23 +736,25 @@ function applyForm(cid) {
 function vCurricula() {
   const list = store.curricula().filter(c => !did() || !c.dept_id || c.dept_id === did()); const t = today(); const d = workDept();
   const planAll = store.lessonPlan(d, t, `${Number(t.slice(0, 4)) + 1}-12-31`); const plan = UI.planAll ? planAll : planAll.slice(0, 16);
-  page('📚', '교재·공과', '교재 틀을 만들고 한 해 분량을 주일예배에 자동으로 배치해요.', `<div class="row noprint" style="margin-bottom:12px"><button data-go="#services">예배</button><label class="btnlike pri">교재 통째로 넣기<input type="file" accept=".json,application/json" multiple data-currfile hidden></label><button data-act="newCurr">+ 새 교재(빈 틀)</button></div>
+  page('📚', '교재·공과', '교재 틀을 만들고 한 해 분량을 주일예배에 자동으로 배치해요.', `<div class="row noprint" style="margin-bottom:12px"><button data-go="#services">예배</button><label class="btnlike pri">교재 통째로 넣기<input type="file" accept=".json,application/json" multiple data-currfile hidden></label><button data-act="gospelCurr">가스펠 프로젝트 목차 넣기</button><button data-act="newCurr">+ 새 교재(빈 틀)</button></div>
   <p class="help mute small noprint">교재 파일(.json) 여러 개나 묶음 파일 하나를 고르면 교재를 만들고 부서마다 한 해 분량을 주일에 바로 배치해요. 넣은 뒤 아래에서 고치면 돼요.</p>
-  <div class="res-grid">${list.map(c => { const filled = c.lessons.filter(l => l.title).length; return `<div class="res-card"><a class="res-name" href="#curriculum/${c.id}">${esc(c.name)}</a><p class="res-host mute small">${esc(c.publisher || '직접 만든 교재')} · ${c.years}년 주기 · ${c.lessons.length}과 ${c.dept_id ? '· ' + esc((store.dept(c.dept_id) || {}).name || '') : ''}</p><p class="res-desc small">제목을 적은 과 ${filled}/${c.lessons.length}</p><div class="row"><button class="sm" data-go="#curriculum/${c.id}">과 편집</button><button class="sm pri" data-act="applyCurr" data-id="${c.id}">연간 배치</button></div></div>`; }).join('') || emptyState('아직 교재가 없어요', '교재 파일이 있으면 ‘📦 교재 통째로 넣기’로 한 해 분량을 한 번에 넣으세요. 파일이 없으면 ‘+ 새 교재(빈 틀)’에서 파이디온·히즈쇼·감리회·통합 공과 틀을 골라 목차를 붙여 넣으면 돼요.', '<label class="btnlike sm pri">교재 통째로 넣기<input type="file" accept=".json,application/json" multiple data-currfile hidden></label>')}</div>
+  <div class="res-grid">${list.map(c => { const filled = c.lessons.filter(l => l.title).length; return `<div class="res-card"><a class="res-name" href="#curriculum/${c.id}">${esc(c.name)}</a><p class="res-host mute small">${esc(c.publisher || '직접 만든 교재')} · ${c.years}년 주기 · ${c.lessons.length}과 ${c.dept_id ? '· ' + esc((store.dept(c.dept_id) || {}).name || '') : ''}</p><p class="res-desc small">제목을 적은 과 ${filled}/${c.lessons.length}</p><div class="row"><button class="sm" data-go="#curriculum/${c.id}">과 편집</button><button class="sm pri" data-act="applyCurr" data-id="${c.id}">연간 배치</button></div></div>`; }).join('') || emptyState('아직 교재가 없어요', '교재 파일이 있으면 ‘📦 교재 통째로 넣기’로 한 해 분량을 한 번에 넣으세요. 파일이 없으면 ‘+ 새 교재(빈 틀)’에서 파이디온·히즈쇼·감리회·통합 공과 틀을 골라 목차를 붙여 넣으면 돼요. 가스펠 프로젝트는 위의 ‘가스펠 프로젝트 목차 넣기’로 바로 만들 수 있어요.', '<label class="btnlike sm pri">교재 통째로 넣기<input type="file" accept=".json,application/json" multiple data-currfile hidden></label>')}</div>
   <h2>공과 배치 현황 <span class="mute small">${esc((store.dept(d) || {}).name || '')} · 오늘 이후</span></h2>
   <div class="tablewrap"><table class="t"><thead><tr><th>주일</th><th>예배</th><th>공과</th><th class="noprint">고치기</th></tr></thead><tbody>${plan.map(s => `<tr><td><a href="#service/${s.id}">${md(s.date)}</a></td><td>${esc(s.title)}</td><td>${s.lesson ? `<b>${esc(lessonLabel(s.lesson))}</b> <span class="mute small">${esc(s.lesson.cname)}</span>` : '<span class="tag warn">공과 쉼</span>'}</td><td class="noprint nowrap">${s.lesson ? `<button class="sm ghost" data-act="lessonEdit" data-id="${s.id}" title="이 주 공과 내용·항목 고치기">수정</button> <button class="sm ghost" data-act="lessonShift" data-id="${s.id}" title="이 주는 쉬고 뒤로 한 주씩 밀기">한 주 밀기</button>` : `<button class="sm ghost" data-act="lessonPull" data-id="${s.id}">다시 넣기</button>`}</td></tr>`).join('') || '<tr><td colspan="4" class="mute">아직 배치한 공과가 없어요.</td></tr>'}</tbody></table></div>
   ${planAll.length > 16 ? `<div class="row noprint" style="margin-top:8px"><button class="sm" data-act="togglePlanAll">${UI.planAll ? '16주만 보기' : `전체 ${planAll.length}주 보기`}</button></div>` : ''}
-  <p class="help mute small">출판사 교재의 과 제목·본문은 저작권이 있어 앱에 미리 넣어 두지 않았어요. 교재 틀의 주기·과 수는 공개 자료로 확인한 값이고, ‘확인 필요’로 적힌 값은 교재 목차를 보고 고쳐 주세요.</p>`);
+  <p class="help mute small">출판사 교재의 본문·활동은 저작권이 있어 앱에 넣지 않아요. ‘가스펠 프로젝트 목차 넣기’는 공개된 단원·과 제목만 담고, 다른 교재 틀의 과 제목·본문은 비어 있어요. 교재 틀의 주기·과 수는 공개 자료로 확인한 값이고, ‘확인 필요’로 적힌 값은 교재 목차를 보고 고쳐 주세요.</p>`);
 }
 function vCurriculum(id) {
   const c = store.curriculum(id); if (!c) { page('📚', '교재', '', '<div class="callout bad">교재를 찾을 수 없습니다.</div>'); return; }
   const yr = Math.min(UI.cYear || 1, c.years); const rows = c.lessons.filter(l => l.year === yr);
+  const gp = gospelSources(c); const unitRow = (l, i) => (gp.length && l.note && l.note !== (rows[i - 1] || {}).note ? `<tr class="unitrow"><th colspan="6">${esc(l.note)}</th></tr>` : '');
   const cell = (l, i, k, w) => `<td><input class="cell-in" data-lf="${i}" data-k="${k}" value="${esc(l[k])}" maxlength="${k === 'memory' || k === 'supplies' ? 160 : k === 'activity' ? 200 : 80}" style="min-width:${w}px" aria-label="${l.no}과 ${LESSON_FIELDS.find(f => f[0] === k)[1]}"></td>`;
   page('📚', c.name, `${esc(c.publisher || '직접 만든 교재')} · ${c.years}년 주기`, `<div class="row noprint" style="margin-bottom:12px"><button data-go="#curricula">교재 목록</button><button data-act="editCurr" data-id="${id}">정보 수정</button><button class="ghost" data-act="exportCurr" data-id="${id}">파일로 내보내기</button><button class="pri" data-act="applyCurr" data-id="${id}">연간 배치</button><span class="sp"></span><button class="dng" data-act="delCurr" data-id="${id}">교재 삭제</button></div>
   ${c.note ? `<div class="tplnote">${esc(c.note)}${c.source ? ` · <a href="${esc(c.source)}" target="_blank" rel="noopener noreferrer">출처</a>` : ''}</div>` : ''}
+  ${gp.length ? `<details class="guide noprint"><summary>권별 출처 (${gp.length}권)</summary><ul class="small">${gp.map(v => `<li><a href="${esc(v.url)}" target="_blank" rel="noopener noreferrer">${esc(v.short)} ${esc(v.title)}</a> <span class="mute">${esc(v.from)}</span></li>`).join('')}</ul></details>` : ''}
   ${c.years > 1 ? `<div class="tabs">${Array.from({ length: c.years }, (_, i) => `<a data-cyear="${i + 1}" class="${yr === i + 1 ? 'on' : ''}">${i + 1}년차 (${c.lessons.filter(l => l.year === i + 1).length}과)</a>`).join('')}</div>` : ''}
   <details class="guide noprint"><summary>목차 붙여 넣기 (${yr}년차를 통째로 바꾸기)</summary><p class="help mute small">한 줄에 한 과씩: <code>과 번호 | 공과 제목 | 성경 본문 | 암송 구절 | 활동 | 준비물</code>. 엑셀에서 복사하면 칸이 탭으로 나뉘어 그대로 붙여 넣을 수 있어요. 과 번호는 빼도 돼요.</p><textarea id="cpaste" rows="6" placeholder="1 | (공과 제목) | (본문 장·절) | (암송 구절)"></textarea><div class="row" style="margin-top:8px"><button class="pri" data-act="pasteCurr" data-id="${id}" data-year="${yr}">미리 보고 넣기</button></div></details>
-  <div class="tablewrap" style="margin-top:12px"><table class="t lessons"><thead><tr><th style="width:56px">과</th><th>공과 제목</th><th>성경 본문</th><th>암송 구절</th><th>활동</th><th>준비물</th></tr></thead><tbody>${rows.map((l, i) => `<tr><td><input class="cell-in" type="number" min="1" max="200" data-lf="${i}" data-k="no" value="${l.no}" style="width:56px" aria-label="과 번호"></td>${cell(l, i, 'title', 180)}${cell(l, i, 'scripture', 120)}${cell(l, i, 'memory', 140)}${cell(l, i, 'activity', 140)}${cell(l, i, 'supplies', 120)}</tr>`).join('') || '<tr><td colspan="6" class="mute">이 해에 과가 없어요. ‘과 추가’나 ‘목차 붙여 넣기’를 쓰세요.</td></tr>'}</tbody></table></div>
+  <div class="tablewrap" style="margin-top:12px"><table class="t lessons"><thead><tr><th style="width:56px">과</th><th>공과 제목</th><th>성경 본문</th><th>암송 구절</th><th>활동</th><th>준비물</th></tr></thead><tbody>${rows.map((l, i) => `${unitRow(l, i)}<tr><td><input class="cell-in" type="number" min="1" max="200" data-lf="${i}" data-k="no" value="${l.no}" style="width:56px" aria-label="과 번호"></td>${cell(l, i, 'title', 180)}${cell(l, i, 'scripture', 120)}${cell(l, i, 'memory', 140)}${cell(l, i, 'activity', 140)}${cell(l, i, 'supplies', 120)}</tr>`).join('') || '<tr><td colspan="6" class="mute">이 해에 과가 없어요. ‘과 추가’나 ‘목차 붙여 넣기’를 쓰세요.</td></tr>'}</tbody></table></div>
   <div class="row noprint" style="margin-top:10px"><button class="pri" data-act="saveCurr" data-id="${id}" data-year="${yr}">${yr}년차 저장</button><button data-act="addLesson" data-id="${id}" data-year="${yr}">+ 과 추가</button><button class="ghost" data-act="delLesson" data-id="${id}" data-year="${yr}">마지막 과 빼기</button><span class="mute small">빈 과는 ‘${'1과'}’처럼 번호만 보여요.</span></div>`);
 }
 
@@ -1429,7 +1449,7 @@ function pdfWizard(cfg) {
   };
 }const closeDialogs = () => $$('dialog').forEach(x => x.close());
 // 교재 편집 표의 입력값을 모은다(저장 전 ‘과 추가·빼기’를 해도 적던 내용이 사라지지 않게)
-const collectLessons = (cid, yr) => { const c = store.curriculum(cid); const edits = []; $('[data-lf]').forEach(inp => { const i = Number(inp.dataset.lf); edits[i] = edits[i] || {}; edits[i][inp.dataset.k] = inp.value; });
+const collectLessons = (cid, yr) => { const c = store.curriculum(cid); const edits = []; $$('[data-lf]').forEach(inp => { const i = Number(inp.dataset.lf); edits[i] = edits[i] || {}; edits[i][inp.dataset.k] = inp.value; });
   const rows = c.lessons.filter(l => l.year === yr).map((l, i) => ({ ...l, ...(edits[i] || {}), year: yr })); return { c, rows, others: c.lessons.filter(l => l.year !== yr) }; };
 const ACT = {
   fontUse: d => { try { localStorage.setItem(d.for === 'head' ? 'ms:fontHead' : 'ms:fontBody', d.id); } catch { /* 저장 불가여도 이번 화면에는 적용 */ } applyFonts(); const sm = $(`#font-${d.for}`), item = $(`.fp-item[data-for="${d.for}"][data-id="${d.id}"]`); if (sm && item) { sm.innerHTML = item.innerHTML; $$(`.fp-item[data-for="${d.for}"]`).forEach(x => x.classList.toggle('on', x === item)); sm.parentElement.open = false; } toast(`${d.for === 'head' ? '제목' : '본문'} 글꼴을 바꿨어요.`); },
@@ -1456,6 +1476,7 @@ const ACT = {
   backPerson: d => { store.returnFromAway(Number(d.id)); toast('현재 명단으로 돌아왔어요.'); render(); },
   exportCurr: d => { const j = store.exportCurriculum(Number(d.id)); download(`${j.name}.json`, JSON.stringify(j, null, 1), 'application/json'); toast('교재 파일을 내려받았어요. 교회 안에서만 나눠 쓰세요.'); },
   newCurr: () => curriculumForm(),
+  gospelCurr: () => gospelForm(),
   editCurr: d => curriculumForm(store.curriculum(Number(d.id))),
   applyCurr: d => applyForm(Number(d.id)),
   delCurr: async d => { if (await ask('이 교재를 삭제할까요? 이미 예배에 배치한 공과 내용은 그대로 남아요.', '삭제')) { store.deleteCurriculum(Number(d.id)); location.hash = '#curricula'; toast('삭제했어요.'); } },
