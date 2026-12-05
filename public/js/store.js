@@ -746,6 +746,68 @@ export function createStore(storage, today = kstToday) {
       const u = api.deptUsage(id); if (u.total) throw new ValidationError(`이 부서에 기록이 있어 지울 수 없어요(인원 ${u.people} · 행사 ${u.events} · 예배 ${u.services} · 회계 ${u.transactions + u.budgets} · 일정 ${u.schedules}). 기록을 먼저 옮기거나 지워 주세요.`);
       S.depts = S.depts.filter(x => x.id !== id); if (S.deptCfg) delete S.deptCfg[id]; save();
     },
+    // 두 부서를 하나로 합친다(MB12.62). keepId 부서가 새 이름·종류를 갖고, otherId 부서의 기록을 모두 옮긴 뒤 otherId를 없앤다.
+    // 중간에 문제가 생기면 합치기 전 상태로 되돌린다. 같은 교인 번호로 두 부서에 속한 사람은 한 줄로 합친다.
+    mergeDepts(keepId, otherId, name, kind) {
+      const A = dept(keepId), B = dept(otherId); if (!A || !B) throw new ValidationError('합칠 두 부서를 골라 주세요.'); if (A.id === B.id) throw new ValidationError('서로 다른 두 부서를 골라 주세요.');
+      const n = String(name || '').replace(/\s+/g, ' ').trim(); if (!n) throw new ValidationError('새 부서 이름을 입력하세요.'); if (n.length > 12) throw new ValidationError('부서 이름은 12자까지예요.');
+      if (S.depts.some(d => d.id !== A.id && d.id !== B.id && d.name === n)) throw new ValidationError('같은 이름의 부서가 이미 있어요.');
+      const k = kind || A.kind; if (!Object.hasOwn(DEPT_KINDS, k)) throw new ValidationError('부서 종류를 고르세요.');
+      const before = JSON.stringify(S);
+      try {
+        const t = today(); const oldNames = [A.name, B.name]; const mine = x => x.dept_id === A.id || x.dept_id === B.id;
+        // 지난 예배의 재적은 합치기 전 명단으로 고정한다(옮겨 온 사람 때문에 지난 출석률이 달라지지 않게)
+        for (const s of S.services) if (mine(s) && !s.roster && s.date < t) { const ids = new Set(activeIds(s.dept_id)); for (const a of S.attendance) if (a.service_id === s.id) ids.add(a.person_id); s.roster = [...ids]; s.rosterLate = true; }
+        // 두 부서에 모두 속한 같은 교인(교인 번호가 같음)
+        const swap = new Map();
+        for (const q of S.people.filter(p => p.dept_id === B.id && p.member_id)) {
+          const p = S.people.find(x => x.dept_id === A.id && x.member_id === q.member_id && ![...swap.values()].includes(x.id)); if (!p) continue;
+          swap.set(q.id, p.id); const info = { ...(q.info || {}), ...(p.info || {}) }; if (Object.keys(info).length) p.info = info;
+          p.class_name = p.class_name || q.class_name || ''; p.birth_year = p.birth_year || q.birth_year || null; if (q.status === 'active') p.status = 'active';
+        }
+        if (swap.size) {
+          const to = id => (swap.has(id) ? swap.get(id) : id);
+          const dedupe = (list, key, merge) => { const m = new Map(); const out = []; for (const x of list) { const k2 = key(x); const had = m.get(k2); if (had) merge(had, x); else { m.set(k2, x); out.push(x); } } return out; };
+          for (const key of ['attendance', 'participants', 'growth', 'visits']) for (const x of (S[key] || [])) if (swap.has(x.person_id)) x.person_id = to(x.person_id);
+          S.attendance = dedupe(S.attendance, x => `${x.service_id}|${x.person_id}`, (a, b) => { a.present = a.present || b.present; });
+          S.participants = dedupe(S.participants, x => `${x.event_id}|${x.person_id}`, (a, b) => { if (b.status === 'attended' || a.status === 'cancelled') a.status = b.status; });
+          S.growth = dedupe(S.growth || [], x => `${x.service_id}|${x.person_id}`, (a, b) => { a.items = [...new Set([...a.items, ...b.items])]; });
+          for (const s of S.services) if (s.roster) s.roster = [...new Set(s.roster.map(to))];
+          for (const x of (S.teacherBox || [])) if (x.data && swap.has(x.data.person_id)) x.data.person_id = to(x.data.person_id);
+          S.people = S.people.filter(p => !swap.has(p.id));
+        }
+        // 회계 예산: 같은 해·항목은 더한다
+        for (const b of S.budgets.filter(x => x.dept_id === B.id)) { const had = S.budgets.find(x => x.dept_id === A.id && x.year === b.year && x.category === b.category); if (had) { had.amount += b.amount; S.budgets.splice(S.budgets.indexOf(b), 1); } else b.dept_id = A.id; }
+        // 절기 계획: 내용까지 똑같은 것만 하나로
+        const sig = x => { const { id, dept_id, ...rest } = x; return JSON.stringify(rest); };
+        const have = new Set(S.seasons.filter(x => x.dept_id === A.id).map(sig)); S.seasons = S.seasons.filter(x => !(x.dept_id === B.id && have.has(sig(x))));
+        // 주간 보고: 같은 주가 둘 다 있으면 글을 이어 붙이고 ‘작성 중’으로 둔다
+        const join = (x, y, max) => { const a = String(x || '').trim(), b = String(y || '').trim(); if (!a || !b || a === b) return a || b; return `[${oldNames[0]}]\n${a}\n\n[${oldNames[1]}]\n${b}`.slice(0, max); };
+        for (const r of (S.reports || []).filter(x => x.dept_id === B.id)) { const had = S.reports.find(x => x.dept_id === A.id && x.week === r.week); if (!had) { r.dept_id = A.id; continue; } for (const [f, max] of [['body', 20000], ['eval', 3000], ['special', 3000], ['plan', 3000]]) had[f] = join(had[f], r[f], max); had.status = 'draft'; had.updated = t; S.reports.splice(S.reports.indexOf(r), 1); }
+        // 연간 계획(목표·월별 주제·평가)
+        for (const key of Object.keys(S.plans)) {
+          const m = /^(\d+)-(\d{4})$/.exec(key); if (!m || Number(m[1]) !== B.id) continue; const dest = `${A.id}-${m[2]}`; const x = S.plans[dest], y = S.plans[key];
+          if (!x) S.plans[dest] = y; else { const themes = { ...(x.themes || {}) }; for (const [mo, v] of Object.entries(y.themes || {})) themes[mo] = themes[mo] && themes[mo] !== v ? `${themes[mo]} / ${v}` : v; S.plans[dest] = { ...y, ...x, goal: join(x.goal, y.goal, 3000), themes, ...(x.review || y.review ? { review: join(x.review, y.review, 3000) } : {}) }; }
+          delete S.plans[key];
+        }
+        // 부서 설정(주간 체크 항목·인수인계서)
+        const ca = S.deptCfg[A.id], cb = S.deptCfg[B.id];
+        if (ca || cb) {
+          const out = { ...(cb || {}), ...(ca || {}) };
+          if ((ca && ca.checks) || (cb && cb.checks)) { const base = api.checks(A.id); out.checks = [...base, ...api.checks(B.id).filter(c => !base.some(x => x.key === c.key || x.label === c.label))]; }
+          const ha = ca && ca.handover, hb = cb && cb.handover;
+          if (ha && hb) { const fields = { ...hb.fields }; for (const [f, v] of Object.entries(ha.fields || {})) fields[f] = join(v, (hb.fields || {})[f], HANDOVER_MAX); out.handover = { ...ha, fields, updated: t }; }
+          S.deptCfg[A.id] = out;
+        }
+        delete S.deptCfg[B.id];
+        if (S.teacherNotice && S.teacherNotice[B.id]) { if (!S.teacherNotice[A.id] || S.teacherNotice[A.id].date < S.teacherNotice[B.id].date) S.teacherNotice[A.id] = S.teacherNotice[B.id]; delete S.teacherNotice[B.id]; }
+        // 나머지 기록은 부서 번호만 바꾼다
+        for (const key of ['people', 'events', 'services', 'transactions', 'seasons', 'schedules', 'assets', 'links', 'curricula', 'orders', 'sermons', 'docs']) for (const x of (S[key] || [])) if (x.dept_id === B.id) x.dept_id = A.id;
+        for (const x of (S.teacherBox || [])) if (oldNames.includes(x.dept)) x.dept = n;
+        S.depts = S.depts.filter(d => d.id !== B.id); A.name = n; A.kind = k; if (!A.custom || !B.custom) delete A.custom; S.teenAdded = true;
+        validateState(S); save(); return { id: A.id, joined: swap.size };
+      } catch (e) { S = JSON.parse(before); rev++; throw e; }
+    },
     // 장년부 속회(‘반·조’ 칸)별 현황: 인원, 최근 출석률, 마지막 심방
     groupSummary(deptId) {
       const M = api.attendanceMatrix(deptId, { last: 8 }); const vis = api.visits({ deptId }); const groups = new Map();

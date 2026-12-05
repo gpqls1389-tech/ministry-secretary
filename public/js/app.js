@@ -980,7 +980,7 @@ function deptCard() {
   const depts = store.depts(); const have = new Set(depts.map(d => d.name)); const addable = PRESET_DEPTS.filter(([n]) => !have.has(n));
   return `<h2 ${A.mode === 'account' ? '' : 'style="margin-top:0"'}>부서 관리</h2><div class="box pad" id="deptbox"><p class="help mute small">기본 부서(아동부·중고등부·청년부)는 그대로 두고 필요한 부서를 더할 수 있어요. 더한 부서는 종류에 맞는 <b>부서 사역 도구</b>와 주간 체크 항목이 함께 만들어져요. 기록이 있는 부서는 지울 수 없어요.</p>
     <div class="tablewrap" style="border:0"><table class="t"><thead><tr><th>부서</th><th>종류</th><th class="num">인원</th><th class="num">기록</th><th></th></tr></thead><tbody>${depts.map(d => { const u = store.deptUsage(d.id); return `<tr><td>${deptTag(d.id)} ${d.custom ? '' : '<span class="tag">기본</span>'}</td><td>${esc(DEPT_KINDS[d.kind] || '')}</td><td class="num">${u.people}명</td><td class="num">${u.total - u.people}건</td><td class="nowrap"><button class="sm" data-act="deptRename" data-id="${d.id}">이름 고치기</button>${d.custom ? ` <button class="sm ghost dng" data-act="deptDel" data-id="${d.id}">지우기</button>` : ''}</td></tr>`; }).join('')}</tbody></table></div>
-    <div class="row" style="margin-top:10px">${addable.map(([n, k]) => `<button class="sm pri" data-act="deptAdd" data-name="${n}" data-kind="${k}">+ ${n} 추가</button>`).join('')}<button class="sm" data-act="deptAddCustom">+ 다른 이름으로 추가</button><span class="mute small">부서는 ${DEPT_MAX}개까지</span></div></div>`;
+    <div class="row" style="margin-top:10px">${addable.map(([n, k]) => `<button class="sm pri" data-act="deptAdd" data-name="${n}" data-kind="${k}">+ ${n} 추가</button>`).join('')}<button class="sm" data-act="deptAddCustom">+ 다른 이름으로 추가</button>${depts.length > 1 ? '<button class="sm" data-act="deptMerge">두 부서 합치기</button>' : ''}<span class="mute small">부서는 ${DEPT_MAX}개까지</span></div></div>`;
 }
 // 저장 방식 카드(설치형 앱): 이 컴퓨터(파일) ↔ 서버 계정
 function storageCard() {
@@ -1516,6 +1516,26 @@ const ACT = {
   },
   deptAdd: d => { store.addDept(d.name, d.kind); toast(`${d.name}를 추가했어요. 부서 사역에서 ${DEPT_KINDS[d.kind]}에 맞는 도구를 볼 수 있어요.`); render(); },
   deptAddCustom: () => form({ title: '부서 추가', submit: '추가', intro: '<p class="help mute small">종류에 따라 부서 사역 도구와 주간 체크 기본 항목, 연락 방식(보호자/본인)이 정해져요.</p>', fields: [{ k: 'name', label: '부서 이름 (12자까지)', req: true, ph: '예: 영아부' }, { k: 'kind', label: '부서 종류', type: 'select', options: Object.entries(DEPT_KINDS), def: 'toddler' }], values: { kind: 'toddler' }, onSubmit: o => { store.addDept(o.name, o.kind); } }),
+  deptMerge: () => {
+    const list = store.depts(); const opts = list.map(d => [String(d.id), d.name]);
+    const cur = list.findIndex(d => String(d.id) === UI.dept); const a = list[cur >= 0 ? cur : 0], b = list.find(d => d.id !== a.id);
+    form({ title: '두 부서 합치기', submit: '합치기', values: { a: String(a.id), b: String(b.id), name: '', kind: '' },
+      intro: '<p class="help mute small">두 부서의 인원·출석·행사·예배·일정·회계·계획·문서를 새 이름의 한 부서로 옮겨요. 같은 해·항목의 예산은 더하고, 같은 주의 보고서와 연간 계획 글은 이어 붙여요. 같은 교인으로 묶인 사람은 한 명으로 합쳐요.</p><p class="small"><b>합친 뒤에는 다시 나눌 수 없어요.</b> 걱정되면 먼저 설정의 ‘내보내기’로 백업해 두세요. 교사 연결(Phone-Teacher)은 부서 이름으로 이어져서 새 이름으로 다시 초대해야 해요.</p>',
+      fields: [
+        { k: 'a', label: '첫 번째 부서', type: 'select', options: opts },
+        { k: 'b', label: '두 번째 부서', type: 'select', options: opts },
+        { k: 'name', label: '새 부서 이름 (12자까지)', req: true, ph: '예: 청소년청년부' },
+        { k: 'kind', label: '새 부서의 종류', type: 'select', options: [['', '첫 번째 부서의 종류 그대로'], ...Object.entries(DEPT_KINDS)] },
+        { k: 'ok', label: '합치면 되돌릴 수 없다는 것을 확인했어요', type: 'checkbox' },
+      ],
+      onSubmit: o => {
+        if (!o.ok) throw new Error('아래 확인 칸에 표시해 주세요.');
+        if (A.mode === 'account') A.snapNext = true; // 합치기 직전 상태를 서버 저장 이력에 남긴다
+        const A1 = Number(o.a), B1 = Number(o.b); const r = store.mergeDepts(A1, B1, o.name, o.kind);
+        if (UI.dept === String(B1)) { UI.dept = String(r.id); lsSet('ms:dept', UI.dept); }
+        toast(`‘${store.dept(r.id).name}’(으)로 합쳤어요.${r.joined ? ` 두 부서에 있던 ${r.joined}명은 한 명으로 합쳤어요.` : ''}`); render();
+      } });
+  },
   deptRename: d => { const x = store.dept(Number(d.id)); form({ title: '부서 이름 고치기', values: { name: x.name }, fields: [{ k: 'name', label: '부서 이름 (12자까지)', req: true }], onSubmit: o => { store.renameDept(x.id, o.name); } }); },
   deptDel: async d => { const x = store.dept(Number(d.id)); if (!x || !(await ask(`‘${x.name}’ 부서를 지울까요? 기록이 없는 부서만 지워져요.`, '지우기'))) return; store.deleteDept(x.id); if (UI.dept === String(x.id)) UI.dept = 'all'; toast('부서를 지웠어요.'); render(); },
   wfilter: d => { UI.wtype = d.t || ''; render(); },
