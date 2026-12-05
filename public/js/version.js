@@ -9,7 +9,7 @@ export const VERSION = 'MB12.60';
 export const DESKTOP = { version: '12.60.0', macFile: 'PHONE-Mac.dmg', macDownload: 'https://github.com/gpqls1389-tech/ministry-secretary/releases/latest/download/PHONE-Mac.dmg', file: 'PHONE-Setup.exe', download: 'https://github.com/gpqls1389-tech/ministry-secretary/releases/latest/download/PHONE-Setup.exe', page: 'https://github.com/gpqls1389-tech/ministry-secretary/releases/latest', sizeMB: 116 };
 
 export const CHANGELOG = [
-  { v: 'MB12.60', date: '2026-12-05', items: ['교재·공과에 ‘가스펠 프로젝트 목차 넣기’가 생겼어요. 유치부·어린이 저학년·고학년·중고등부·청장년(청년부) 12권의 단원·과 제목을 새 교재로 만들어요(본문 내용은 없고, 과별 성경 본문은 비어 있어요).', '유치부 부서가 없으면 넣을 때 새로 만들 수 있어요. 있던 교재는 그대로예요.'] },
+  { v: 'MB12.60', date: '2026-12-05', items: ['교재·공과에 ‘가스펠 프로젝트 목차 넣기’가 생겼어요. 유치부·어린이 저학년·고학년·중고등부·청장년(청년부) 12권의 단원·과 제목을 새 교재로 만들어요(본문 내용은 없고, 과별 성경 본문은 비어 있어요).', '유치부 부서가 없으면 넣을 때 새로 만들 수 있어요. 있던 교재는 그대로예요.', '교재의 과 편집 화면에서 저장·과 추가·마지막 과 빼기가 눌리지 않던 오류를 고쳤어요.'] },
   { v: 'MB12.59', date: '2026-12-05', items: ['Phone-Teacher 연동의 교역자 화면(교사 연결·교사 기록함)을 만들었어요. 교사용 화면과 개인정보 안내가 준비될 때까지는 꺼져 있어요.'] },
   { v: 'MB12.58', date: '2026-12-05', items: ['교사용 Phone-Teacher 연동을 위한 서버 준비를 시작했어요. 아직 화면은 없고 기능은 꺼져 있어요.'] },
   { v: 'MB12.57', date: '2026-12-05', items: ['설치 안내를 설정 → 앱으로 설치로 모았어요(로그인 화면의 설치법 버튼은 뺐어요).', '갤럭시 휴대폰·탭 설치법을 추가했어요.'] },

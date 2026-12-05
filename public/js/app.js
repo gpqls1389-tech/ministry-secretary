@@ -1425,7 +1425,7 @@ function pdfWizard(cfg) {
   };
 }const closeDialogs = () => $$('dialog').forEach(x => x.close());
 // 교재 편집 표의 입력값을 모은다(저장 전 ‘과 추가·빼기’를 해도 적던 내용이 사라지지 않게)
-const collectLessons = (cid, yr) => { const c = store.curriculum(cid); const edits = []; $('[data-lf]').forEach(inp => { const i = Number(inp.dataset.lf); edits[i] = edits[i] || {}; edits[i][inp.dataset.k] = inp.value; });
+const collectLessons = (cid, yr) => { const c = store.curriculum(cid); const edits = []; $$('[data-lf]').forEach(inp => { const i = Number(inp.dataset.lf); edits[i] = edits[i] || {}; edits[i][inp.dataset.k] = inp.value; });
   const rows = c.lessons.filter(l => l.year === yr).map((l, i) => ({ ...l, ...(edits[i] || {}), year: yr })); return { c, rows, others: c.lessons.filter(l => l.year !== yr) }; };
 const ACT = {
   fontUse: d => { try { localStorage.setItem(d.for === 'head' ? 'ms:fontHead' : 'ms:fontBody', d.id); } catch { /* 저장 불가여도 이번 화면에는 적용 */ } applyFonts(); const sm = $(`#font-${d.for}`), item = $(`.fp-item[data-for="${d.for}"][data-id="${d.id}"]`); if (sm && item) { sm.innerHTML = item.innerHTML; $$(`.fp-item[data-for="${d.for}"]`).forEach(x => x.classList.toggle('on', x === item)); sm.parentElement.open = false; } toast(`${d.for === 'head' ? '제목' : '본문'} 글꼴을 바꿨어요.`); },

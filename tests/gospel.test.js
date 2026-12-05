@@ -50,3 +50,8 @@ test('넣기 실패: 교재 수 한도를 넘으면 부서도 교재도 늘지 �
   assert.throws(() => s.addGospel([{ line: 'CH', dept_id: 'new' }, { line: 'ST', dept_id: 999999 }], ['OT01']), /30개까지|부서/);
   assert.equal(s.depts().length, n); assert.equal(s.curricula().length, MAX_CURRICULA - 2);
 });
+
+test('교재 과 편집: 입력 칸을 모두 모아 저장한다(하나만 고르는 함수를 쓰지 않는다)', async () => {
+  const app = (await import('node:fs')).readFileSync(new URL('../public/js/app.js', import.meta.url), 'utf8');
+  assert.ok(app.includes("$$('[data-lf]').forEach"));
+});
