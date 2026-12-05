@@ -4,6 +4,7 @@ import { handleCommunity, communityPurge, isCommunityAdmin } from './community.j
 import { ensureSignup, userCount, pendingCount, signupOpen, requestSignup, listSignups, approveSignup, rejectSignup } from './signup.js';
 import { handleConsole, isSuspended, currentNotice, adminLog } from './console.js';
 import { handleChurch, churchPurge } from './church.js';
+import { handleTeacher, teacherPurge } from './teacher.js';
 import { IMAGE_KINDS, IMAGE_SIZES, IMAGE_QUALITIES, PROMPT_MIN, PROMPT_MAX, imageConfig, emailAllowed, callOpenAI, rateKeys, DAY_MS } from './imagegen.js';
 
 const ITER = 100000;                       // Workers WebCrypto의 PBKDF2 반복 횟수 상한(확인된 값)
@@ -271,6 +272,8 @@ export async function handle(request, env, now = Date.now()) {
     }
     // ---- 커뮤니티(게시판): 로그인한 계정끼리 글·댓글·좋아요 ----
     if (path === '/api/church' || path.startsWith('/api/church/')) { const res = await handleChurch({ db, user, request, path, method, now, body, json, HttpError, limited, fail }); if (res) return res; throw new HttpError(404, '찾을 수 없습니다.'); }
+    // Phone-Teacher 연동은 화면과 개인정보 안내가 준비될 때까지 꺼 둔다(환경 변수 TEACHER_ENABLED로 켠다)
+    if (env.TEACHER_ENABLED && path.startsWith('/api/teacher/')) { const res = await handleTeacher({ db, user, request, path, method, now, body, json, HttpError, limited, fail }); if (res) return res; throw new HttpError(404, '찾을 수 없습니다.'); }
     if (path.startsWith('/api/community')) { const res = await handleCommunity({ db, env, user, request, path, method, now, body, json, HttpError, limited, fail }); if (res) return res; throw new HttpError(404, '찾을 수 없습니다.'); }
 
     // ---- 저장 이력: 목록 · 한 건 내려받기 · 되돌리기 (항상 '내' 이력만: user_id는 세션에서만 얻는다) ----
@@ -326,7 +329,7 @@ export async function handle(request, env, now = Date.now()) {
       const b = await body(request); const u = await db.prepare('SELECT pw_hash FROM users WHERE id=?').bind(user.id).first();
       if (await limited(db, `pw:${user.id}`, 8, now)) throw new HttpError(429, '시도가 너무 많습니다. 잠시 후 다시 해 주세요.');
       if (!(await verifyPassword(String(b.password || ''), u.pw_hash))) { await fail(db, `pw:${user.id}`, now); throw new HttpError(401, '비밀번호가 맞지 않습니다.'); }
-      await ensureReceipts(db); await db.prepare('DELETE FROM receipts WHERE user_id=?').bind(user.id).run(); await dropDevices(db, user.id); await ensureHistory(db); await db.prepare('DELETE FROM state_history WHERE user_id=?').bind(user.id).run(); await communityPurge(db, user.id); await churchPurge(db, user.id); await db.prepare('DELETE FROM user_state WHERE user_id=?').bind(user.id).run(); await db.prepare('DELETE FROM sessions WHERE user_id=?').bind(user.id).run(); await db.prepare('DELETE FROM users WHERE id=?').bind(user.id).run();
+      await ensureReceipts(db); await db.prepare('DELETE FROM receipts WHERE user_id=?').bind(user.id).run(); await dropDevices(db, user.id); await ensureHistory(db); await db.prepare('DELETE FROM state_history WHERE user_id=?').bind(user.id).run(); await communityPurge(db, user.id); await churchPurge(db, user.id); await teacherPurge(db, user.id); await db.prepare('DELETE FROM user_state WHERE user_id=?').bind(user.id).run(); await db.prepare('DELETE FROM sessions WHERE user_id=?').bind(user.id).run(); await db.prepare('DELETE FROM users WHERE id=?').bind(user.id).run();
       return json({ ok: true }, 200, { 'Set-Cookie': setCookie(secure, '', 0) });
     }
     // ---- 영수증 사진 (항상 '내' 사진만: user_id는 세션에서만 얻는다) ----
