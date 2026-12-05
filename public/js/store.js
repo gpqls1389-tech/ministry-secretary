@@ -6,7 +6,7 @@ import { GOSPEL_LINES, buildGospel } from './gospel.js';
 import { churchYear, EVENT_TEMPLATES, eventTaskDue, seasonTemplates, MONTH_THEMES, repeatDates, MAX_REPEAT, SCHEDULE_TYPES, VISIT_TYPES, ASSET_CATEGORIES, ASSET_STATUS } from './templates.js';
 import { HANDOVER_FIELDS, HANDOVER_META, HANDOVER_MAX } from './handover.js';
 import { cleanInfo, mainPhone, birthdayDate, parseBirth } from './people.js';
-import { formByKey, blankValues, PRIVACY_ROWS } from './admin.js';
+import { formByKey, blankValues, cleanValues, PRIVACY_ROWS } from './admin.js';
 import { cleanOrder, orderText } from './order.js';
 import { cleanSermon, SERMON_MAX, afterLine, sermonDate } from './sermon.js';
 import { SHELF_MAX, cleanShelf } from './scripture.js';
@@ -807,11 +807,7 @@ export function createStore(storage, today = kstToday) {
     doc(id) { return (S.docs || []).find(d => d.id === id) || null; },
     saveDoc(d) {
       const f = formByKey(d.form); if (!f) throw new ValidationError('서식을 찾을 수 없습니다.'); const deptId = Number(d.dept_id) || 0; if (deptId && !dept(deptId)) throw new ValidationError('부서를 선택하세요.');
-      const base = blankValues(f); const values = {};
-      for (const x of f.fields) { const v = (d.values || {})[x.k];
-        if (x.type === 'table') values[x.k] = (Array.isArray(v) ? v : base[x.k]).slice(0, 60).map(r => x.cols.map((_, i) => String((Array.isArray(r) ? r[i] : '') ?? '').slice(0, 300)));
-        else if (x.type === 'check') values[x.k] = (Array.isArray(v) ? v : []).map(Number).filter(i => Number.isInteger(i) && i >= 0 && i < x.items.length);
-        else if (x.type !== 'note') values[x.k] = String(v ?? '').slice(0, x.type === 'area' ? 3000 : 200); }
+      const values = cleanValues(f, d.values || {});
       const rec = { form: f.key, dept_id: deptId, title: String(d.title || f.name).trim().slice(0, 80) || f.name, values, ctx: d.ctx && typeof d.ctx === 'object' ? { event_id: Number(d.ctx.event_id) || undefined, year: Number(d.ctx.year) || undefined, month: /^\d{4}-\d{2}$/.test(d.ctx.month || '') ? d.ctx.month : undefined } : {}, updated: today() };
       S.docs = S.docs || [];
       if (d.id) { const x = S.docs.find(v => v.id === d.id); if (!x) throw new ValidationError('문서를 찾을 수 없습니다.'); Object.assign(x, rec); save(); return d.id; }
@@ -828,12 +824,13 @@ export function createStore(storage, today = kstToday) {
       const fillRows = (k, rows) => { const n = Math.max(v[k].length, rows.length); v[k] = Array.from({ length: n }, (_, i) => rows[i] || v[k][0].map(() => '')); };
       if ('dept' in v) v.dept = d.name; if ('church' in v) v.church = d.name;
       const e = ctx.event_id ? S.events.find(x => x.id === Number(ctx.event_id)) : null;
-      if (e) { const when = e.start_date === e.end_date ? e.start_date : `${e.start_date} ~ ${e.end_date}`; for (const [k, val] of [['title', e.title], ['when', when], ['place', e.place], ['owner', e.owner], ['target', e.target_count ? `${d.name} ${e.target_count}명` : d.name], ['purpose', e.note]]) if (k in v) v[k] = val || '';
+      if (e) { const when = e.start_date === e.end_date ? e.start_date : `${e.start_date} ~ ${e.end_date}`; for (const [k, val] of [['title', e.title], ['when', when], ['place', e.place], ['owner', e.owner], ['target', d.name], ['expected', e.target_count ? `${e.target_count}명` : ''], ['budgetPlan', e.expected_budget ? won(e.expected_budget) : ''], ['purpose', e.note]]) if (k in v) v[k] = val || '';
         const tasks = S.tasks.filter(k => k.event_id === e.id);
         if ('roles' in v) v.roles = tasks.filter(k => k.assignee).map(k => `- ${k.title}: ${k.assignee}`).join('\n');
         if (key === 'eventPlan' && e.expected_budget) fillRows('budget', [['행사비', '예상 예산', won(e.expected_budget)]]);
         if (key === 'eventReport') { const sm = api.eventSummary(e.id); v.count = sm.attended ? `${sm.attended}명(신청 ${sm.registered}명)` : sm.registered ? `신청 ${sm.registered}명` : '';
           fillRows('money', S.transactions.filter(x => x.event_id === e.id && x.kind === 'expense' && !x.voided).map(x => [`${x.date.slice(5)} ${x.category || x.memo || ''}`.trim(), won(x.amount), x.memo || '']));
+          const spent = S.transactions.filter(x => x.event_id === e.id && x.kind === 'expense' && !x.voided); if (spent.length) v.spent = won(spent.reduce((a, x) => a + x.amount, 0));
           if (e.retro) { v.good = e.retro.good || ''; v.next = e.retro.change || ''; } }
         if (key === 'safety' && 'checker' in v) v.checker = e.owner || ''; }
       if (key === 'annual') { const Y = Number(ctx.year) || Number(t.slice(0, 4)) + (Number(t.slice(5, 7)) >= 10 ? 1 : 0); v.year = `${Y}년`;
@@ -857,15 +854,20 @@ export function createStore(storage, today = kstToday) {
         fillRows('att', svs.map(x => { const c = api.attendanceCount(x.id); return [mdd(x.date), String(learners.length), c.recorded ? String(c.present) : '', '', x.lesson ? (x.lesson.title || '') : '']; }));
         fillRows('events', S.events.filter(x => x.dept_id === deptId && x.status !== 'cancelled' && x.start_date.startsWith(M)).map(x => [mdd(x.start_date), x.title, x.retro && x.retro.good ? x.retro.good : '']));
         const tx = api.transactions({ deptId, year: Number(M.slice(0, 4)), month: Number(M.slice(5)) }); const inc = tx.filter(x => x.kind === 'income').reduce((a, x) => a + x.amount, 0), exp = tx.filter(x => x.kind === 'expense').reduce((a, x) => a + x.amount, 0);
-        fillRows('money', [['수입', won(inc), ''], ['지출', won(exp), `${tx.filter(x => x.kind === 'expense').length}건`], ['연 예산 잔액', won(api.deptSummary(deptId, Number(M.slice(0, 4))).budget_remaining), '']]);
+        const ms = api.deptSummary(deptId, Number(M.slice(0, 4)));
+        fillRows('money', [['수입', won(inc), ''], ['지출', won(exp), `${tx.filter(x => x.kind === 'expense').length}건`], ['연 예산 잔액', ms.budget ? won(ms.budget_remaining) : '', ms.budget ? '' : '등록한 예산 없음']]);
         const vis = (S.visits || []).filter(x => x.date.startsWith(M) && (person(x.person_id) || {}).dept_id === deptId); v.care = vis.length ? `심방·연락 ${vis.length}건` : '';
         const nm = new Date(Date.UTC(Number(M.slice(0, 4)), Number(M.slice(5)), 1)).toISOString().slice(0, 7); v.next = S.events.filter(x => x.dept_id === deptId && x.status !== 'cancelled' && x.start_date.startsWith(nm)).map(x => `- ${mdd(x.start_date)} ${x.title}`).join('\n'); }
       if (key === 'settle') { const Y = Number(ctx.year) || Number(t.slice(0, 4)); v.period = `${Y}년 1월 ~ ${Y}년 12월`; const m = api.deptSummary(deptId, Y);
-        fillRows('summary', [['예산', won(m.budget)], ['수입', won(m.income)], ['지출', won(m.expense)], ['예산 잔액', won(m.budget_remaining)]]);
-        fillRows('cats', m.byCategory.map(c => [c.category, won(c.budget), won(c.spent), won(c.remaining)])); }
+        const known = n => (n ? won(n) : '');
+        fillRows('summary', [['예산', known(m.budget)], ['수입', won(m.income)], ['지출', won(m.expense)], ['예산 잔액', m.budget ? won(m.budget_remaining) : '']]);
+        fillRows('cats', m.byCategory.map(c => [c.category, known(c.budget), won(c.spent), c.budget ? won(c.remaining) : ''])); }
       if (key === 'meeting') { v.date = ctx.date || t; v.attend = staff.map(x => x.name).join(', '); }
       if (key === 'expense' || key === 'newcomer' || key === 'visit') { if ('date' in v) v.date = t; }
       if (key === 'privacy') v.table = PRIVACY_ROWS.map(r => r.slice());
+      // 교회에 맞게 고친 개인정보 안내는 같은 부서의 최근 같은 서식에서 이어 쓴다
+      const last = (S.docs || []).filter(x => x.form === key && x.dept_id === deptId).sort((a, b) => b.id - a.id)[0];
+      if (last) for (const x of f.fields) { const rows = x.remember && last.values[x.k]; if (rows && rows.some(r => r.some(Boolean))) v[x.k] = rows.map(r => r.slice()); }
       return v;
     },
     // 지금 쓰면 좋은 서식 추천(이유와 함께)

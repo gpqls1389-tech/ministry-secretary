@@ -3,7 +3,7 @@
 import { cleanSermon, SERMON_MAX } from './sermon.js';
 import { cleanSheet } from './worship.js';
 import { cleanLesson, MAX_LESSONS } from './curriculum.js';
-import { ADMIN_FORMS, formByKey } from './admin.js';
+import { ADMIN_FORMS, formByKey, cleanValues, statusOf, STATUS_NAMES } from './admin.js';
 
 export const SHARE_KINDS = { sermon: '설교 노트', order: '예배 순서지', curriculum: '교재·교육 계획', event: '행사 준비안', doc: '행정 문서' };
 export const SHARE_ICON = { sermon: '✍️', order: '📋', curriculum: '📚', event: '🎪', doc: '🗂️' };
@@ -47,13 +47,7 @@ const CLEAN = {
   },
   doc(d, fail) {
     const f = formByKey(d.form); if (!f) fail('서식을 찾을 수 없어요.');
-    const values = {};
-    for (const x of f.fields) { const v = (d.values || {})[x.k];
-      if (x.type === 'note' || v === undefined) continue;
-      if (x.type === 'table') values[x.k] = (Array.isArray(v) ? v : []).slice(0, 60).map(r => x.cols.map((_, i) => text(Array.isArray(r) ? r[i] : '', 300)));
-      else if (x.type === 'check') values[x.k] = (Array.isArray(v) ? v : []).map(Number).filter(i => Number.isInteger(i) && i >= 0 && i < x.items.length);
-      else values[x.k] = text(v, x.type === 'area' ? 3000 : 200);
-    }
+    const values = cleanValues(f, d.values || {}, text);
     return { title: line(d.title, 80) || f.name, form: f.key, values };
   },
 };
@@ -112,6 +106,7 @@ export function shareText(kind, d) {
     for (const x of f.fields) { const v = d.values[x.k]; if (v === undefined) continue;
       if (x.type === 'table') { const rows = v.filter(r => r.some(Boolean)); if (rows.length) out.push(`\n■ ${x.label || ''}`, x.cols.join(' | '), ...rows.map(r => r.join(' | '))); }
       else if (x.type === 'check') { if (v.length) out.push(`${x.label || ''}: ${v.map(i => x.items[i]).join(', ')}`); }
+      else if (x.type === 'status') { const done = x.items.map((it, i) => [it, statusOf(x, d.values, i)]).filter(([, s]) => s); if (done.length) out.push(`\n■ ${x.label}`, ...done.map(([it, s]) => `${it}: ${STATUS_NAMES[s]}`)); }
       else if (v) out.push(`${x.label || ''}: ${v}`);
     }
   }
