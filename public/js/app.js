@@ -37,7 +37,7 @@ import { NAV_GROUPS, NAV_LABEL, NAV_ICON, TABS, baseOf, tabOf } from './nav.js';
 import { saveLabel, isBusy } from './savestate.js';
 import { attendanceSummary } from './dashboard.js';
 import { consoleView } from './console-admin.js';
-import { initAuth, accountApi, openLoginPreview, openInstallGuide, receiptApi, imageApi, desktopCred, deviceLabel, communityApi, churchApi } from './auth.js';
+import { initAuth, accountApi, openLoginPreview, receiptApi, imageApi, desktopCred, deviceLabel, communityApi, churchApi } from './auth.js';
 import { makeChurch } from './church-view.js';
 import { makeCommunity } from './community.js';
 import { HANDOVER_STEPS, HANDOVER_FIELDS, HANDOVER_META, HANDOVER_MAX } from './handover.js';
@@ -64,7 +64,7 @@ import { VERSION, CHANGELOG, DESKTOP } from './version.js';
 import { DEPT_KINDS, NEWCOMER_STEPS, AWAY_REASONS, AWAY_EVERY, EXAM_TYPE, MAX_CHECKS, KIND_INFO, PRESET_DEPTS, personKindOf, starterKeyOf, sermonKeyOf, SELF_CONTACT, DEPT_MAX } from './ministry.js';
 import { CURRICULUM_PRESETS, PICK_PRESETS, LESSON_FIELDS, parseLessonText, lessonLabel, bundleItems, guessCurriculumDept } from './curriculum.js';
 import { enhanceDates, ganttChart, lineChart } from './ui.js';
-import { isStandalone, canPromptInstall, promptInstall, fetchLatestVersion, watchUpdates, desktopVersion, cmpSemver } from './install.js';
+import { isStandalone, canPromptInstall, promptInstall, fetchLatestVersion, watchUpdates, desktopVersion, cmpSemver, installGuideHtml } from './install.js';
 import { kstNow, startReminders, snoozeTodo, notifyPermission, askNotifyPermission, desktopNotify } from './reminders.js';
 // 오래 켜 둔 창이 옛 버전에 머물지 않게, 새 버전이 올라오면 알려 준다.
 function showUpdateBar(v) { if (document.getElementById('update-bar')) return; const b = document.createElement('div'); b.id = 'update-bar'; b.className = 'update-bar noprint'; b.setAttribute('role', 'status'); b.innerHTML = `새 버전 <b>${esc(v)}</b>이 나왔어요. <button class="sm pri" id="update-go">새로 고침</button> <button class="sm ghost" id="update-x" aria-label="닫기">✕</button>`; document.body.appendChild(b); b.querySelector('#update-go').onclick = () => location.reload(); b.querySelector('#update-x').onclick = () => b.remove(); }
@@ -1020,7 +1020,7 @@ function vSettings() {
     <label class="f">품질<select id="imgq"><option value="medium">보통</option><option value="low">빠르게(낮은 품질)</option></select></label>
     <div class="row"><button class="pri" id="imggo">그림 만들기</button><span class="mute small" id="imgleft"></span></div></div><div id="imgresult" style="margin-top:12px"></div></div>` : ''}
   <h2>앱으로 설치 (컴퓨터·휴대폰)</h2><div class="callout"><span class="ci">${IC.alert}</span><div class="sp">${isStandalone() ? '지금 <b>설치된 앱</b>으로 실행 중이에요.' : '이 사이트를 <b>앱처럼 설치</b>하면 바탕화면·작업 표시줄에서 바로 열 수 있어요.'} 설치한 앱은 열 때마다 <b>최신 버전</b>(지금 ${esc(VERSION)})을 불러와서 <b>자동으로 업그레이드</b>돼요. ${acct ? '로그인한 계정의 데이터는 서버에 있어서 앱에서도 <b>그대로 이어져요</b>.' : '지금은 데이터가 이 브라우저에만 저장돼요. 설치 전에 아래 ‘내보내기’로 백업하세요.'}</div></div>
-  <div class="row" style="margin:12px 0">${!isStandalone() && canPromptInstall() ? '<button class="pri" data-act="installApp">앱으로 설치</button>' : ''}<button data-act="iosGuide">아이폰·아이패드 설치법</button><button data-act="checkUpdate">새 버전 확인</button></div>
+  <div class="row" style="margin:12px 0">${!isStandalone() && canPromptInstall() ? '<button class="pri" data-act="installApp">앱으로 설치</button>' : ''}<button data-act="installGuide" data-os="ios">아이폰·아이패드 설치법</button><button data-act="installGuide" data-os="galaxy">갤럭시 설치법</button><button data-act="checkUpdate">새 버전 확인</button></div>
   ${(() => { const dv = desktopVersion(); if (dv) { const old = cmpSemver(dv, DESKTOP.version) < 0; return `<div class="callout ${old ? 'warn' : ''}"><span class="ci">${IC.alert}</span><div class="sp">지금 <b>데스크톱 프로그램 ${esc(dv)}</b>로 실행 중이에요(화면과 기능은 사이트 ${esc(VERSION)}).${old ? ` 새 설치 파일 <b>${esc(DESKTOP.version)}</b>이 있어요. <a href="${esc(/Macintosh/.test(navigator.userAgent) ? DESKTOP.macDownload : DESKTOP.download)}" target="_blank" rel="noopener noreferrer">다운로드</a>` : ' 프로그램 파일도 최신이에요.'}</div></div>`; }
     return `<h3 style="margin:16px 0 6px">컴퓨터 프로그램 내려받기</h3><p class="help small" style="margin:0 0 8px">프로그램은 사이트를 앱 창으로 여는 것이라, <b>사이트 버전(${esc(VERSION)})이 올라가면 열 때마다 자동으로 새 버전</b>이 돼요. 데이터는 로그인한 계정에 그대로 이어져요.</p><div class="dlgrid"><section class="dlbox" data-os="win"><h4>Windows</h4><p class="small mute">Windows 10·11 (64비트)</p><a class="btnlike pri" href="${esc(DESKTOP.download)}" target="_blank" rel="noopener noreferrer">Windows 설치 파일 받기 (${esc(DESKTOP.file)})</a><div class="callout warn"><span class="ci">${IC.alert}</span><div class="sp"><b>코드 서명이 없는 파일이에요.</b> Windows가 ‘알 수 없는 게시자’ 경고를 띄우면 ‘추가 정보 → 실행’을 누르세요. <b>스마트 앱 컨트롤이 켜진 PC에서는 실행이 막힐 수 있어요.</b> 그럴 때는 위의 ‘앱으로 설치’(브라우저 설치)를 쓰세요. 출처가 의심되면 받은 파일의 SHA-256 해시를 릴리스 페이지의 값과 비교하세요.</div></div></section><section class="dlbox" data-os="mac"><h4>Mac</h4><p class="small mute">Intel · Apple 실리콘 겸용</p><a class="btnlike pri" href="${esc(DESKTOP.macDownload)}" target="_blank" rel="noopener noreferrer">Mac 설치 파일 받기 (${esc(DESKTOP.macFile)})</a><div class="callout warn"><div class="sp"><b>Apple의 확인(공증)을 받지 않은 파일이에요.</b> 파일을 열어 ‘포네’를 응용 프로그램 폴더로 옮긴 뒤 실행하세요. 처음에 차단되면 <b>시스템 설정 → 개인정보 보호 및 보안 → ‘그래도 열기’</b>를 누르세요. 이 페이지의 주소에서 받은 파일일 때만 여세요.</div></div></section></div><p class="small"><a href="${esc(DESKTOP.page)}" target="_blank" rel="noopener noreferrer">릴리스 페이지·해시값</a> · 설치 프로그램 ${esc(DESKTOP.version)}</p>`; })()}
   <details class="small"><summary>설치 방법과 알아 둘 점</summary><ul><li><b>컴퓨터(Chrome·Edge)</b>: 주소창 오른쪽의 설치 아이콘, 또는 브라우저 메뉴에서 ‘앱으로 설치’(이름은 버전에 따라 조금 달라요)를 고르세요. 위의 ‘앱으로 설치’ 버튼이 보이면 그 버튼으로도 설치돼요.</li><li><b>Mac Safari</b>: 파일 메뉴 → ‘Dock에 추가’. <b>휴대폰</b>: 브라우저 메뉴의 ‘홈 화면에 추가’.</li><li>설치 버튼이 안 보이면 이미 설치했거나 이 브라우저가 지원하지 않는 경우예요. 그래도 사이트 주소로 그대로 쓸 수 있어요.</li><li>설치한 앱도 <b>인터넷 연결이 필요</b>해요(오프라인에서는 열리지 않아요).</li><li>설치한 앱에서 로그인 상태나 로컬 데이터가 브라우저와 따로 보이면, 설정의 ‘내보내기’·‘가져오기’로 옮기세요.</li><li>지우려면 앱 창의 메뉴(또는 운영체제의 앱 목록)에서 제거하세요. 로그인한 데이터는 지워지지 않아요.</li></ul></details>
@@ -1588,7 +1588,7 @@ const ACT = {
   delTodo: d => { guard(() => store.deleteTodo(Number(d.id))); render(); },
   moveTodo: d => { guard(() => store.moveTodoToToday(Number(d.id)), '오늘로 옮겼어요.'); render(); },
   enableNotif: async () => { const r = await askNotifyPermission(); toast(r === 'granted' ? '바탕화면 알림을 켰어요.' : '알림을 켜지 않았어요. 화면 팝업으로는 계속 알려요.'); render(); },
-  iosGuide: () => openInstallGuide(document.body),
+  installGuide: data => { const d = modal(installGuideHtml(data.os)); d.querySelector('[data-close]').onclick = () => d.close(); },
   noticeHide: () => { lsSet('ms:notice', String(A.notice?.at || '')); $('#notice')?.remove(); },
   installApp: async () => { const r = await promptInstall(); if (r === 'accepted') toast('설치했어요. 바탕화면·시작 메뉴에서 ‘포네’를 열어 보세요.'); else if (r === 'unavailable') toast('이 브라우저에서는 설치 버튼을 쓸 수 없어요. 아래 설치 방법을 보세요.', true); render(); },
   reloadApp: () => location.reload(),
