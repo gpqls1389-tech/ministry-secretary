@@ -54,6 +54,16 @@ export const imageApi = {
 };
 // 커뮤니티(게시판, MB12.9)
 const id_ = v => encodeURIComponent(v);
+// Phone-Teacher 연동(교역자 쪽)
+export const teacherApi = {
+  links: () => req('GET', '/api/teacher/links'),
+  invite: b => req('POST', '/api/teacher/invites', b),
+  approve: id => req('POST', `/api/teacher/links/${Number(id)}/approve`, {}),
+  remove: id => req('DELETE', `/api/teacher/links/${Number(id)}`, {}),
+  packet: (id, packet) => req('PUT', `/api/teacher/links/${Number(id)}/packet`, packet),
+  inbox: () => req('GET', '/api/teacher/inbox'),
+  ack: items => req('POST', '/api/teacher/inbox/ack', { items }),
+};
 export const churchApi = {
   info: () => req('GET', '/api/church'),
   create: (name, person) => req('POST', '/api/church', { name, person }),
@@ -298,7 +308,7 @@ export async function initAuth() {
     }
     me = await req('GET', '/api/me');
   }
-  AUTH.mode = 'account'; AUTH.user = me.user; AUTH.signup = !!me.signup; AUTH.admin = !!me.admin; AUTH.pending = me.pending || 0; AUTH.notice = me.notice || null;
+  AUTH.mode = 'account'; AUTH.user = me.user; AUTH.signup = !!me.signup; AUTH.admin = !!me.admin; AUTH.teacher = !!me.teacher; AUTH.pending = me.pending || 0; AUTH.notice = me.notice || null;
   boot('사역 데이터를 불러오는 중');
   const st = (early && await early) || await req('GET', '/api/state'); AUTH.version = st.version;
   let initial = st.state ?? JSON.stringify(emptyState()); // 새 계정은 가상 데이터 없이 빈 상태로 시작

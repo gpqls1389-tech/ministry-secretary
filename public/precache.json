@@ -51,6 +51,8 @@
  "js/signup-admin.js",
  "js/splash.js",
  "js/store.js",
+ "js/teacher-view.js",
+ "js/teacherlink.js",
  "js/teachershare.js",
  "js/templates.js",
  "js/theme.js",

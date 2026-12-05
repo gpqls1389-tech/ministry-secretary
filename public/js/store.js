@@ -87,6 +87,8 @@ export function validateState(j) {
   for (const o of (j.sermons || [])) if (!o || !isId(o.id) || typeof o.title !== 'string' || !Array.isArray(o.blocks) || o.blocks.length > 100 || !dids.has(o.dept_id) || (o.service_id != null && !sids.has(o.service_id))) bad('설교 노트');
   if (j.shelf !== undefined && (!Array.isArray(j.shelf) || j.shelf.length > SHELF_MAX || j.shelf.some(x => !x || !isId(x.id) || typeof x.title !== 'string' || typeof x.series !== 'string' || !Array.isArray(x.books)))) bad('주석 서가');
   if (j.scheduleTypes !== undefined && (!Array.isArray(j.scheduleTypes) || j.scheduleTypes.length > 30 || j.scheduleTypes.some(x => typeof x !== 'string' || !x.trim() || x.length > 20))) bad('일정 구분');
+  if (j.teacherBox !== undefined && (!Array.isArray(j.teacherBox) || j.teacherBox.length > TEACHER_BOX_MAX || j.teacherBox.some(x => !x || !isId(x.id) || !isId(x.rid) || typeof x.kind !== 'string' || typeof x.data !== 'object' || x.data === null))) bad('교사 기록함');
+  if (j.teacherNotice !== undefined && (typeof j.teacherNotice !== 'object' || Array.isArray(j.teacherNotice) || j.teacherNotice === null)) bad('교사 공지');
   if (j.deptCfg !== undefined && (typeof j.deptCfg !== 'object' || Array.isArray(j.deptCfg) || j.deptCfg === null)) bad('부서 설정');
   if (j.curricula !== undefined && (!Array.isArray(j.curricula) || j.curricula.length > MAX_CURRICULA)) bad('교재');
   for (const c of (j.curricula || [])) if (!isId(c.id) || typeof c.name !== 'string' || !Number.isInteger(c.years) || c.years < 1 || c.years > 3 || !Array.isArray(c.lessons) || c.lessons.length > MAX_LESSONS || !(c.dept_id === 0 || dids.has(c.dept_id)) || c.lessons.some(l => !Number.isInteger(l.year) || !Number.isInteger(l.no) || LESSON_KEYS.some(k => typeof l[k] !== 'string' || l[k].length > FIELD_MAX[k]))) bad('교재');
@@ -108,11 +110,12 @@ export function normalizeState(j) {
     j.depts.splice(at >= 0 ? at + 1 : j.depts.length, 0, { id, name: '중고등부', kind: 'teen' });
   }
   j.teenAdded = true; // 사용자가 중고등부를 지운 뒤에 다시 생기지 않게
-  for (const k of ['schedules', 'visits', 'assets', 'links', 'todos', 'curricula', 'growth', 'docs', 'orders', 'sermons', 'shelf', 'scheduleTypes', 'notSame', 'reports', 'favLinks']) j[k] = j[k] || [];
+  for (const k of ['schedules', 'visits', 'assets', 'links', 'todos', 'curricula', 'growth', 'docs', 'orders', 'sermons', 'shelf', 'scheduleTypes', 'notSame', 'reports', 'favLinks', 'teacherBox']) j[k] = j[k] || [];
   j.deptCfg = j.deptCfg || {};
   return j;
 }
 
+export const TEACHER_BOX_MAX = 300;
 export function createStore(storage, today = kstToday) {
   let S = null; let rev = 0; let attCache = null;
   // 출석 기록 색인(예배 → 사람 → 기록). 저장할 때마다(rev) 다시 만들어, 화면마다 전체 기록을 거듭 훑지 않는다.
@@ -150,7 +153,7 @@ export function createStore(storage, today = kstToday) {
   }
   load();
   // 불러오기 실패 복구: 검사에 걸리는 선택 항목(목록)만 비우고 열 수 있는지 시험한다. 이 함수는 저장하지 않는다.
-  const SALVAGE = { docs: '행정 문서', orders: '예배 순서지', sermons: '설교 노트', shelf: '주석 서가', scheduleTypes: '일정 구분', curricula: '교재', growth: '주간 체크', schedules: '일정', visits: '심방 기록', assets: '비품', links: '내 사이트', todos: '할 일', supplies: '준비물', deptCfg: '부서 설정' };
+  const SALVAGE = { teacherBox: '교사 기록함', docs: '행정 문서', orders: '예배 순서지', sermons: '설교 노트', shelf: '주석 서가', scheduleTypes: '일정 구분', curricula: '교재', growth: '주간 체크', schedules: '일정', visits: '심방 기록', assets: '비품', links: '내 사이트', todos: '할 일', supplies: '준비물', deptCfg: '부서 설정' };
   function salvageRaw(raw) {
     let j; try { j = JSON.parse(raw); } catch { return null; }
     if (!j || typeof j !== 'object' || Array.isArray(j)) return null;
@@ -320,6 +323,57 @@ export function createStore(storage, today = kstToday) {
       const income = tx.filter(t => t.kind === 'income').reduce((a, t) => a + t.amount, 0), expense = tx.filter(t => t.kind === 'expense').reduce((a, t) => a + t.amount, 0);
       const cnt = s => ps.filter(p => p.status === s).length;
       return { registered: cnt('applied') + cnt('attended'), attended: cnt('attended'), cancelled: cnt('cancelled'), first_time: ps.filter(p => p.first_time && p.status !== 'cancelled').length, income, expense, budget_remaining: e.expected_budget - expense, net: income - expense };
+    },
+
+    // ----- Phone-Teacher: 교사가 보낸 기록. 출석은 바로 반영하고, 나머지와 맞지 않는 것은 기록함에 모은다 -----
+    teacherBox: () => (S.teacherBox || []).slice().sort((a, b) => b.at - a.at || b.id - a.id),
+    teacherNotice: deptId => (S.teacherNotice || {})[deptId] || null,
+    setTeacherNotice(deptId, text) {
+      if (!dept(deptId)) throw new ValidationError('부서를 선택하세요.'); const t = String(text || '').trim().slice(0, 400); S.teacherNotice = S.teacherNotice || {};
+      if (t) S.teacherNotice[deptId] = { date: today(), text: t }; else delete S.teacherNotice[deptId]; save();
+    },
+    applyTeacherRecords(items) {
+      const done = { attendance: 0, boxed: 0, held: 0 }; let changed = false; S.teacherBox = S.teacherBox || [];
+      for (const r of items) {
+        const old = S.teacherBox.find(x => x.rid === r.id); if (old && old.rev === r.rev) continue; // 이미 받은 기록
+        const d = r.data || {}; let status = 'new';
+        if (r.kind === 'attendance') {
+          const s = api.service(d.service_id); const p = person(d.person_id);
+          if (!s || !p || s.date !== d.date || p.name !== d.name) status = 'mismatch';
+          else {
+            const find = () => S.attendance.find(x => x.service_id === s.id && x.person_id === p.id); const a = find();
+            if (a && a.present !== d.present && !a.by) status = 'conflict'; // 교역자가 직접 적은 값은 덮어쓰지 않는다
+            else {
+              if (!a) { api.setAttendance(s.id, p.id, d.present); find().by = r.teacher; done.attendance++; changed = true; }
+              else if (a.present !== d.present) { a.present = d.present; a.by = r.teacher; done.attendance++; changed = true; }
+              if (old) { S.teacherBox.splice(S.teacherBox.indexOf(old), 1); changed = true; }
+              continue;
+            }
+          }
+          done.held++;
+        } else done.boxed++;
+        const row = { id: old ? old.id : nid(), rid: r.id, rev: r.rev, kind: r.kind, teacher: r.teacher, dept: r.dept, className: r.className, data: { ...d }, at: r.at, status };
+        if (old) S.teacherBox[S.teacherBox.indexOf(old)] = row; else S.teacherBox.push(row);
+        changed = true;
+      }
+      while (S.teacherBox.length > TEACHER_BOX_MAX) { const i = S.teacherBox.findIndex(x => x.status === 'done'); S.teacherBox.splice(i < 0 ? 0 : i, 1); }
+      if (changed) save(); return done;
+    },
+    // action: done(확인) · remove(지우기) · use(충돌: 교사 값 쓰기) · add(새 친구를 명단에 등록)
+    resolveTeacherRecord(id, action) {
+      const x = (S.teacherBox || []).find(v => v.id === id); if (!x) throw new ValidationError('기록을 찾을 수 없어요.');
+      if (action === 'use') {
+        if (x.status !== 'conflict') throw new ValidationError('고를 수 있는 기록이 아니에요.');
+        api.setAttendance(x.data.service_id, x.data.person_id, x.data.present); S.attendance.find(a => a.service_id === x.data.service_id && a.person_id === x.data.person_id).by = x.teacher;
+      }
+      if (action === 'add') {
+        if (x.kind !== 'newfriend' || x.status === 'done') throw new ValidationError('등록할 수 있는 기록이 아니에요.');
+        const d = S.depts.find(v => v.name === x.dept); if (!d) throw new ValidationError(`‘${x.dept}’ 부서를 찾을 수 없어요.`);
+        if (S.people.some(p => p.dept_id === d.id && p.status === 'active' && p.name === x.data.name)) throw new ValidationError('이 부서에 같은 이름이 이미 있어요. 명단을 확인한 뒤 ‘확인’을 눌러 주세요.');
+        const k = api.deptKind(d.id); api.addPerson({ name: x.data.name, kind: ['teen', 'youth', 'adult'].includes(k) ? k : 'child', dept_id: d.id, class_name: x.className, info: x.data.memo ? { memo: x.data.memo } : undefined });
+      }
+      if (action === 'remove' || action === 'use') S.teacherBox.splice(S.teacherBox.indexOf(x), 1); else x.status = 'done';
+      save();
     },
 
     // ----- 인원 -----
@@ -582,7 +636,7 @@ export function createStore(storage, today = kstToday) {
       if (!api.service(serviceId) || !person(personId)) throw new ValidationError('예배 또는 사람을 찾을 수 없습니다.');
       const p = person(personId); const a = S.attendance.find(x => x.service_id === serviceId && x.person_id === personId);
       keepRoster(api.service(serviceId), [personId]);
-      if (a) a.present = !!present; else S.attendance.push({ service_id: serviceId, person_id: personId, present: !!present, class_at: p.class_name, dept_at: p.dept_id }); save();
+      if (a) { a.present = !!present; delete a.by; } else S.attendance.push({ service_id: serviceId, person_id: personId, present: !!present, class_at: p.class_name, dept_at: p.dept_id }); save();
     },
     // 여러 사람을 한 번에 기록하고 한 번만 저장한다(전원 출석·출석 마감). onlyUnrecorded면 이미 기록한 사람은 건드리지 않는다.
     setAttendanceBulk(serviceId, personIds, present, { onlyUnrecorded = false } = {}) {
@@ -590,7 +644,7 @@ export function createStore(storage, today = kstToday) {
       const mine = new Map(attIndex().get(serviceId) || []); let n = 0;
       if (personIds.every(id => person(id))) keepRoster(api.service(serviceId), personIds);
       for (const id of personIds) { const p = person(id); if (!p) throw new ValidationError('사람을 찾을 수 없습니다.'); const a = mine.get(id);
-        if (a) { if (onlyUnrecorded || a.present === !!present) continue; a.present = !!present; } else { const row = { service_id: serviceId, person_id: id, present: !!present, class_at: p.class_name, dept_at: p.dept_id }; S.attendance.push(row); mine.set(id, row); }
+        if (a) { if (onlyUnrecorded || a.present === !!present) continue; a.present = !!present; delete a.by; } else { const row = { service_id: serviceId, person_id: id, present: !!present, class_at: p.class_name, dept_at: p.dept_id }; S.attendance.push(row); mine.set(id, row); }
         n++; }
       if (n) save(); return n;
     },
