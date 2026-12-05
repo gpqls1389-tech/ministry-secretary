@@ -49,6 +49,8 @@ self.addEventListener('fetch', e => {
   if (url.pathname.startsWith('/fonts/') || url.pathname.startsWith('/vendor/')) { e.respondWith(cacheFirst(e, req)); return; }
   // Phone-Basic(/basic/)은 다른 화면이라 Pro의 첫 화면 저장본과 섞지 않는다
   if (req.mode === 'navigate' && (url.pathname === '/basic' || url.pathname.startsWith('/basic/'))) { e.respondWith(networkFirst(e, req, new Request(url.pathname))); return; }
+  // Phone-Teacher(/teacher/)도 따로 있는 화면이라 자기 첫 화면 저장본을 쓴다
+  if (req.mode === 'navigate' && (url.pathname === '/teacher' || url.pathname.startsWith('/teacher/'))) { e.respondWith(networkFirst(e, req, new Request('teacher/index.html'))); return; }
   if (req.mode === 'navigate') { e.respondWith(networkFirst(e, req, new Request('index.html'))); return; } // 어느 주소로 열어도 같은 앱 화면
   e.respondWith(networkFirst(e, req));
 });

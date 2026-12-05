@@ -7,7 +7,7 @@ import { fileURLToPath } from 'node:url';
 const PUB = path.join(path.dirname(fileURLToPath(import.meta.url)), '..', 'public');
 const walk = (dir, out = []) => { for (const n of fs.readdirSync(path.join(PUB, dir)).sort()) { const p = `${dir}/${n}`; if (fs.statSync(path.join(PUB, p)).isDirectory()) walk(p, out); else out.push(p); } return out; };
 export function precacheList() {
-  const list = ['index.html', 'style.css', 'manifest.webmanifest', ...walk('js'), ...walk('img'), 'fonts/pretendard/pretendardvariable-dynamic-subset.css'];
+  const list = ['index.html', 'style.css', 'manifest.webmanifest', ...walk('js'), ...walk('img'), ...walk('teacher'), 'fonts/pretendard/pretendardvariable-dynamic-subset.css'];
   for (const v of fs.readdirSync(path.join(PUB, 'vendor')).sort()) if (v !== 'pdfjs') list.push(...walk(`vendor/${v}`));
   return list.filter(f => !/\.(md|txt)$/i.test(f));
 }
