@@ -164,7 +164,7 @@ export async function handle(request, env, now = Date.now()) {
       const base = { ok: true, configured: true, signup: signupOpen(env), quick: dev ? { email: maskEmail(dev.email) } : null };
       if (!user) return json({ ...base, bootstrap: inviteReady(env) && (await userCount(db)) === 0, user: null }); // 계정이 하나도 없을 때만 초대 코드로 첫 계정
       const admin = await isCommunityAdmin(db, env, user); let pending = 0; if (admin) { await ensureSignup(db, now); pending = await pendingCount(db); }
-      return json({ ...base, admin, pending, notice: await currentNotice(db), user: { email: user.email, name: user.name } });
+      return json({ ...base, admin, pending, teacher: !!env.TEACHER_ENABLED, notice: await currentNotice(db), user: { email: user.email, name: user.name } });
     }
 
     if (path === '/api/pin/login' && method === 'POST') {

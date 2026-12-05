@@ -37,7 +37,8 @@ import { NAV_GROUPS, NAV_LABEL, NAV_ICON, TABS, baseOf, tabOf } from './nav.js';
 import { saveLabel, isBusy } from './savestate.js';
 import { attendanceSummary } from './dashboard.js';
 import { consoleView } from './console-admin.js';
-import { initAuth, accountApi, openLoginPreview, receiptApi, imageApi, desktopCred, deviceLabel, communityApi, churchApi } from './auth.js';
+import { initAuth, accountApi, openLoginPreview, receiptApi, imageApi, desktopCred, deviceLabel, communityApi, churchApi, teacherApi } from './auth.js';
+import { makeTeacher } from './teacher-view.js';
 import { makeChurch } from './church-view.js';
 import { makeCommunity } from './community.js';
 import { HANDOVER_STEPS, HANDOVER_FIELDS, HANDOVER_META, HANDOVER_MAX } from './handover.js';
@@ -211,7 +212,7 @@ function paintTabs(view) {
 // 왼쪽 메뉴(휴대폰에서는 ‘더보기’ 서랍): 업무 성격별 묶음
 function paintNav(base) {
   const item = k => k === 'help' ? `<a data-act="help"><span class="ico">${IC.help}</span>${NAV_LABEL[k]}</a>` : `<a data-go="#${k}" class="${base === k ? 'on' : ''}"${base === k ? ' aria-current="page"' : ''}><span class="ico">${IC[NAV_ICON[k] || k]}</span>${NAV_LABEL[k]}${k === 'community' && UI.commUnread ? `<span class="navbadge" aria-label="새 글·댓글">${UI.commUnread > 99 ? '99+' : UI.commUnread}</span>` : ''}</a>`;
-  const group = ([label, keys]) => `<div class="navgroup" role="group" aria-label="${label}"><p class="navh" aria-hidden="true">${label}</p>${keys.filter(k => !(GUEST && (k === 'community' || k === 'church'))).map(item).join('')}</div>`;
+  const group = ([label, keys]) => `<div class="navgroup" role="group" aria-label="${label}"><p class="navh" aria-hidden="true">${label}</p>${keys.filter(k => !(GUEST && (k === 'community' || k === 'church')) && !(k === 'teacher' && !(A.mode === 'account' && A.teacher))).map(item).join('')}</div>`;
   const old = $('#nav .navscroll'); const top = old ? old.scrollTop : 0;
   $('#nav').innerHTML = `<div class="navscroll">${NAV_GROUPS.slice(0, -1).map(group).join('')}</div><div class="navfixed">${group(NAV_GROUPS[NAV_GROUPS.length - 1])}</div>`;
   if (A.mode === 'account' && A.admin) $('#nav .navfixed .navgroup').insertAdjacentHTML('beforeend', `<a data-go="#console" class="${base === 'console' ? 'on' : ''}"${base === 'console' ? ' aria-current="page"' : ''}><span class="ico">${IC.admin}</span>관리자</a>`);
@@ -237,7 +238,7 @@ function render() {
   document.body.dataset.theme = UI.dept === 'all' ? 'all' : (Object.hasOwn(DEPT_KINDS, dk(did())) ? dk(did()) : 'all'); // 아동부 노랑 · 중고등부 빨강 · 청년부 파랑 · 전체 초록
   paintBar();
   paintSave();
-  overview(); const V = { checkin: vCheckin, home: vHome, allwork: vAllWork, weekrep: vWeekRep, dups: vDups, search: vSearch, plan: vPlan, events: vEvents, event: vEvent, services: vServices, service: vService, worship: vWorship, att: vAtt, sermon: vSermon, shelf: vShelf, schedule: vSchedule, assets: vAssets, asset: vAsset, admin: vAdmin, console: vConsole, doc: vDoc, report: vReport, annual: vAnnual, ministry: vMinistry, curricula: vCurricula, curriculum: vCurriculum, resources: vResources, guides: vGuides, season: vSeason, people: vPeople, money: vMoney, settings: vSettings, handover: vHandover, brief: vBrief, church: vChurch, cshare: vShare, cpost: vNews, community: vCommunity, post: vPost, dm: vDm, chat: vChat, 'login-preview': vLoginPreview }[view] || vHome;
+  overview(); const V = { teacher: vTeacher, checkin: vCheckin, home: vHome, allwork: vAllWork, weekrep: vWeekRep, dups: vDups, search: vSearch, plan: vPlan, events: vEvents, event: vEvent, services: vServices, service: vService, worship: vWorship, att: vAtt, sermon: vSermon, shelf: vShelf, schedule: vSchedule, assets: vAssets, asset: vAsset, admin: vAdmin, console: vConsole, doc: vDoc, report: vReport, annual: vAnnual, ministry: vMinistry, curricula: vCurricula, curriculum: vCurriculum, resources: vResources, guides: vGuides, season: vSeason, people: vPeople, money: vMoney, settings: vSettings, handover: vHandover, brief: vBrief, church: vChurch, cshare: vShare, cpost: vNews, community: vCommunity, post: vPost, dm: vDm, chat: vChat, 'login-preview': vLoginPreview }[view] || vHome;
   document.body.dataset.view = V[view] ? view : 'home'; // 화면별 모양(홈은 달력 중심)
   $('#main').innerHTML = ''; $('#main').classList.toggle('attmode', view === 'att');
   try { V(id ? Number(id) : null); addRelated(view, id ? Number(id) : null); paintNotice(view); } catch (e) { console.error(e); screenError(); } // 한 화면의 오류가 빈 화면이 되지 않게
@@ -1300,6 +1301,10 @@ const COMM = makeCommunity({ $, $$, esc, page, toast, ask, modal, A, UI, api: co
 const { vCommunity, vPost, vDm, vChat } = COMM;
 const { vChurch, vShare, vNews } = makeChurch({ $, $$, esc, page, toast, ask, modal, A, UI, store, api: churchApi });
 
+// ----- Phone-Teacher 연동(교역자 쪽): 화면은 teacher-view.js, 서버는 /api/teacher -----
+const TEACH = makeTeacher({ $, $$, esc, page, toast, ask, modal, md, today, render, A, UI, store, api: teacherApi });
+const { vTeacher } = TEACH;
+
 // ----- 저장 이력(서버)·불러오기 실패 복구 (MB12.7) -----
 const kb = n => (n >= 1e6 ? (n / 1e6).toFixed(1) + 'MB' : Math.max(1, Math.round(n / 1e3)) + 'KB');
 const hist = async () => { try { return (await accountApi.history()).items; } catch (e) { toast(e.message, true); return null; } };
@@ -1745,4 +1750,5 @@ try { localStorage.setItem('ms:splash', '1'); } catch { /* */ } // 앱에 들어
 { const sp = document.getElementById('splash'); if (sp) { const still = window.matchMedia('(prefers-reduced-motion: reduce)').matches; setTimeout(() => { sp.classList.add('done'); setTimeout(() => sp.remove(), 350); }, Math.max(0, (still ? 300 : 1300) - performance.now())); } }
 if (A.pendingNote) toast(A.pendingNote);
 if (A.pendingConflict) pendingConflictDialog();
+TEACH.start(); // 교사가 보낸 기록을 받아 반영하고 반 자료를 올린다
 COMM.startBadge(); // 로그인 모드에서 새 글·댓글 수를 메뉴에 표시(3분마다·창으로 돌아올 때 확인)
