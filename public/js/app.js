@@ -44,7 +44,7 @@ import { makeCommunity } from './community.js';
 import { HANDOVER_STEPS, HANDOVER_FIELDS, HANDOVER_META, HANDOVER_MAX } from './handover.js';
 import { INFO_FIELDS, telHref, smsHref, mainPhone, maskPhone, birthdayIn } from './people.js';
 import { familyMessage, briefingText } from './weekly.js';
-import { ADMIN_CATS, ADMIN_FORMS, formByKey, formBlocks, blocksText, blankValues } from './admin.js';
+import { ADMIN_CATS, ADMIN_FORMS, formByKey, formBlocks, blocksText, docHtml, docValues, viewFields, amountCheck, statusOf, STATUS_NAMES } from './admin.js';
 import { buildHwpx, HWPX_BASE_FILES } from './hwpx.js';
 import { orderTimes, orderTotal, parseOrderText } from './order.js';
 import * as WS from './worship.js';
@@ -1209,10 +1209,10 @@ async function newDocFlow(key, preset) {
 }
 function vAdmin() {
   const d = workDept(); const rec = store.recommendForms(d); const docs = store.docs(did()).filter(x => !x.dept_id || inScope(x.dept_id)).slice(0, 30); const assets = store.assets(did()).filter(a => inScope(a.dept_id));
-  const card = f => `<div class="res-card"><div class="res-name">${esc(f.name)}</div><p class="res-desc small">${esc(f.use)}</p><div class="row"><button class="sm pri" data-act="newDoc" data-key="${f.key}">기록으로 채워 쓰기</button><button class="sm ghost" data-act="blankHwpx" data-key="${f.key}">빈 서식 한글 받기</button></div></div>`;
+  const card = f => `<div class="res-card"><div class="res-name">${esc(f.name)}</div><p class="res-desc small">${esc(f.use)}</p><div class="row"><button class="sm pri" data-act="newDoc" data-key="${f.key}">기록으로 채워 쓰기</button><button class="sm ghost" data-act="blankHwpx" data-key="${f.key}">빈 서식 한글 받기</button><button class="sm ghost" data-act="blankPrint" data-key="${f.key}">빈 서식 인쇄</button></div></div>`;
   page('🗂️', '행정', `${deptTag(d)} 서식을 앱에서 채워 저장하고, 인쇄하거나 한글(HWPX) 파일로 받아요.`, `${fbar()}${focusBar()}
   ${rec.length ? `<section class="box" style="margin-bottom:16px"><div class="cardh"><h3>지금 쓰면 좋은 서식</h3><span class="sub">일정·기록을 보고 골랐어요</span></div><div class="cardb"><ul class="recs">${rec.map(r => { const f = formByKey(r.key); return `<li><span><b>${esc(f.name)}</b><br><span class="mute small">${esc(r.reason)}</span></span><button class="sm pri" data-act="newDoc" data-key="${r.key}" data-ctx="${esc(JSON.stringify(r.ctx))}">만들기</button></li>`; }).join('')}</ul></div></section>` : ''}
-  <section class="callout" style="margin-bottom:16px"><div class="sp"><b>연간 교육 계획서</b><br><span class="help small">표어·주제 성구·교육 목표·중점 사업·월별 계획(교회력·교육 주제·행사)·교사 조직·예산을 한 문서로. 월별 주제와 행사, 공과, 예산은 포네 기록으로 채워져요.</span></div><button class="pri" data-act="newDoc" data-key="annual">연간 계획서 만들기</button></section>
+  <section class="callout" style="margin-bottom:16px"><div class="sp"><b>연간 교육 계획서</b><br><span class="help small">표어·주제 성구·교육 목표·중점 사업·월별 계획(교회력·교육 주제·행사)·교사 조직·예산을 한 문서로. 월별 주제와 행사, 공과, 예산은 포네 기록으로 채워져요.</span></div><div class="row"><button class="pri" data-act="newDoc" data-key="annual">연간 계획서 만들기</button><button class="sm ghost" data-act="blankHwpx" data-key="annual">빈 서식 한글 받기</button><button class="sm ghost" data-act="blankPrint" data-key="annual">빈 서식 인쇄</button></div></section>
   ${ADMIN_CATS.map(([c, label]) => { const fs = ADMIN_FORMS.filter(f => f.cat === c && f.key !== 'annual'); return fs.length ? `<h2>${esc(label)}</h2><div class="res-grid">${fs.map(card).join('')}</div>` : ''; }).join('')}
   <h2>내 문서</h2>
   <div class="tablewrap"><table class="t"><thead><tr><th>문서</th><th>서식</th><th>고친 날</th></tr></thead><tbody>${docs.map(x => `<tr class="link" data-open="doc/${x.id}"><td><b>${esc(x.title)}</b>${did() || !x.dept_id ? '' : ' ' + deptTag(x.dept_id)}</td><td class="small">${esc(docLabel(x))}</td><td>${esc(x.updated || '')}</td></tr>`).join('') || '<tr><td colspan="3" class="mute">아직 만든 문서가 없어요.</td></tr>'}</tbody></table></div>
@@ -1220,34 +1220,58 @@ function vAdmin() {
   <p class="mute small">서식 항목은 교회 행사 계획·결과 보고, 결산, 연간 계획표 예시와 개인정보 보호법의 동의 고지 항목(목적·항목·보유 기간·거부 권리)을 참고해 정리했어요. 우리 교회·교단 규정에 맞게 고쳐 쓰세요.</p>`);
 }
 function vDoc(id) {
-  const doc = store.doc(id); if (!doc) { page('🗂️', '문서', '', '<div class="callout bad">문서를 찾을 수 없습니다.</div>'); return; } const f = formByKey(doc.form); const v = doc.values;
+  const doc = store.doc(id); if (!doc) { page('🗂️', '문서', '', '<div class="callout bad">문서를 찾을 수 없습니다.</div>'); return; } const f = formByKey(doc.form); const v = docValues(f, doc.values);
+  const filled = x => x.type === 'table' ? v[x.k].some(r => r.some(c => String(c).trim())) : x.type === 'check' ? v[x.k].length > 0 : !!String(v[x.k] || '').trim();
+  const hint = x => x.hint ? `<span class="hint">${esc(x.hint)}</span>` : '';
+  const pick = (attrs, options, val) => `<select ${attrs}>${options.map(([k, t]) => `<option value="${esc(k)}"${k === val ? ' selected' : ''}>${esc(t)}</option>`).join('')}</select>`;
   const fld2 = x => { const val = v[x.k];
-    if (x.type === 'note') return `<p class="small docnote">${esc(x.text)}</p>`;
-    if (x.type === 'text' || x.type === 'date') return `<label class="f">${esc(x.label)}<input data-dv="${x.k}" ${x.type === 'date' ? 'placeholder="YYYY-MM-DD"' : ''} value="${esc(val || '')}" maxlength="200">${x.hint ? `<span class="hint">${esc(x.hint)}</span>` : ''}</label>`;
+    if (x.legacy === 'consent') return f.fields.some(y => y.consentLegacy && v[y.k].length) ? `<p class="small docnote">${esc(x.text)}</p>` : '';
+    if (x.legacy && !filled(x)) return '';
+    if (x.type === 'note') return x.auto || x.text ? `<p class="small docnote" data-note="${x.k}">${esc(x.text)}</p>` : '';
+    if (x.type === 'sign' || x.type === 'compare') return '';
+    if (x.type === 'part') return `<h3>${esc(x.text)}</h3>`;
+    if (x.type === 'text' || x.type === 'date') return `<label class="f" data-wrap="${x.k}"><span data-label="${x.k}">${esc(x.label)}</span><input data-dv="${x.k}" ${x.type === 'date' ? 'placeholder="YYYY-MM-DD"' : x.money ? 'inputmode="numeric"' : ''} value="${esc(val || '')}" maxlength="200">${hint(x)}</label>`;
+    if (x.type === 'choice') return `<label class="f">${esc(x.label)}${pick(`data-dv="${x.k}"`, [['', x.consent ? '선택 안 함(보호자가 직접 표시)' : '선택 안 함'], ...x.options.map(o => [o, o])], val)}${hint(x)}</label>`;
     if (x.type === 'area') return `<label class="f">${esc(x.label)}<textarea data-dv="${x.k}" rows="3" maxlength="3000"${x.hint ? ` placeholder="${esc(x.hint)}"` : ''}>${esc(val || '')}</textarea></label>`;
-    if (x.type === 'check') return `<fieldset class="infogrp"><legend>${esc(x.label)}</legend>${x.items.map((it, i) => `<label class="chk" style="display:flex;gap:6px;margin:4px 0"><input type="checkbox" data-dc="${x.k}" value="${i}"${(val || []).includes(i) ? ' checked' : ''}> <span>${esc(it)}</span></label>`).join('')}</fieldset>`;
-    if (x.type === 'table') return `<div class="f"><b>${esc(x.label)}</b><div class="tablewrap"><table class="t doctable"><thead><tr>${x.cols.map(c => `<th>${esc(c)}</th>`).join('')}</tr></thead><tbody>${val.map((r, ri) => `<tr>${x.cols.map((_, ci) => `<td><input class="cell-in" data-dt="${x.k}" data-r="${ri}" data-c="${ci}" value="${esc(r[ci] || '')}" maxlength="300"></td>`).join('')}</tr>`).join('')}</tbody></table></div><button class="sm ghost noprint" data-act="docRow" data-id="${id}" data-k="${x.k}">+ 줄 추가</button></div>`;
+    if (x.type === 'check') return `<fieldset class="infogrp"><legend>${esc(x.label)}${x.consentLegacy ? ' (예전 양식)' : ''}</legend>${x.items.map((it, i) => `<label class="chk" style="display:flex;gap:6px;margin:4px 0"><input type="checkbox" data-dc="${x.k}" value="${i}"${val.includes(i) ? ' checked' : ''}> <span>${esc(it)}</span></label>`).join('')}</fieldset>`;
+    if (x.type === 'status') return `<fieldset class="infogrp"><legend>${esc(x.label)}</legend>${x.items.map((it, i) => `<label class="docstatus"><span>${esc(it)}</span>${pick(`data-ds="${x.k}" data-i="${i}"`, ['', 'done', 'no', 'na'].map(k => [k, STATUS_NAMES[k]]), statusOf(x, v, i))}</label>`).join('')}</fieldset>`;
+    if (x.type === 'table') return `<div class="f"><b data-label="${x.k}">${esc(x.label)}</b>${hint(x)}<div class="tablewrap"><table class="t doctable"><thead><tr>${x.cols.map((c, ci) => `<th data-col="${x.k}-${ci}" style="width:${x.widths[ci]}%">${esc(c)}</th>`).join('')}</tr></thead><tbody>${val.map((r, ri) => `<tr>${x.cols.map((c, ci) => `<td><input class="cell-in" data-dt="${x.k}" data-r="${ri}" data-c="${ci}" aria-label="${esc(`${c} ${ri + 1}줄`)}" value="${esc(r[ci] || '')}" maxlength="300"></td>`).join('')}</tr>`).join('')}</tbody></table></div><button class="sm ghost noprint" data-act="docRow" data-id="${id}" data-k="${x.k}">+ 줄 추가</button></div>`;
     return ''; };
-  const B = formBlocks(f, v, { title: f.name, sub: (store.dept(doc.dept_id) || {}).name || '' });
+  const B = formBlocks(f, v, { title: doc.title, sub: deptName(doc.dept_id) });
   page(f.icon, doc.title, `${esc(docLabel(doc))} · 고친 날 ${esc(doc.updated || '')}`, `<div class="row noprint" style="margin-bottom:12px"><button data-go="#admin">행정</button><button class="pri" data-act="saveDocAct" data-id="${id}">저장</button><button data-act="refillDoc" data-id="${id}">기록으로 빈 칸 채우기</button><button data-act="docPrint" data-id="${id}">인쇄·PDF</button><button data-act="docHwpx" data-id="${id}">한글(HWPX)로 받기</button><span class="sp"></span><button class="dng" data-act="delDoc" data-id="${id}">삭제</button></div>
-  <div class="noprint docform"><label class="f">문서 이름<input data-dtitle value="${esc(doc.title)}" maxlength="80"></label>${f.fields.map(fld2).join('')}</div>
-  <div class="printonly docprint">${blocksHtml(B)}</div>
+  <div class="noprint docform"><label class="f">문서 이름<input data-dtitle value="${esc(doc.title)}" maxlength="80"><span class="hint">인쇄·PDF·한글 파일의 제목으로 쓰여요.</span></label>${f.fields.map(fld2).join('')}</div>
+  <div class="printonly docprint">${docHtml(B)}</div>
   <p class="mute small noprint">포네 기록으로 채운 칸은 꼭 확인하세요. 성경 구절은 개역개정으로 확인하고, 개인정보가 들어간 문서는 필요한 사람에게만 나누세요.</p>`);
+  const mode = f.key === 'expense' ? $('[data-dv="mode"]') : null;
+  if (mode) { const apply = () => { for (const x of viewFields(f, { mode: mode.value })) { const w = $(`[data-wrap="${x.k}"]`); if (w) w.hidden = !!x.off; const l = $(`[data-label="${x.k}"]`); if (l) l.textContent = x.label; if (x.type === 'table') x.cols.forEach((c, i) => { const th = $(`[data-col="${x.k}-${i}"]`); if (th) th.textContent = c; }); if (x.auto) { const n = $(`[data-note="${x.k}"]`); if (n) { n.textContent = x.text; n.hidden = !x.text; } } } }; mode.onchange = apply; apply(); }
 }
+const deptName = id => (store.dept(id) || {}).name || '';
 function collectDoc(id) {
-  const doc = store.doc(id); const f = formByKey(doc.form); const values = JSON.parse(JSON.stringify(doc.values));
+  const doc = store.doc(id); const f = formByKey(doc.form); const values = JSON.parse(JSON.stringify(docValues(f, doc.values)));
   $$('[data-dv]').forEach(i => { values[i.dataset.dv] = i.value; });
   for (const x of f.fields.filter(y => y.type === 'check')) values[x.k] = $$(`[data-dc="${x.k}"]`).filter(c => c.checked).map(c => Number(c.value));
+  for (const x of f.fields.filter(y => y.type === 'status')) for (const [k, s] of [[x.k, 'done'], [x.no, 'no'], [x.na, 'na']]) values[k] = $$(`[data-ds="${x.k}"]`).filter(e => e.value === s).map(e => Number(e.dataset.i));
   $$('[data-dt]').forEach(i => { const a = values[i.dataset.dt]; const r = Number(i.dataset.r), c = Number(i.dataset.c); if (a && a[r]) a[r][c] = i.value; });
   const t = $('[data-dtitle]'); return { ...doc, title: t ? t.value : doc.title, values };
 }
-// 인쇄용 HTML(한글 파일과 같은 블록)
-function blocksHtml(B) {
-  return B.map(b => b.t === 'title' ? `<h1 class="doctitle">${esc(b.text)}</h1>` : b.t === 'h' ? `<h3>${esc(b.text)}</h3>` : b.t === 'p' ? (b.box ? `<div class="docbox">${esc(b.text) || '&nbsp;'}</div>` : `<p class="${b.small ? 'small' : ''}" style="white-space:pre-wrap;${b.align === 'right' ? 'text-align:right' : ''}">${esc(b.text)}</p>`)
-    : b.t === 'approve' ? `<table class="approve"><tr>${b.cols.map(c => `<th>${esc(c)}</th>`).join('')}</tr><tr>${b.cols.map(() => '<td></td>').join('')}</tr></table>`
-    : b.t === 'info' ? `<table class="docinfo">${b.rows.map(r => `<tr><th>${esc(r[0])}</th><td>${esc(r[1])}</td><th>${esc(r[2])}</th><td>${esc(r[3])}</td></tr>`).join('')}</table>`
-    : b.t === 'table' ? `<table class="docinfo"><tr>${b.head.map(h => `<th>${esc(h)}</th>`).join('')}</tr>${b.rows.map(r => `<tr>${r.map(c => `<td>${esc(c)}</td>`).join('')}</tr>`).join('')}</table>`
-    : b.t === 'check' ? b.items.map(i => `<p>${i.on ? '■' : '□'} ${esc(i.text)}</p>`).join('') : '').join('');
+// 저장 전 확인(지출결의서 합계) 뒤 저장하고, 저장된 문서를 돌려준다. 취소하거나 저장하지 못하면 null
+async function saveDocChecked(id, msg) {
+  const cur = collectDoc(id); const warn = amountCheck(formByKey(cur.form), cur.values);
+  if (warn && !(await ask(`${warn}\n이대로 저장할까요?`, '이대로 저장'))) return null;
+  return guard(() => { store.saveDoc(cur); return true; }, msg) ? store.doc(id) : null;
+}
+const docBlocksOf = doc => formBlocks(formByKey(doc.form), doc.values, { title: doc.title, sub: deptName(doc.dept_id) });
+const blankBlocksOf = key => formBlocks(formByKey(key), {}, { blank: true, sub: deptName(workDept()) });
+// 빈 서식 인쇄: 문서를 만들지 않고 바로 인쇄 화면을 연다
+function printBlank(key) {
+  let el = $('#printblank'); if (!el) { el = document.createElement('div'); el.id = 'printblank'; el.className = 'docprint'; document.body.appendChild(el); }
+  el.innerHTML = docHtml(blankBlocksOf(key)); printNamed(formByKey(key).name, 'printing-blank');
+}
+// 인쇄하는 동안 창 제목을 문서 이름으로 둔다(PDF 파일 이름)
+function printNamed(name, cls) {
+  const was = document.title; document.title = name; if (cls) document.body.classList.add(cls);
+  window.addEventListener('afterprint', () => { document.title = was; if (cls) document.body.classList.remove(cls); }, { once: true });
+  window.print();
 }
 
 // ----- 주간 가정 메시지 -----
@@ -1504,14 +1528,15 @@ const ACT = {
       try { sh.service_id = sid; store.saveOrder(sh); d.close(); toast('예배에 적용했어요.'); drawWorship(); } catch (err) { sh.service_id = null; $('.err', d).textContent = err.message; } };
   },
   newDoc: d => newDocFlow(d.key, d.ctx ? JSON.parse(d.ctx) : null),
-  blankHwpx: async d => { const f = formByKey(d.key); await downloadHwpx(f.name, formBlocks(f, blankValues(f), { sub: (store.dept(workDept()) || {}).name || '' })); },
+  blankHwpx: async d => { await downloadHwpx(formByKey(d.key).name, blankBlocksOf(d.key)); },
+  blankPrint: d => printBlank(d.key),
   delDoc: async d => { if (await ask('이 문서를 지울까요? 되돌릴 수 없어요.', '지우기')) { store.deleteDoc(Number(d.id)); location.hash = '#admin'; toast('지웠어요.'); } },
-  saveDocAct: d => { guard(() => store.saveDoc(collectDoc(Number(d.id))), '저장했어요.'); render(); },
+  saveDocAct: async d => { if (await saveDocChecked(Number(d.id), '저장했어요.')) render(); },
   refillDoc: async d => { const doc = store.doc(Number(d.id)); const cur = collectDoc(doc.id); const draft = store.formDraft(doc.form, doc.dept_id, doc.ctx || {}); let n = 0; const f = formByKey(doc.form);
-    for (const x of f.fields) { const a = cur.values[x.k], b = draft[x.k]; if (x.type === 'table') { const emp = !a.some(r => r.some(c => String(c).trim())); if (emp && b.some(r => r.some(c => c))) { cur.values[x.k] = b; n++; } } else if (x.type !== 'check' && x.type !== 'note' && !String(a || '').trim() && b) { cur.values[x.k] = b; n++; } }
+    for (const x of f.fields) { const a = cur.values[x.k], b = draft[x.k]; if (x.type === 'table') { const emp = !a.some(r => r.some(c => String(c).trim())); if (emp && b.some(r => r.some(c => c))) { cur.values[x.k] = b; n++; } } else if ((x.type === 'text' || x.type === 'date' || x.type === 'area') && !String(a || '').trim() && b) { cur.values[x.k] = b; n++; } }
     guard(() => store.saveDoc(cur)); render(); toast(n ? `빈 칸 ${n}개를 기록으로 채웠어요.` : '채울 빈 칸이 없어요.'); },
-  docHwpx: async d => { const cur = collectDoc(Number(d.id)); guard(() => store.saveDoc(cur)); const f = formByKey(cur.form); await downloadHwpx(cur.title, formBlocks(f, cur.values, { title: f.name, sub: (store.dept(cur.dept_id) || {}).name || '' })); },
-  docPrint: d => { guard(() => store.saveDoc(collectDoc(Number(d.id)))); render(); setTimeout(() => window.print(), 50); },
+  docHwpx: async d => { const cur = await saveDocChecked(Number(d.id)); if (cur) await downloadHwpx(cur.title, docBlocksOf(cur)); },
+  docPrint: async d => { const cur = await saveDocChecked(Number(d.id)); if (!cur) return; render(); setTimeout(() => printNamed(cur.title), 50); },
   docRow: d => { const cur = collectDoc(Number(d.id)); const f = formByKey(cur.form); const x = f.fields.find(y => y.k === d.k); cur.values[d.k].push(x.cols.map(() => '')); guard(() => store.saveDoc(cur)); render(); },
   familyMsg: d => familyForm(Number(d.id)),
   familyNext: () => { const sv = store.upcomingService(workDept()); if (!sv) { toast('다가오는 주일예배가 없어요. 예배를 먼저 만들어 주세요.', true); return; } familyForm(sv.id); },
