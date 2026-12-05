@@ -2,6 +2,7 @@
 import { makeSeed } from './seed.js';
 import { DEFAULT_CHECKS, MAX_CHECKS, NEWCOMER_STEPS, AWAY_REASONS, AWAY_EVERY, EXAM_TYPE, guessDeptKind, DEPT_KINDS, KIND_ORDER, DEPT_MAX, LEARNER_KINDS, SELF_CONTACT } from './ministry.js';
 import { LESSON_KEYS, FIELD_MAX, MAX_LESSONS, MAX_CURRICULA, CURRICULUM_PRESETS, PICK_PRESETS, blankLessons, cleanLesson, sundaysBetween, lessonLabel } from './curriculum.js';
+import { GOSPEL_LINES, buildGospel } from './gospel.js';
 import { churchYear, EVENT_TEMPLATES, eventTaskDue, seasonTemplates, MONTH_THEMES, repeatDates, MAX_REPEAT, SCHEDULE_TYPES, VISIT_TYPES, ASSET_CATEGORIES, ASSET_STATUS } from './templates.js';
 import { HANDOVER_FIELDS, HANDOVER_META, HANDOVER_MAX } from './handover.js';
 import { cleanInfo, mainPhone, birthdayDate, parseBirth } from './people.js';
@@ -1034,6 +1035,23 @@ export function createStore(storage, today = kstToday) {
       const years = Number(o.years) || p.years, per = Number(o.perYear) || p.perYear;
       if (!Number.isInteger(per) || per < 1 || per > 60) throw new ValidationError('한 해 과 수는 1~60 사이로 적어 주세요.');
       return api.saveCurriculum({ name: o.name || p.name, publisher: p.publisher, dept_id: o.dept_id, years, lessons: blankLessons(years, per), note: p.note, source: p.source || '' });
+    },
+    // 가스펠 프로젝트 목차를 새 교재로 넣는다. picks[i] = { line, dept_id(0=모든 부서, 'new'=부서 새로 만들기) }.
+    // 있던 교재는 바꾸지 않고(같은 이름이면 번호를 붙임), 하나라도 실패하면 아무것도 바꾸지 않는다.
+    addGospel(picks, codes) {
+      if (!(picks || []).length) throw new ValidationError('넣을 연령을 하나 이상 고르세요.');
+      const built = picks.map(p => { const c = buildGospel(p.line, codes); if (!c) throw new ValidationError('넣을 권을 하나 이상 고르세요.'); return c; });
+      if ((S.curricula || []).length + built.length > MAX_CURRICULA) throw new ValidationError(`교재는 ${MAX_CURRICULA}개까지 만들 수 있어요. 안 쓰는 교재를 지운 뒤 다시 넣어 주세요.`);
+      const backup = JSON.stringify({ curricula: S.curricula || [], depts: S.depts });
+      try {
+        return built.map((c, i) => {
+          let dId = picks[i].dept_id;
+          if (dId === 'new') { const line = GOSPEL_LINES.find(l => l.key === picks[i].line); const had = S.depts.find(d => d.name === line.dept); dId = had ? had.id : api.addDept(line.dept, line.kind); }
+          let name = c.name; for (let n = 2; (S.curricula || []).some(x => x.name === name); n++) name = `${c.name} ${n}`;
+          const id = api.saveCurriculum({ ...c, name, dept_id: Number(dId) || 0 });
+          return { id, name, dept_id: Number(dId) || 0, years: c.years, lessons: c.lessons.length };
+        });
+      } catch (e) { const b = JSON.parse(backup); S.curricula = b.curricula; S.depts = b.depts; save(); throw e; }
     },
     // 목차 붙여 넣기 등: 한 해(year) 분량의 과를 통째로 바꾼다
     setCurriculumYear(id, year, rows) {
