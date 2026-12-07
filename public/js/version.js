@@ -2,13 +2,14 @@
 // 규칙: 사용자가 따로 말하기 전까지는 사이트를 고칠 때마다 번호를 하나씩 올립니다(MB11 → MB11.1 → MB11.2 …).
 //   1) 아래 CHANGELOG 맨 앞에 새 항목을 추가하고  2) VERSION 을 그 항목의 v 와 같게 바꿉니다(테스트가 둘이 같은지 확인합니다).
 // items 는 교사가 읽기 쉬운 짧은 문장으로 씁니다.
-export const VERSION = 'MB12.64';
+export const VERSION = 'MB12.65';
 
 // 데스크톱 프로그램(Windows 설치 파일). 사이트를 고칠 때마다 사이트 버전(MB11.N)과 같은 번호로 올립니다(MB11.5 ↔ 11.5.0).
 // desktop/package.json 의 version 과 같아야 하고, main 에 합쳐지면 GitHub Actions 가 설치 파일을 만들어 Release 로 올립니다(테스트가 세 값이 같은지 확인).
-export const DESKTOP = { version: '12.64.0', macFile: 'PHONE-Mac.dmg', macDownload: 'https://github.com/gpqls1389-tech/ministry-secretary/releases/latest/download/PHONE-Mac.dmg', file: 'PHONE-Setup.exe', download: 'https://github.com/gpqls1389-tech/ministry-secretary/releases/latest/download/PHONE-Setup.exe', page: 'https://github.com/gpqls1389-tech/ministry-secretary/releases/latest', sizeMB: 116 };
+export const DESKTOP = { version: '12.65.0', macFile: 'PHONE-Mac.dmg', macDownload: 'https://github.com/gpqls1389-tech/ministry-secretary/releases/latest/download/PHONE-Mac.dmg', file: 'PHONE-Setup.exe', download: 'https://github.com/gpqls1389-tech/ministry-secretary/releases/latest/download/PHONE-Setup.exe', page: 'https://github.com/gpqls1389-tech/ministry-secretary/releases/latest', sizeMB: 116 };
 
 export const CHANGELOG = [
+  { v: 'MB12.65', date: '2026-12-07', items: ['설정 → 부서 관리에서 두 부서를 새 이름으로 합칠 수 있어요. 인원·출석·행사·회계 등 기록이 함께 옮겨져요.'] },
   { v: 'MB12.64', date: '2026-12-07', items: ['교사가 적은 출석의 표시를 줄여 저장 공간을 아꼈어요(교사 연동은 아직 꺼져 있어요).'] },
   { v: 'MB12.63', date: '2026-12-05', items: ['교사용 Phone-Teacher 화면(이번 주·출석·우리 반·나눔)을 만들었어요. 개인정보 안내가 준비될 때까지 교사 연동은 꺼져 있어요.'] },
   { v: 'MB12.62', date: '2026-12-05', items: ['홈 화면 전용 모양이 다른 화면에도 적용되던 오류를 고쳤어요. 통합 업무·중복 확인·출석 체크 같은 화면의 목록이 카드 모양으로 보여요.', '주간 사역 보고를 인쇄하면 화면 제목 없이 보고서만 나오고, 휴대폰 출석 화면은 아래 마감 막대에 명단이 가리지 않게 여백을 뒀어요.'] },
