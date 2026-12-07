@@ -92,3 +92,16 @@ test('연결 해제하면 교사는 바로 막히고 보낸 기록은 남으며,
   assert.equal((await call(env, 'POST', '/api/delete-account', { cookie: teacher, body: { password: PW } })).status, 200);
   assert.equal(count(env, 'SELECT COUNT(*) c FROM teacher_records'), 0);
 });
+
+test('접근 기록: 교사가 열고 보낸 것만 교역자가 보고, 30분 안에는 한 번만, 남에게는 안 보인다', async () => {
+  const w = await active(); const t0 = Date.now();
+  assert.equal((await T(w.env, 'GET', `/classes/${w.id}`, w.teacher, undefined, t0)).status, 200);
+  assert.equal((await T(w.env, 'GET', `/classes/${w.id}`, w.teacher, undefined, t0 + 60_000)).status, 200); // 30분 안: 더하지 않음
+  assert.equal((await T(w.env, 'GET', `/classes/${w.id}`, w.teacher, undefined, t0 + 31 * 60_000)).status, 200);
+  assert.equal((await T(w.env, 'POST', `/classes/${w.id}/records`, w.teacher, att(true), t0 + 61 * 60_000)).status, 201);
+  const log = await T(w.env, 'GET', `/links/${w.id}/access`, w.pastor);
+  assert.equal(log.status, 200); assert.deepEqual(log.json.items.map(x => x.action), ['send', 'open', 'open']);
+  assert.equal(JSON.stringify(log.json).includes('김가온'), false); // 내용은 담지 않는다
+  assert.notEqual((await T(w.env, 'GET', `/links/${w.id}/access`, w.teacher)).status, 200); // 교사는 못 본다
+  assert.notEqual((await T(w.env, 'GET', `/links/${w.id}/access`, w.other)).status, 200);
+});

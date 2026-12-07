@@ -20,12 +20,16 @@ export async function ensureTeacher(db) {
   // 연결을 해제해도 이미 보낸 기록은 교역자가 받을 수 있게 남긴다(link_id만 비움). 계정을 지우면 함께 지워진다.
   await q('CREATE TABLE IF NOT EXISTS teacher_records (id INTEGER PRIMARY KEY AUTOINCREMENT, owner_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE, teacher_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE, link_id INTEGER REFERENCES teacher_links(id) ON DELETE SET NULL, teacher_name TEXT NOT NULL, dept TEXT NOT NULL, class_name TEXT NOT NULL, kind TEXT NOT NULL, rkey TEXT NOT NULL, body TEXT NOT NULL, applied INTEGER NOT NULL DEFAULT 0, rev INTEGER NOT NULL DEFAULT 1, updated_at INTEGER NOT NULL, UNIQUE (link_id, rkey))');
   await q('CREATE INDEX IF NOT EXISTS idx_teacher_records_owner ON teacher_records(owner_id, applied, id)');
+  // 접근 기록: 교사가 반 자료를 열었는지·기록을 보냈는지(내용은 담지 않는다). 연결이 지워지면 함께 지워진다.
+  await q('CREATE TABLE IF NOT EXISTS teacher_access (id INTEGER PRIMARY KEY AUTOINCREMENT, link_id INTEGER NOT NULL REFERENCES teacher_links(id) ON DELETE CASCADE, action TEXT NOT NULL, at INTEGER NOT NULL)');
+  await q('CREATE INDEX IF NOT EXISTS idx_teacher_access_link ON teacher_access(link_id, at)');
   ready.add(db);
 }
 
 export async function teacherPurge(db, userId) {
   await ensureTeacher(db);
   await db.prepare('DELETE FROM teacher_records WHERE owner_id=? OR teacher_id=?').bind(userId, userId).run();
+  await db.prepare('DELETE FROM teacher_access WHERE link_id IN (SELECT id FROM teacher_links WHERE owner_id=? OR teacher_id=?)').bind(userId, userId).run();
   await db.prepare('DELETE FROM class_packets WHERE link_id IN (SELECT id FROM teacher_links WHERE owner_id=? OR teacher_id=?)').bind(userId, userId).run();
   await db.prepare('DELETE FROM teacher_links WHERE owner_id=? OR teacher_id=?').bind(userId, userId).run();
 }
@@ -39,12 +43,22 @@ export async function handleTeacher({ db, user, request, path, method, now, body
   const ownLink = async id => { const r = await db.prepare('SELECT * FROM teacher_links WHERE id=? AND owner_id=?').bind(Number(id), user.id).first(); need(r, '연결을 찾을 수 없어요.', 404); return r; };
   // 교사 쪽: 승인된 내 연결만
   const myClass = async id => { const r = await db.prepare("SELECT * FROM teacher_links WHERE id=? AND teacher_id=? AND status='active'").bind(Number(id), user.id).first(); need(r, '반을 찾을 수 없어요.', 404); return r; };
+  // 접근 기록 남기기: 같은 동작은 30분에 한 번만, 180일이 지난 기록은 지운다. 기록이 실패해도 본래 동작은 막지 않는다.
+  const logAccess = async (linkId, action) => { try {
+    await db.prepare('INSERT INTO teacher_access(link_id, action, at) SELECT ?,?,? WHERE NOT EXISTS (SELECT 1 FROM teacher_access WHERE link_id=? AND action=? AND at>?)').bind(linkId, action, now, linkId, action, now - 30 * 60e3).run();
+    await db.prepare('DELETE FROM teacher_access WHERE link_id=? AND at<?').bind(linkId, now - 180 * 864e5).run();
+  } catch { /* 무시 */ } };
   const packetOf = async linkId => db.prepare('SELECT revision, body, updated_at FROM class_packets WHERE link_id=?').bind(linkId).first();
 
   // ----- 교역자(Pro) -----
   if (rest === '/links' && method === 'GET') {
     const r = await db.prepare('SELECT l.id, l.name, l.dept, l.class_name, l.role, l.status, l.invite_expires, u.email, u.name AS account, p.revision, p.updated_at FROM teacher_links l LEFT JOIN users u ON u.id=l.teacher_id LEFT JOIN class_packets p ON p.link_id=l.id WHERE l.owner_id=? ORDER BY l.dept, l.class_name, l.id').bind(user.id).all();
     return json({ ok: true, items: r.results.map(x => ({ id: x.id, name: x.name, dept: x.dept, className: x.class_name, role: x.role, status: x.status, expired: x.status === 'invited' && x.invite_expires <= now, email: x.email || '', account: x.account || '', revision: x.revision || 0, sharedAt: x.updated_at || 0 })) });
+  }
+  if ((m = rest.match(/^\/links\/(\d{1,12})\/access$/)) && method === 'GET') { // 이 교사가 반 자료를 언제 열고 기록을 보냈는지(최근 30건)
+    const l = await ownLink(m[1]);
+    const r = await db.prepare('SELECT action, at FROM teacher_access WHERE link_id=? ORDER BY at DESC, id DESC LIMIT 30').bind(l.id).all();
+    return json({ ok: true, items: r.results.map(x => ({ action: x.action, at: x.at })) });
   }
   if (rest === '/invites' && method === 'POST') {
     const b = await body(request); const name = field(b.name, 20, '교사 이름'); const dept = field(b.dept, 12, '부서'); const cls = field(b.className, 30, '반');
@@ -94,7 +108,7 @@ export async function handleTeacher({ db, user, request, path, method, now, body
     return json({ ok: true, items: r.results.map(x => ({ id: x.id, dept: x.dept, className: x.class_name, role: x.role, status: x.status, owner: x.owner })) });
   }
   if ((m = rest.match(/^\/classes\/(\d{1,12})$/)) && method === 'GET') {
-    const l = await myClass(m[1]); const p = await packetOf(l.id);
+    const l = await myClass(m[1]); const p = await packetOf(l.id); await logAccess(l.id, 'open');
     return json({ ok: true, dept: l.dept, className: l.class_name, revision: p ? p.revision : 0, sharedAt: p ? p.updated_at : 0, packet: p ? JSON.parse(p.body) : null });
   }
   if ((m = rest.match(/^\/classes\/(\d{1,12})\/leave$/)) && method === 'POST') { // 승인 전에도 나갈 수 있다
@@ -119,6 +133,7 @@ export async function handleTeacher({ db, user, request, path, method, now, body
         await db.prepare('INSERT INTO teacher_records(owner_id, teacher_id, link_id, teacher_name, dept, class_name, kind, rkey, body, updated_at) VALUES(?,?,?,?,?,?,?,?,?,?) ON CONFLICT(link_id, rkey) DO UPDATE SET body=excluded.body, applied=0, rev=rev+1, updated_at=excluded.updated_at WHERE body<>excluded.body')
           .bind(l.owner_id, user.id, l.id, l.name, l.dept, l.class_name, r.kind, r.key, JSON.stringify(r.data), now).run();
       }
+      await logAccess(l.id, 'send');
       return json({ ok: true, saved: records.length }, 201);
     }
   }

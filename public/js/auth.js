@@ -57,6 +57,7 @@ const id_ = v => encodeURIComponent(v);
 // Phone-Teacher 연동(교역자 쪽)
 export const teacherApi = {
   links: () => req('GET', '/api/teacher/links'),
+  access: id => req('GET', `/api/teacher/links/${Number(id)}/access`),
   invite: b => req('POST', '/api/teacher/invites', b),
   approve: id => req('POST', `/api/teacher/links/${Number(id)}/approve`, {}),
   remove: id => req('DELETE', `/api/teacher/links/${Number(id)}`, {}),

@@ -113,8 +113,9 @@ function joinView() {
     <div class="row">${D.cur ? '<button data-act="back">우리 반으로</button>' : ''}<button class="link" data-act="logout">로그아웃(${esc(D.user.email)})</button></div>`);
 }
 
-const TABS = [['week', '이번 주'], ['att', '출석'], ['cls', '우리 반'], ['share', '나눔']];
+const TABS = [['week', '이번 주'], ['les', '공과'], ['att', '출석'], ['cls', '우리 반'], ['share', '나눔']];
 const ICON = {
+  les: '<path d="M5 4h10a3 3 0 0 1 3 3v13H8a3 3 0 0 1-3-3z"/><path d="M8 8h7M8 12h7"/>',
   week: '<path d="M4 6h16v14H4zM4 10h16M8 3v5M16 3v5"/>', att: '<path d="M4 4h16v16H4zM8 12l3 3 5-6"/>',
   cls: '<circle cx="9" cy="9" r="3.5"/><path d="M3 20c0-3.5 2.7-6 6-6s6 2.5 6 6M16 6.5a3 3 0 010 5.5M17.5 14.5c2.2.8 3.5 2.8 3.5 5.5"/>', share: '<path d="M4 5h16v11H10l-5 4v-4H4zM8 9h8M8 12h5"/>',
 };
@@ -130,6 +131,15 @@ function weekView(p, b, today) {
       <button class="pri" data-act="tab" data-tab="att">출석 부르기</button>` : '<section class="card"><p>아직 예배 일정이 없어요.</p></section>'}
     <h2>이번 주 챙길 일</h2><section class="card">${list.length ? list.map(x => `<div class="line"><span>${esc(x.name)}</span><span>${care(x)}</span></div>`).join('') : '<p class="mute">지금은 따로 챙길 일이 없어요.</p>'}</section>
     ${p.notices.length ? `<h2>부서 공지</h2><section class="card">${p.notices.map(n => `<p class="pre">${esc(n.text)}</p><p class="mute small">${n.date ? esc(dayLabel(n.date)) : ''}</p>`).join('')}</section>` : ''}`;
+}
+// 공과 모아 보기: 다가오는 공과를 먼저, 지난 공과는 아래에(반 자료에 담긴 예배만)
+function lessonView(p, b, today) {
+  const row = (k, v) => (v ? `<p><b>${k}</b> ${esc(v)}</p>` : '');
+  const has = p.services.filter(s => s.lesson && (s.lesson.title || s.lesson.scripture));
+  const up = has.filter(s => s.date >= today), past = has.filter(s => s.date < today).reverse();
+  const card = s => `<section class="card"><p class="mute small">${esc(dayLabel(s.date))} · ${esc(s.title)}</p><h2 class="lesson">${esc(s.lesson.title || '공과')}</h2>${row('본문', s.lesson.scripture)}${row('암송', s.lesson.memory)}${row('활동', s.lesson.activity)}${row('준비물', s.lesson.supplies)}</section>`;
+  if (!has.length) return '<section class="card"><p>아직 받은 공과가 없어요.</p><p class="mute small">교역자가 예배에 공과를 넣으면 여기에 나타나요.</p></section>';
+  return `${up.length ? `<h2>다가오는 공과</h2>${up.map(card).join('')}` : ''}${past.length ? `<h2>지난 공과</h2>${past.map(card).join('')}` : ''}`;
 }
 function pickService(p, today) {
   const past = p.services.filter(s => s.date <= today).pop();
@@ -167,9 +177,9 @@ function shareView(p, b) {
 }
 function mainView() {
   const c = cls(); const b = box(); const p = b.packet; const today = kstDay(); const many = D.classes.filter(x => x.status === 'active');
-  const body = p ? ({ week: weekView, att: attView, cls: clsView, share: shareView })[UI.tab](p, b, today) : '<section class="card"><p><b>아직 반 자료가 오지 않았어요.</b></p><p class="mute small">교역자가 Pro를 열면 학생과 공과가 보여요.</p><button data-act="reload">다시 확인</button></section>';
+  const body = p ? ({ week: weekView, les: lessonView, att: attView, cls: clsView, share: shareView })[UI.tab](p, b, today) : '<section class="card"><p><b>아직 반 자료가 오지 않았어요.</b></p><p class="mute small">교역자가 Pro를 열면 학생과 공과가 보여요.</p><button data-act="reload">다시 확인</button></section>';
   return `<header><div class="line">${brand}${many.length > 1 ? `<select data-class aria-label="반 바꾸기">${many.map(x => `<option value="${x.id}"${x.id === c.id ? ' selected' : ''}>${esc(x.dept)} ${esc(x.className)}</option>`).join('')}</select>` : `<span class="mute small">${esc(c.dept)} ${esc(c.className)}</span>`}</div>
-      <h1>${{ week: '이번 주 우리 반', att: '출석', cls: '우리 반', share: '나눔' }[UI.tab]}</h1>${UI.offline ? '<div class="msg">오프라인이에요. 저장해 둔 자료를 보여 드려요.</div>' : ''}</header>
+      <h1>${{ week: '이번 주 우리 반', les: '공과', att: '출석', cls: '우리 반', share: '나눔' }[UI.tab]}</h1>${UI.offline ? '<div class="msg">오프라인이에요. 저장해 둔 자료를 보여 드려요.</div>' : ''}</header>
     <main>${msg()}${body}<div class="row foot"><button class="link" data-act="reload">새로 받기</button><button class="link" data-act="join">반 추가</button><button class="link" data-act="leave" data-id="${c.id}">이 반 나가기</button><button class="link" data-act="logout">로그아웃</button></div></main>
     <nav aria-label="화면 이동">${TABS.map(([k, l]) => `<button data-act="tab" data-tab="${k}"${UI.tab === k ? ' class="on" aria-current="page"' : ''}><svg aria-hidden="true" viewBox="0 0 24 24">${ICON[k]}</svg>${l}</button>`).join('')}</nav>`;
 }
