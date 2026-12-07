@@ -244,7 +244,7 @@ function render() {
   $('#main').innerHTML = ''; $('#main').classList.toggle('attmode', view === 'att');
   try { V(id ? Number(id) : null); addRelated(view, id ? Number(id) : null); paintNotice(view); } catch (e) { console.error(e); screenError(); } // 한 화면의 오류가 빈 화면이 되지 않게
   document.body.classList.remove('nav-open');
-  $('#crumb').textContent = (view === 'console' ? '관리자' : view === 'att' || view === 'checkin' ? '출석 체크' : NAV_LABEL[base] || NAV_LABEL.home) + (UI.dept === 'all' ? '' : ' · ' + (store.dept(did()) || {}).name);
+  $('#crumb').textContent = (view === 'console' ? '관리자' : view === 'search' ? '통합 검색' : view === 'att' || view === 'checkin' ? '출석 체크' : NAV_LABEL[base] || NAV_LABEL.home) + (UI.dept === 'all' ? '' : ' · ' + (store.dept(did()) || {}).name);
   restore(); a11yPass();
   if (moved) { const m = $('#main'); m.classList.remove('enter'); void m.offsetWidth; m.classList.add('enter'); }
 }
