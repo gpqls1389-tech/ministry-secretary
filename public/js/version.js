@@ -2,13 +2,14 @@
 // 규칙: 사용자가 따로 말하기 전까지는 사이트를 고칠 때마다 번호를 하나씩 올립니다(MB11 → MB11.1 → MB11.2 …).
 //   1) 아래 CHANGELOG 맨 앞에 새 항목을 추가하고  2) VERSION 을 그 항목의 v 와 같게 바꿉니다(테스트가 둘이 같은지 확인합니다).
 // items 는 교사가 읽기 쉬운 짧은 문장으로 씁니다.
-export const VERSION = 'MB12.72';
+export const VERSION = 'MB12.73';
 
 // 데스크톱 프로그램(Windows 설치 파일). 사이트를 고칠 때마다 사이트 버전(MB11.N)과 같은 번호로 올립니다(MB11.5 ↔ 11.5.0).
 // desktop/package.json 의 version 과 같아야 하고, main 에 합쳐지면 GitHub Actions 가 설치 파일을 만들어 Release 로 올립니다(테스트가 세 값이 같은지 확인).
-export const DESKTOP = { version: '12.72.0', macFile: 'PHONE-Mac.dmg', macDownload: 'https://github.com/gpqls1389-tech/ministry-secretary/releases/latest/download/PHONE-Mac.dmg', file: 'PHONE-Setup.exe', download: 'https://github.com/gpqls1389-tech/ministry-secretary/releases/latest/download/PHONE-Setup.exe', page: 'https://github.com/gpqls1389-tech/ministry-secretary/releases/latest', sizeMB: 116 };
+export const DESKTOP = { version: '12.73.0', macFile: 'PHONE-Mac.dmg', macDownload: 'https://github.com/gpqls1389-tech/ministry-secretary/releases/latest/download/PHONE-Mac.dmg', file: 'PHONE-Setup.exe', download: 'https://github.com/gpqls1389-tech/ministry-secretary/releases/latest/download/PHONE-Setup.exe', page: 'https://github.com/gpqls1389-tech/ministry-secretary/releases/latest', sizeMB: 116 };
 
 export const CHANGELOG = [
+  { v: 'MB12.73', date: '2026-12-07', items: ['Phone-Basic: 왼쪽 메뉴에서 ‘기도 제목’을 뺐어요.'] },
   { v: 'MB12.72', date: '2026-12-07', items: ['보안: 한 계정이 동시에 로그인할 수 있는 기기를 10대로 제한했어요(오래된 로그인부터 자동으로 끊겨요).'] },
   { v: 'MB12.71', date: '2026-12-07', items: ['Phone-Basic: 맡을 부서를 한 번에 두 개까지 고를 수 있어요.', 'Phone-Basic: 홈의 통합 검색, 예배 화면에서 PRO로 잠긴 버튼, 부서 사역의 참고한 자료, 회계 화면 맨 아래 관련 자료를 뺐어요.', 'Phone-Basic 행정: 만들기를 없애고 서식 모양만 보여 줘요. 연간 교육 계획서는 잠금을 풀어 만들 수 있어요.'] },
   { v: 'MB12.70', date: '2026-12-07', items: ['교사 연동: 교사 앱에 공과 모아 보기, 교역자가 교사의 반 자료 열람·기록 전송 시각을 확인(교사 연동은 아직 꺼져 있어요).'] },
