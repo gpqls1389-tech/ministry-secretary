@@ -1,6 +1,7 @@
 // 예시(템플릿) 모음. 모두 '출발점'일 뿐이며 교회·부서 사정에 맞게 고쳐 쓰도록 만든 일반적인 항목입니다.
 // 성경 본문은 장·절 참조만 적었고, 사용 전에 개역개정 본문을 확인해야 합니다.
 
+import { OFFICIAL } from './church-official.js';
 export const addDaysStr = (d, n) => { const t = new Date(d + 'T00:00:00Z'); t.setUTCDate(t.getUTCDate() + n); return t.toISOString().slice(0, 10); };
 const dow = d => new Date(d + 'T00:00:00Z').getUTCDay();
 const ymd = (y, m, d) => `${y}-${String(m).padStart(2, '0')}-${String(d).padStart(2, '0')}`;
@@ -164,8 +165,18 @@ export function churchInfo(ds) {
     const sps = [[nth(1, 1), '신년주일'], [nth(2, 1), '은급주일'], [nth(3, 2), '학원선교교육주일'], [nth(5, 1), '어린이주일'], [nth(5, 2), '어버이주일'], [nth(6, 1), '평신도주일'], [nth(6, 2), '환경선교주일'], [nth(7, 1), '맥추감사주일'], [addDaysStr(aug15, -((dow(aug15) + 6) % 7 + 1)), '광복·통일주일'], [nth(9, 2), '교회연합주일'], [nth(9, 3), '기독교교육진흥주일'], [nth(10, 1), '세계성찬주일'], [lastSunday(y, 10), '종교개혁주일'], [nth(11, 3), '추수감사주일'], [nth(12, 2), '성서주일'], [ds > ymd(y, 12, 25) ? lastSunday(y, 12) : '', '송년주일']];
     const hit = sps.filter(([d]) => d === ds).map(([, n]) => n); if (hit.length) info.special = hit.join('·');
   }  if (mm === '12-31') info.special = info.special ? `${info.special}·송구영신` : '송구영신';
+  // 공식 교회력 표(church-official.js)가 있는 해는 그 표를 따른다: 절기 이름·전례 색·특별 주일·성서일과 본문 범위
+  const ofy = OFFICIAL[y]; const off = ofy && ofy.days[mm];
+  if (off) {
+    if (off.l) info.label = off.l;
+    if (off.c) { info.color = off.c; info.colorHex = COLOR[off.c]; }
+    if (off.s) info.special = off.s.join('·'); else if (dow(ds) === 0) delete info.special;
+    info.official = true; if (off.n) info.note = off.n; const g = off.g || (off.r ? [['', off.r]] : null); if (g) info.readings = g;
+  }
+  const rg = ofy && ofy.ranges.find(([a, b]) => mm >= a && mm <= b); if (rg) info.range = rg[2];
   return info;
-}export const churchLabel = ds => { const i = churchInfo(ds); return i.special ? `${i.label} · ${i.special}` : i.label; };
+}
+export const churchLabel = ds => { const i = churchInfo(ds); return i.special ? `${i.label} · ${i.special}` : i.label; };
 
 // 한 해의 교회력(표시용): 절기 이름과 기간
 export function churchYear(y) {

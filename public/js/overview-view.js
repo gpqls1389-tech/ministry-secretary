@@ -3,7 +3,7 @@
 import { evCls } from './theme.js';
 import * as OV from './overview.js';
 import { addDays } from './dashboard.js';
-import { churchLabel } from './templates.js';
+import { churchLabel, churchInfo } from './templates.js';
 import { toCsv } from './csv.js';
 import { searchAll, SEARCH_MAX } from './search.js';
 
@@ -106,10 +106,11 @@ export function makeOverview(ctx) {
     const to_ = i => (i.type === 'birthday' ? `data-act="personCard" data-id="${i.id}"` : `href="${href(i)}"`); // 생일은 사람 카드를 연다
     const typeName = i => (i.type === 'task' ? '마감' : i.type === 'event' ? '행사' : i.type === 'service' ? '예배' : i.kind || '일정');
     const chip = (i, c) => `<a class="chipev dk-${dk(i.dept_id)} t-${i.type}${evCls(i.color)} ${c.has(OV.itemKey(i)) ? 'clash' : ''}" ${to_(i)} title="${esc(`${nameOf(i.dept_id)} · ${typeName(i)} · ${i.time ? i.time + ' ' : ''}${i.title}`)}">${i.type === 'task' ? '마감 ' : ''}${esc(i.title)}</a>`;
+    const churchTag = d => { const ci = churchInfo(d); return dow(d) === '일' || ci.official ? `<small class="cs" title="교회력"><i style="background:${ci.colorHex}"></i>${esc(ci.special || ci.label)}</small>` : ''; };
     const lead = week ? 0 : (new Date(Date.UTC(y, m - 1, 1)).getUTCDay() + 6) % 7;
     const grid = week
       ? `<div class="ovweek">${days.map(({ d, l, c }) => `<section class="${d === t ? 'today' : ''}"><header data-day="${d}" tabindex="0" role="button" aria-label="${md(d)} 일정 ${l.length}건 보기"><b>${esc(md(d))}</b>${c.size ? '<em class="tag warn">조정</em>' : ''}</header>${l.map(i => `<a class="wkit dk-${dk(i.dept_id)}${evCls(i.color)} ${c.has(OV.itemKey(i)) ? 'clash' : ''}" ${to_(i)}><b>${esc(i.title)}</b><small>${[i.time, typeName(i), nameOf(i.dept_id)].filter(Boolean).map(esc).join(' · ')}</small></a>`).join('') || '<p class="nodata">일정 없음</p>'}</section>`).join('')}</div>`
-      : `<div class="mgrid ovcal">${['월', '화', '수', '목', '금', '토', '일'].map(w => `<div class="mh">${w}</div>`).join('')}${'<div class="mc out"></div>'.repeat(lead)}${days.map(({ d, l, c }) => `<div class="mc ${d === t ? 'today' : ''} ${dow(d) === '일' ? 'sun' : ''}"><button type="button" class="dnum" data-day="${d}" aria-label="${md(d)} 일정 ${l.length}건 보기">${Number(d.slice(8))}${c.size ? '<em>조정</em>' : ''}</button>${l.slice(0, 3).map(i => chip(i, c)).join('')}${l.length > 3 ? `<button type="button" class="mcmore" data-act="calDay" data-d="${d}">${l.length - 3}건 더</button>` : ''}</div>`).join('')}</div>`;
+      : `<div class="mgrid ovcal">${['월', '화', '수', '목', '금', '토', '일'].map(w => `<div class="mh">${w}</div>`).join('')}${'<div class="mc out"></div>'.repeat(lead)}${days.map(({ d, l, c }) => `<div class="mc ${d === t ? 'today' : ''} ${dow(d) === '일' ? 'sun' : ''}"><button type="button" class="dnum" data-day="${d}" aria-label="${md(d)} 일정 ${l.length}건 보기">${Number(d.slice(8))}${c.size ? '<em>조정</em>' : ''}</button>${churchTag(d)}${l.slice(0, 3).map(i => chip(i, c)).join('')}${l.length > 3 ? `<button type="button" class="mcmore" data-act="calDay" data-d="${d}">${l.length - 3}건 더</button>` : ''}</div>`).join('')}</div>`;
     const nav = week
       ? `<div class="mnav"><button data-act="calShift" data-n="-7" aria-label="이전 주">‹</button><b>${esc(md(from))} ~ ${esc(md(to))}</b><button data-act="calShift" data-n="7" aria-label="다음 주">›</button></div>`
       : `<div class="mnav"><button data-month="${shift(UI.month, -1)}" aria-label="이전 달">‹</button><b>${y}년 ${m}월</b><button data-month="${shift(UI.month, 1)}" aria-label="다음 달">›</button></div>`;
