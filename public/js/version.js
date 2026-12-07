@@ -2,13 +2,14 @@
 // 규칙: 사용자가 따로 말하기 전까지는 사이트를 고칠 때마다 번호를 하나씩 올립니다(MB11 → MB11.1 → MB11.2 …).
 //   1) 아래 CHANGELOG 맨 앞에 새 항목을 추가하고  2) VERSION 을 그 항목의 v 와 같게 바꿉니다(테스트가 둘이 같은지 확인합니다).
 // items 는 교사가 읽기 쉬운 짧은 문장으로 씁니다.
-export const VERSION = 'MB12.69';
+export const VERSION = 'MB12.70';
 
 // 데스크톱 프로그램(Windows 설치 파일). 사이트를 고칠 때마다 사이트 버전(MB11.N)과 같은 번호로 올립니다(MB11.5 ↔ 11.5.0).
 // desktop/package.json 의 version 과 같아야 하고, main 에 합쳐지면 GitHub Actions 가 설치 파일을 만들어 Release 로 올립니다(테스트가 세 값이 같은지 확인).
-export const DESKTOP = { version: '12.69.0', macFile: 'PHONE-Mac.dmg', macDownload: 'https://github.com/gpqls1389-tech/ministry-secretary/releases/latest/download/PHONE-Mac.dmg', file: 'PHONE-Setup.exe', download: 'https://github.com/gpqls1389-tech/ministry-secretary/releases/latest/download/PHONE-Setup.exe', page: 'https://github.com/gpqls1389-tech/ministry-secretary/releases/latest', sizeMB: 116 };
+export const DESKTOP = { version: '12.70.0', macFile: 'PHONE-Mac.dmg', macDownload: 'https://github.com/gpqls1389-tech/ministry-secretary/releases/latest/download/PHONE-Mac.dmg', file: 'PHONE-Setup.exe', download: 'https://github.com/gpqls1389-tech/ministry-secretary/releases/latest/download/PHONE-Setup.exe', page: 'https://github.com/gpqls1389-tech/ministry-secretary/releases/latest', sizeMB: 116 };
 
 export const CHANGELOG = [
+  { v: 'MB12.70', date: '2026-12-07', items: ['교사 연동: 교사 앱에 공과 모아 보기, 교역자가 교사의 반 자료 열람·기록 전송 시각을 확인(교사 연동은 아직 꺼져 있어요).'] },
   { v: 'MB12.69', date: '2026-12-07', items: ['왼쪽 메뉴에서 ‘통합 검색’을 뺐어요. 홈 화면의 검색칸과 / 키는 그대로 쓸 수 있어요.'] },
   { v: 'MB12.68', date: '2026-12-07', items: ['공과 배치 현황에서 주일을 골라(또는 전체 선택) 공과를 한꺼번에 뺄 수 있어요.', '‘가스펠 프로젝트 목차 넣기’ 버튼을 없애고, ‘+ 새 교재(빈 틀)’의 교재 틀에서 가스펠 프로젝트 연령을 골라 목차째 만들 수 있게 옮겼어요.'] },
   { v: 'MB12.67', date: '2026-12-07', items: ['출석 기록을 더 작게 저장해요. 학생이 많은 부서도 여러 해 쓸 수 있고, 화면과 내보내기 파일은 그대로예요.'] },

@@ -48,6 +48,13 @@ export function makeTeacher({ $, $$, esc, page, toast, ask, modal, md, today, re
       const l = links.find(x => x.id === Number(b.dataset.tapprove));
       if (!(await ask(`${l.account}(${l.email}) 계정에게 ${l.dept} ${l.className} 학생의 이름·생일(월일)·출석을 보여 줍니다. ${l.name} 선생님의 계정이 맞나요?`, '승인'))) return;
       try { await api.approve(l.id); toast('승인했어요'); vTeacher(); } catch (e) { fail(e); } }; });
+    $$('[data-taccess]').forEach(b => { b.onclick = async () => {
+      const l = links.find(x => x.id === Number(b.dataset.taccess));
+      try {
+        const r = await api.access(l.id); const when = t => new Date(t).toLocaleString('ko-KR', { month: 'numeric', day: 'numeric', hour: 'numeric', minute: '2-digit' });
+        const d = modal(`<div class="dlg"><h3>${esc(l.name)} 선생님 접근 기록</h3>${r.items.length ? `<ul>${r.items.map(x => `<li>${when(x.at)} · ${x.action === 'send' ? '기록을 보냈어요' : '반 자료를 열었어요'}</li>`).join('')}</ul>` : '<p class="mute">아직 기록이 없어요.</p>'}<p class="mute small">같은 동작은 30분에 한 번만 남고, 180일 뒤 지워져요. 내용은 담지 않아요.</p><div class="dlg-foot"><button type="button" data-x>닫기</button></div></div>`);
+        $('[data-x]', d).onclick = () => d.close();
+      } catch (e) { fail(e); } }; });
     $$('[data-tremove]').forEach(b => { b.onclick = async () => {
       const l = links.find(x => x.id === Number(b.dataset.tremove));
       if (!(await ask(`${l.name} 선생님의 연결을 끊습니다. 교사는 바로 반 자료를 볼 수 없어요. 이미 보낸 기록은 남아요.`, '연결 끊기'))) return;
@@ -62,7 +69,7 @@ export function makeTeacher({ $, $$, esc, page, toast, ask, modal, md, today, re
     if (!links.length) return '<div class="empty"><p><b>아직 연결한 교사가 없어요</b></p><p class="mute small">‘+ 교사 초대’를 눌러 반을 정하고 초대 코드를 전해 주세요.</p></div>';
     const rows = links.map(l => {
       const dept = store.depts().find(d => d.name === l.dept); const n = dept ? learnersOf(store, dept.id, l.className).length : 0;
-      return `<tr><td><b>${esc(l.name)}</b>${l.role === 'assist' ? ' <span class="tag">보조</span>' : ''}${l.email ? `<div class="mute small">${esc(l.account)} · ${esc(l.email)}</div>` : ''}</td><td>${esc(l.dept)} ${esc(l.className)}<div class="mute small">학생 ${n}명</div></td><td><span class="tag ${l.status === 'active' ? 'ok' : l.expired ? 'bad' : 'warn'}">${l.expired ? '초대 만료' : STATUS[l.status]}</span></td><td class="num">${l.status === 'pending' ? `<button class="sm pri" data-tapprove="${l.id}">승인</button> ` : ''}<button class="sm dng" data-tremove="${l.id}">${l.status === 'active' ? '해제' : l.status === 'pending' ? '거절' : '취소'}</button></td></tr>`;
+      return `<tr><td><b>${esc(l.name)}</b>${l.role === 'assist' ? ' <span class="tag">보조</span>' : ''}${l.email ? `<div class="mute small">${esc(l.account)} · ${esc(l.email)}</div>` : ''}</td><td>${esc(l.dept)} ${esc(l.className)}<div class="mute small">학생 ${n}명</div></td><td><span class="tag ${l.status === 'active' ? 'ok' : l.expired ? 'bad' : 'warn'}">${l.expired ? '초대 만료' : STATUS[l.status]}</span></td><td class="num">${l.status === 'pending' ? `<button class="sm pri" data-tapprove="${l.id}">승인</button> ` : ''}${l.status === 'active' ? `<button class="sm" data-taccess="${l.id}">접근 기록</button> ` : ''}<button class="sm dng" data-tremove="${l.id}">${l.status === 'active' ? '해제' : l.status === 'pending' ? '거절' : '취소'}</button></td></tr>`;
     }).join('');
     const depts = store.depts().filter(d => links.some(l => l.dept === d.name && l.status === 'active'));
     const notices = depts.map(d => { const n = store.teacherNotice(d.id); return `<form class="card" data-tnotice="${d.id}"><label class="f">${esc(d.name)} 교사 공지<textarea name="text" maxlength="400">${esc(n ? n.text : '')}</textarea></label><button type="submit" class="sm">공지 저장</button></form>`; }).join('');
