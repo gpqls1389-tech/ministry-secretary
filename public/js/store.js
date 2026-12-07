@@ -1218,6 +1218,11 @@ export function createStore(storage, today = kstToday) {
       unfill(s); s.lesson = { cid: 0, cname: '직접 입력', year: 1, years: 1, no: 0, ...(s.lesson || {}), ...v, pick: p.length ? p : ['title'] }; s.lesson_hold = false; fill(s); save();
     },
     clearServiceLesson(serviceId) { const s = api.service(serviceId); if (!s) return; unfill(s); s.lesson = null; save(); },
+    // 공과 배치 현황에서 고른 주일의 공과(또는 ‘공과 쉼’ 표시)를 한꺼번에 뺀다. 뒤의 공과는 움직이지 않고 예배 자체는 지우지 않는다.
+    clearServiceLessons(ids) {
+      let n = 0; for (const id of new Set(ids || [])) { const s = api.service(Number(id)); if (!s || !(s.lesson || s.lesson_hold)) continue; if (s.lesson) unfill(s); s.lesson = null; s.lesson_hold = false; n++; }
+      if (n) save(); return n;
+    },
     // 예배 목록에서 공과 배치 현황 보기
     lessonPlan(deptId, from, to) { return S.services.filter(s => s.dept_id === deptId && s.date >= from && s.date <= to && (s.lesson || s.lesson_hold)).sort((a, b) => a.date.localeCompare(b.date)); },
 

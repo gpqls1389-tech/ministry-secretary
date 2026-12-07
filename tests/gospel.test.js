@@ -55,3 +55,12 @@ test('교재 과 편집: 입력 칸을 모두 모아 저장한다(하나만 고�
   const app = (await import('node:fs')).readFileSync(new URL('../public/js/app.js', import.meta.url), 'utf8');
   assert.ok(app.includes("$$('[data-lf]').forEach"));
 });
+
+test('공과 배치 현황: 고른 주일의 공과·공과 쉼만 한꺼번에 빼고, 예배와 다른 주일은 그대로 둔다', () => {
+  const s = mk(); const d = s.depts()[0].id; const c = s.saveCurriculum({ name: '시험 교재', dept_id: d, years: 1, lessons: Array.from({ length: 6 }, (_, i) => ({ year: 1, no: i + 1, title: `과${i + 1}` })) });
+  s.applyCurriculum({ cid: c, dept_id: d, year: 1, start: '2027-01-03', until: '2027-02-07', create: 'yes', fill: 'yes' });
+  const plan = s.lessonPlan(d, '2027-01-01', '2027-03-01'); assert.equal(plan.length, 6);
+  const ids = plan.slice(0, 3).map(x => x.id); assert.equal(s.clearServiceLessons([...ids, ...ids, 999999]), 3);
+  const after = s.lessonPlan(d, '2027-01-01', '2027-03-01'); assert.equal(after.length, 3); assert.ok(ids.every(id => s.service(id)));
+  assert.equal(s.clearServiceLessons(ids), 0); assert.equal(s.clearServiceLessons([]), 0);
+});
