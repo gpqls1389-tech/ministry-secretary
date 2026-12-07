@@ -48,9 +48,25 @@ export function safeUrl(u) {
 }
 export const TODO_TIME = /^([01]\d|2[0-3]):[0-5]\d$/; // 할 일 알림 시간(HH:MM)
 export const RECEIPT_ID = /^[A-Za-z0-9_-]{1,64}$/; // 영수증 사진 번호(서버: 32자리 16진수, 이 브라우저: l로 시작)
+// 출석 저장 압축(MB12.67): 서버·기기에는 [예배, 사람, 표시(1=출석·2=교사 입력), 반, 부서] 배열로 저장하고 메모리에서는 객체로 쓴다.
+// 모양이 다른 기록은 객체 그대로 두고, 이미 풀린 목록에 다시 적용해도 그대로다(검사 함수가 먼저 풀어 준다).
+const ATT_KEYS = ['service_id', 'person_id', 'present', 'class_at', 'dept_at', 't'];
+export function packAttendance(list) {
+  return list.map(a => (a && typeof a === 'object' && !Array.isArray(a) && Object.keys(a).every(k => ATT_KEYS.includes(k)) && Number.isSafeInteger(a.service_id) && Number.isSafeInteger(a.person_id) && typeof a.present === 'boolean'
+    && typeof a.class_at === 'string' && Number.isSafeInteger(a.dept_at) && (a.t === undefined || a.t === 1))
+    ? [a.service_id, a.person_id, (a.present ? 1 : 0) | (a.t ? 2 : 0), a.class_at, a.dept_at] : a);
+}
+export function unpackAttendance(j) {
+  if (!j || !Array.isArray(j.attendance) || !j.attendance.some(Array.isArray)) return;
+  j.attendance = j.attendance.map(r => {
+    if (!Array.isArray(r) || r.length !== 5 || !Number.isSafeInteger(r[0]) || !Number.isSafeInteger(r[1]) || !Number.isInteger(r[2]) || r[2] < 0 || r[2] > 3 || typeof r[3] !== 'string' || !Number.isSafeInteger(r[4])) return r;
+    const a = { service_id: r[0], person_id: r[1], present: !!(r[2] & 1), class_at: r[3], dept_at: r[4] }; if (r[2] & 2) a.t = 1; return a;
+  });
+}
 export function validateState(j) {
   const bad = m => { throw new ValidationError(`이 앱의 백업 파일이 아니거나 내용이 손상되었습니다. (${m})`); };
   if (!j || typeof j !== 'object' || j.version !== 1) bad('버전');
+  unpackAttendance(j);
   for (const k of ['depts', 'people', 'events', 'tasks', 'participants', 'services', 'attendance', 'budgets', 'transactions', 'seasons']) if (!Array.isArray(j[k])) bad(`${k} 목록 없음`);
   if (!j.plans || typeof j.plans !== 'object' || Array.isArray(j.plans)) bad('plans');
   if (j.supplies !== undefined && !Array.isArray(j.supplies)) bad('준비물');
@@ -127,7 +143,7 @@ export function createStore(storage, today = kstToday) {
   const save = () => { // 저장이 막히거나 공간이 부족하면 조용히 넘어가지 않고 알린다
     if (loadError) throw new ValidationError('저장된 데이터를 읽지 못해 저장을 멈췄어요(원본은 그대로예요). 복구 화면에서 먼저 해결해 주세요.');
     rev++;
-    try { storage.setItem(KEY, JSON.stringify(S)); }
+    try { storage.setItem(KEY, JSON.stringify({ ...S, attendance: packAttendance(S.attendance) })); }
     catch { throw new ValidationError('저장 공간이 부족하거나 브라우저가 저장을 막아 저장하지 못했습니다. 지금 설정에서 ‘내보내기’로 백업해 두세요.'); }
   };
   const nid = () => S.nextId++;
