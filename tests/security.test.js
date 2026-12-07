@@ -99,3 +99,10 @@ test('[비밀번호] 변경 시 다른 기기 로그아웃, 잘못된 현재 비
   assert.equal((await call(env, 'POST', '/api/password', { cookie: a, body: { current: PW, next: 'brand-new-pass-77' } })).status, 429); // 올바른 비밀번호여도 잠금 중
   assert.equal((await call(env, 'GET', '/api/me', { cookie: other })).json.user.email, 'a@church.kr');
 });
+
+test('한 계정의 동시 로그인은 10개까지: 11번째 로그인은 가장 오래된 세션을 끊는다', async () => {
+  const { PW, call, envOf, signup } = await import('./_community_util.js'); const env = envOf(); const first = await signup(env, 'many@church.kr'); const cks = [first];
+  for (let i = 0; i < 10; i++) { const r = await call(env, 'POST', '/api/login', { body: { email: 'many@church.kr', password: PW } }); assert.equal(r.status, 200); cks.push(r.cookie); }
+  assert.equal(env.DB.raw.prepare('SELECT COUNT(*) n FROM sessions').get().n, 10);
+  assert.equal((await call(env, 'GET', '/api/state', { cookie: first })).status, 401); assert.notEqual((await call(env, 'GET', '/api/state', { cookie: cks[10] })).status, 401);
+});
