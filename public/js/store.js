@@ -343,10 +343,10 @@ export function createStore(storage, today = kstToday) {
           if (!s || !p || s.date !== d.date || p.name !== d.name) status = 'mismatch';
           else {
             const find = () => S.attendance.find(x => x.service_id === s.id && x.person_id === p.id); const a = find();
-            if (a && a.present !== d.present && !a.by) status = 'conflict'; // 교역자가 직접 적은 값은 덮어쓰지 않는다
+            if (a && a.present !== d.present && !a.t) status = 'conflict'; // 교역자가 직접 적은 값은 덮어쓰지 않는다
             else {
-              if (!a) { api.setAttendance(s.id, p.id, d.present); find().by = r.teacher; done.attendance++; changed = true; }
-              else if (a.present !== d.present) { a.present = d.present; a.by = r.teacher; done.attendance++; changed = true; }
+              if (!a) { api.setAttendance(s.id, p.id, d.present); find().t = 1; done.attendance++; changed = true; }
+              else if (a.present !== d.present) { a.present = d.present; a.t = 1; done.attendance++; changed = true; }
               if (old) { S.teacherBox.splice(S.teacherBox.indexOf(old), 1); changed = true; }
               continue;
             }
@@ -365,7 +365,7 @@ export function createStore(storage, today = kstToday) {
       const x = (S.teacherBox || []).find(v => v.id === id); if (!x) throw new ValidationError('기록을 찾을 수 없어요.');
       if (action === 'use') {
         if (x.status !== 'conflict') throw new ValidationError('고를 수 있는 기록이 아니에요.');
-        api.setAttendance(x.data.service_id, x.data.person_id, x.data.present); S.attendance.find(a => a.service_id === x.data.service_id && a.person_id === x.data.person_id).by = x.teacher;
+        api.setAttendance(x.data.service_id, x.data.person_id, x.data.present); S.attendance.find(a => a.service_id === x.data.service_id && a.person_id === x.data.person_id).t = 1;
       }
       if (action === 'add') {
         if (x.kind !== 'newfriend' || x.status === 'done') throw new ValidationError('등록할 수 있는 기록이 아니에요.');
@@ -637,7 +637,7 @@ export function createStore(storage, today = kstToday) {
       if (!api.service(serviceId) || !person(personId)) throw new ValidationError('예배 또는 사람을 찾을 수 없습니다.');
       const p = person(personId); const a = S.attendance.find(x => x.service_id === serviceId && x.person_id === personId);
       keepRoster(api.service(serviceId), [personId]);
-      if (a) { a.present = !!present; delete a.by; } else S.attendance.push({ service_id: serviceId, person_id: personId, present: !!present, class_at: p.class_name, dept_at: p.dept_id }); save();
+      if (a) { a.present = !!present; delete a.t; } else S.attendance.push({ service_id: serviceId, person_id: personId, present: !!present, class_at: p.class_name, dept_at: p.dept_id }); save();
     },
     // 여러 사람을 한 번에 기록하고 한 번만 저장한다(전원 출석·출석 마감). onlyUnrecorded면 이미 기록한 사람은 건드리지 않는다.
     setAttendanceBulk(serviceId, personIds, present, { onlyUnrecorded = false } = {}) {
@@ -645,7 +645,7 @@ export function createStore(storage, today = kstToday) {
       const mine = new Map(attIndex().get(serviceId) || []); let n = 0;
       if (personIds.every(id => person(id))) keepRoster(api.service(serviceId), personIds);
       for (const id of personIds) { const p = person(id); if (!p) throw new ValidationError('사람을 찾을 수 없습니다.'); const a = mine.get(id);
-        if (a) { if (onlyUnrecorded || a.present === !!present) continue; a.present = !!present; delete a.by; } else { const row = { service_id: serviceId, person_id: id, present: !!present, class_at: p.class_name, dept_at: p.dept_id }; S.attendance.push(row); mine.set(id, row); }
+        if (a) { if (onlyUnrecorded || a.present === !!present) continue; a.present = !!present; delete a.t; } else { const row = { service_id: serviceId, person_id: id, present: !!present, class_at: p.class_name, dept_at: p.dept_id }; S.attendance.push(row); mine.set(id, row); }
         n++; }
       if (n) save(); return n;
     },

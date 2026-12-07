@@ -26,7 +26,7 @@ test('반 자료: 이름·생일 월일만 담고 연락처는 빠진다', () =>
 
 test('출석 반영: 교역자 값은 덮어쓰지 않고, 명단이 어긋나면 보류한다', () => {
   const w = world(); const present = () => w.store.attendanceOf(w.sid).get(w.kid).present;
-  assert.equal(w.store.applyTeacherRecords([rec(w, true)]).attendance, 1); assert.equal(w.store.attendanceOf(w.sid).get(w.kid).by, '이 교사');
+  assert.equal(w.store.applyTeacherRecords([rec(w, true)]).attendance, 1); assert.equal(w.store.attendanceOf(w.sid).get(w.kid).t, 1);
   assert.equal(w.store.applyTeacherRecords([rec(w, false, { rev: 2 })]).attendance, 1); assert.equal(present(), false);
   w.store.setAttendance(w.sid, w.kid, true);
   assert.equal(w.store.applyTeacherRecords([rec(w, false, { rev: 3 })]).held, 1); assert.equal(present(), true);
