@@ -11,6 +11,7 @@ const ITER = 100000;                       // Workers WebCrypto의 PBKDF2 반복
 const SESSION_MS = 14 * 24 * 3600e3;       // 세션 14일(공용 PC 위험을 줄이려고 짧게)
 const MAX_STATE = 1_500_000;               // D1 한 줄 2MB 제한보다 작게
 const LOCK_MS = 15 * 60e3;
+const MAX_SESSIONS = 10;                   // 한 계정의 동시 로그인 수(넘으면 가장 오래된 것부터 끊는다: 잊힌 기기·유출된 쿠키가 쌓이지 않게)
 const MIN_INVITE = 12;                     // 초대 코드가 이보다 짧으면 가입을 아예 닫는다(추측 쉬운 코드 방지)
 const WEAK_PW = new Set(['1234567890', '0123456789', 'qwertyuiop', 'password12', 'password123', 'passw0rd123', '1q2w3e4r5t', 'abcdefghij', 'iloveyou123', 'admin12345', 'qwerty12345', '0000000000', '1111111111']);
 const enc = new TextEncoder();
@@ -60,6 +61,7 @@ async function newSession(db, userId, now) {
   const token = b64url(crypto.getRandomValues(new Uint8Array(32)));
   await db.prepare('INSERT INTO sessions(token_hash,user_id,created_at,expires_at) VALUES(?,?,?,?)').bind(await sha256Hex(token), userId, now, now + SESSION_MS).run();
   await db.prepare('DELETE FROM sessions WHERE expires_at < ?').bind(now).run(); // 만료된 세션 정리
+  await db.prepare('DELETE FROM sessions WHERE user_id=? AND token_hash NOT IN (SELECT token_hash FROM sessions WHERE user_id=? ORDER BY created_at DESC, rowid DESC LIMIT ?)').bind(userId, userId, MAX_SESSIONS).run();
   return token;
 }
 async function currentUser(db, request, secure, now) {
