@@ -21,7 +21,7 @@ test('[교회력] 감리회 성서일과 2026년 표(lectionary.kmc.or.kr, ebibl
   for (const [d, want] of Object.entries(special)) assert.ok((churchInfo(d).special || '').includes(want), `${d}: ${churchInfo(d).special}`);
   let n = 2; for (let t = Date.UTC(2026, 5, 7); t <= Date.UTC(2026, 10, 15); t += 7 * 864e5) assert.ok(churchLabel(new Date(t).toISOString().slice(0, 10)).includes(`성령강림 후 제${n++}주`)); // 성령강림 후 제2~25주가 6/7~11/15에 이어짐
   assert.equal(churchInfo('2026-11-29').color, '보라'); assert.equal(churchInfo('2026-12-25').color, '흰색'); assert.equal(churchInfo('2026-05-24').color, '빨강'); assert.equal(churchInfo('2026-06-07').color, '초록');
-  assert.equal(churchLabel('2027-01-03'), '성탄 후 제2주 · 신년주일'); assert.equal(churchLabel('2027-01-10'), '주현 후 제1주 (세례주일)'); // 다음 해로 이어지는 성탄절기
+  assert.equal(churchLabel('2027-01-03'), '성탄 후 제2주 · 신년주일'); assert.equal(churchLabel('2027-01-10'), '주현 후 제1주 · 세례주일·신학대학주일'); // 2027년은 감리회 공식 표(church-official.js) // 다음 해로 이어지는 성탄절기
   assert.equal(churchLabel('2022-12-25'), '성탄절(성탄일)'); assert.equal(churchLabel('2023-01-01'), '성탄 후 제1주 · 신년주일'); assert.equal(churchLabel('2023-12-24'), '대림절 제4주'); // 성탄일이 주일이거나 12/24가 주일인 해
   const yr = churchYear(2026); assert.equal(yr.find(x => x.name === '대림절').start, '2026-11-29'); assert.equal(yr.find(x => x.name === '사순절').start, '2026-02-18'); assert.equal(yr.find(x => x.name === '주현절').end, '2026-02-17');
   for (let i = 0; i < 366 * 3; i++) { const d = new Date(Date.UTC(2025, 0, 1 + i)).toISOString().slice(0, 10); assert.ok(churchLabel(d), d); } // 3년 동안 비는 날짜가 없다
