@@ -31,6 +31,10 @@ export const accountApi = {
   changePassword: (current, next) => req('POST', '/api/password', { current, next }),
   deleteAccount: password => req('POST', '/api/delete-account', { password }),
   pinStatus: () => req('GET', '/api/pin'),
+  totpStatus: () => req('GET', '/api/totp'),
+  totpSetup: password => req('POST', '/api/totp/setup', { password }),
+  totpEnable: code => req('POST', '/api/totp/enable', { code }),
+  totpDisable: (password, code) => req('POST', '/api/totp/disable', { password, code }),
   history: () => req('GET', '/api/history'),
   historyGet: id => req('GET', '/api/history/' + encodeURIComponent(id)),
   historyRestore: id => req('POST', '/api/history/restore', { id }),
@@ -198,7 +202,7 @@ function showLogin(signupOpen, { preview = false, quick = null, bootstrap = fals
     try { localStorage.removeItem('ms:splash'); } catch { /* */ } // 로그인이 필요한 상태: 다음에도 로딩 화면 없이 로그인 화면부터
     document.getElementById('splash')?.remove(); // 로그인이 필요하면 시작(로딩) 화면은 바로 걷는다(로그인 화면에 같은 등장 효과가 있다)
     document.getElementById('auth')?.remove();
-    const el = document.createElement('div'); el.id = 'auth'; document.body.appendChild(el); let tab = quick ? 'quick' : 'login'; const cred = desktopCred(); let note = '';
+    const el = document.createElement('div'); el.id = 'auth'; document.body.appendChild(el); let tab = quick ? 'quick' : 'login'; const cred = desktopCred(); let note = ''; let needCode = false; // needCode: 비밀번호는 맞고 2단계 인증 코드가 필요할 때
     let intro = true; // 로고 등장 효과는 화면을 처음 열 때만(탭을 바꿀 때는 다시 재생하지 않는다)
     const draw = (err = '') => {
       el.innerHTML = `<div class="auth-wrap${tab === 'register' ? ' reg' : ''}">
@@ -217,6 +221,7 @@ function showLogin(signupOpen, { preview = false, quick = null, bootstrap = fals
               <label class="f">이메일<input name="email" type="email" autocomplete="username" required></label>
               ${tab === 'register' ? `<label class="f">이름${bootstrap ? ' (선택)' : ''}<input name="name" autocomplete="name" maxlength="40"${bootstrap ? '' : ' required'}></label>${bootstrap ? '' : '<label class="f">교회·부서 (선택)<input name="org" maxlength="60" placeholder="예: 새빛교회 초등부"><span class="hint">관리자가 누구인지 알아볼 수 있게 적어 주세요.</span></label>'}` : ''}
               <label class="f">비밀번호${tab === 'register' ? ' (10자 이상)' : ''}<input name="password" type="password" autocomplete="${tab === 'login' ? 'current-password' : 'new-password'}" minlength="${tab === 'register' ? 10 : 1}" required></label>
+              ${tab === 'login' && needCode ? '<label class="f">인증 코드<input name="code" inputmode="numeric" autocomplete="one-time-code" maxlength="12" required><span class="hint">인증 앱의 6자리 코드를 넣어 주세요. 휴대폰을 잃어버렸다면 복구 코드를 넣으세요.</span></label>' : ''}
               <label class="small" style="display:flex;gap:6px;align-items:center;margin:-4px 0 10px;color:var(--mute)"><input type="checkbox" id="showpw"> 비밀번호 보기</label>
               ${tab === 'login' ? `<label class="small" style="display:flex;gap:6px;align-items:center;margin:-4px 0 10px;color:var(--mute)"><input type="checkbox" id="savelogin"> ${cred ? '이 컴퓨터에 이메일·비밀번호 저장 (내 컴퓨터 계정으로 암호화)' : '이메일 기억하기 (비밀번호는 브라우저의 ‘비밀번호 저장’을 쓰세요)'}</label>` : ''}
               ${tab !== 'register' ? '' : `<p class="small">${bootstrap ? '가입하면' : '신청 정보는 관리자가 보며, 승인되면'} 계정 정보와 입력한 내용이 서버에 저장돼요. <a href="/privacy.html" target="_blank" rel="noopener">개인정보처리방침</a></p>${bootstrap ? '<label class="f">초대 코드<input name="invite" autocomplete="off" required><span class="hint">관리자가 Cloudflare에 설정한 INVITE_CODE예요.</span></label>' : `<label class="f">교회 초대 코드 (선택)<input name="church" autocomplete="off" maxlength="20"><span class="hint">${signupOpen ? '교회 관리자에게 받았다면 적어 주세요. 승인되면 바로 참여해요.' : '지금은 가입 신청을 받지 않아요.'}</span></label>`}`}
@@ -252,7 +257,7 @@ function showLogin(signupOpen, { preview = false, quick = null, bootstrap = fals
           return;
         }
         try {
-          const body = { email: f.get('email'), password: f.get('password') }; if (tab === 'register') { body.name = f.get('name') || ''; if (bootstrap) body.invite = f.get('invite'); else { body.org = f.get('org') || ''; body.church = f.get('church') || ''; } }
+          const body = { email: f.get('email'), password: f.get('password') }; if (tab === 'login' && needCode) body.code = f.get('code'); if (tab === 'register') { body.name = f.get('name') || ''; if (bootstrap) body.invite = f.get('invite'); else { body.org = f.get('org') || ''; body.church = f.get('church') || ''; } }
           if (tab === 'register' && !bootstrap) { await req('POST', '/api/signup', body); tab = 'login'; note = '가입 신청을 보냈어요. 관리자가 승인하면 이 이메일과 비밀번호로 로그인할 수 있어요. 이미 가입했거나 신청한 이메일이면 새로 접수되지 않아요.'; draw(); return; }
           await req('POST', tab === 'login' ? '/api/login' : '/api/register', body);
           if (tab === 'login') { const keep = el.querySelector('#savelogin').checked;
@@ -260,7 +265,7 @@ function showLogin(signupOpen, { preview = false, quick = null, bootstrap = fals
             else lsSet(EMAIL_KEY, keep ? String(body.email).trim() : null); }
           el.remove(); resolve();
         }
-        catch (er) { note = ''; draw(er.message); for (const k of ['email', 'name', 'org', 'church']) { const i = el.querySelector(`[name=${k}]`); if (i && f.get(k)) i.value = f.get(k); } }
+        catch (er) { note = ''; const asked = er.data && er.data.code === 'totp'; if (asked) needCode = true; draw(er.message); for (const k of ['email', 'name', 'org', 'church', ...(asked ? ['password'] : [])]) { const i = el.querySelector(`[name=${k}]`); if (i && f.get(k)) i.value = f.get(k); } }
       };
     };
     draw();

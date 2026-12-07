@@ -5,6 +5,7 @@ import { ensureSignup, userCount, pendingCount, signupOpen, requestSignup, listS
 import { handleConsole, isSuspended, currentNotice, adminLog } from './console.js';
 import { handleChurch, churchPurge } from './church.js';
 import { handleTeacher, teacherPurge } from './teacher.js';
+import { handleTotp, totpEnabled, consumeCode } from './totp.js';
 import { IMAGE_KINDS, IMAGE_SIZES, IMAGE_QUALITIES, PROMPT_MIN, PROMPT_MAX, imageConfig, emailAllowed, callOpenAI, rateKeys, DAY_MS } from './imagegen.js';
 
 const ITER = 100000;                       // Workers WebCrypto의 PBKDF2 반복 횟수 상한(확인된 값)
@@ -219,6 +220,12 @@ export async function handle(request, env, now = Date.now()) {
       if (wait && ok) throw new HttpError(403, '아직 승인 전이에요. 관리자가 승인하면 로그인할 수 있어요.', { code: 'pending' }); // 비밀번호까지 맞은 신청자에게만 알려 준다
       if (!u || !ok) { await fail(db, `le:${email}`, now); await fail(db, `li:${ip}`, now); throw new HttpError(401, '이메일 또는 비밀번호가 맞지 않습니다.'); }
       await blockSuspended(db, env, u); // 비밀번호까지 맞은 본인에게만 알려 준다
+      if (await totpEnabled(db, u.id)) { // 2단계 인증: 비밀번호가 맞아도 코드가 맞아야 세션을 만든다(코드 시도도 횟수 제한)
+        const code = String(b.code || '').trim(); if (!code) throw new HttpError(401, '인증 앱의 6자리 코드를 입력하세요.', { code: 'totp' });
+        if (await limited(db, `lt:${u.id}`, 6, now)) throw new HttpError(429, '코드를 너무 많이 틀렸어요. 15분 뒤에 다시 해 주세요.');
+        if (!(await consumeCode(db, u.id, code, now))) { await fail(db, `lt:${u.id}`, now); await fail(db, `li:${ip}`, now); throw new HttpError(401, '인증 코드가 맞지 않아요.', { code: 'totp' }); }
+        await clear(db, `lt:${u.id}`);
+      }
       await clear(db, `le:${email}`); const token = await newSession(db, u.id, now);
       return json({ ok: true, user: { email: u.email, name: u.name } }, 200, { 'Set-Cookie': setCookie(secure, token, SESSION_MS / 1000) });
     }
@@ -318,6 +325,7 @@ export async function handle(request, env, now = Date.now()) {
       if (r.meta.changes !== 1) throw new HttpError(409, '다른 기기에서 먼저 저장했습니다.', { version: latest.version });
       return json({ ok: true, version: latest.version + 1 });
     }
+    { const res = await handleTotp({ db, user, path, method, now, body, request, json, HttpError, limited, fail, verifyPassword }); if (res) return res; }
     if (path === '/api/password' && method === 'POST') {
       const b = await body(request); pwCheck(b.next, user.email); const u = await db.prepare('SELECT pw_hash FROM users WHERE id=?').bind(user.id).first();
       if (await limited(db, `pw:${user.id}`, 8, now)) throw new HttpError(429, '시도가 너무 많습니다. 잠시 후 다시 해 주세요.');
