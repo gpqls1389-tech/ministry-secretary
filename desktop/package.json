@@ -1,7 +1,7 @@
 {
   "name": "mokhoe-biseo-desktop",
   "productName": "포네",
-  "version": "12.76.0",
+  "version": "12.77.0",
   "description": "포네 데스크톱 프로그램(웹 사이트를 앱 창으로 여는 껍데기)",
   "main": "main.js",
   "private": true,
