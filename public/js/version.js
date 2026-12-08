@@ -2,13 +2,14 @@
 // 규칙: 사용자가 따로 말하기 전까지는 사이트를 고칠 때마다 번호를 하나씩 올립니다(MB11 → MB11.1 → MB11.2 …).
 //   1) 아래 CHANGELOG 맨 앞에 새 항목을 추가하고  2) VERSION 을 그 항목의 v 와 같게 바꿉니다(테스트가 둘이 같은지 확인합니다).
 // items 는 교사가 읽기 쉬운 짧은 문장으로 씁니다.
-export const VERSION = 'MB12.77';
+export const VERSION = 'MB12.78';
 
 // 데스크톱 프로그램(Windows 설치 파일). 사이트를 고칠 때마다 사이트 버전(MB11.N)과 같은 번호로 올립니다(MB11.5 ↔ 11.5.0).
 // desktop/package.json 의 version 과 같아야 하고, main 에 합쳐지면 GitHub Actions 가 설치 파일을 만들어 Release 로 올립니다(테스트가 세 값이 같은지 확인).
-export const DESKTOP = { version: '12.77.0', macFile: 'PHONE-Mac.dmg', macDownload: 'https://github.com/gpqls1389-tech/ministry-secretary/releases/latest/download/PHONE-Mac.dmg', file: 'PHONE-Setup.exe', download: 'https://github.com/gpqls1389-tech/ministry-secretary/releases/latest/download/PHONE-Setup.exe', page: 'https://github.com/gpqls1389-tech/ministry-secretary/releases/latest', sizeMB: 116 };
+export const DESKTOP = { version: '12.78.0', macFile: 'PHONE-Mac.dmg', macDownload: 'https://github.com/gpqls1389-tech/ministry-secretary/releases/latest/download/PHONE-Mac.dmg', file: 'PHONE-Setup.exe', download: 'https://github.com/gpqls1389-tech/ministry-secretary/releases/latest/download/PHONE-Setup.exe', page: 'https://github.com/gpqls1389-tech/ministry-secretary/releases/latest', sizeMB: 116 };
 
 export const CHANGELOG = [
+  { v: 'MB12.78', date: '2026-12-08', items: ['인원 등록·수정 창에 아이 전화번호, 세례 여부, 학교 이름·학년·반, 주소를 넣었어요. 수정할 때도 등록할 때와 같은 항목을 고쳐요.', '보호자 연락처 아래의 안내 문구를 뺐어요.'] },
   { v: 'MB12.77', date: '2026-12-08', items: ['인원 등록·수정 창에서 부서와 반·조, 나이와 생일, 보호자 이름과 연락처를 한 줄에 나란히 놓았어요.'] },
   { v: 'MB12.76', date: '2026-12-08', items: ['명단을 만들 때 출생연도 대신 나이를 적어요. 해가 바뀌면 나이는 저절로 늘어나요.', '‘교회 등록함’을 ‘보호자 교회등록 여부’로 바꿨어요.'] },
   { v: 'MB12.75', date: '2026-12-07', items: ['Phone-Basic: 기능 비교표에서 ‘기도 제목’ 줄을 뺐어요.'] },
