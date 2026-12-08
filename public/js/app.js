@@ -42,7 +42,7 @@ import { makeTeacher } from './teacher-view.js';
 import { makeChurch } from './church-view.js';
 import { makeCommunity } from './community.js';
 import { HANDOVER_STEPS, HANDOVER_FIELDS, HANDOVER_META, HANDOVER_MAX } from './handover.js';
-import { INFO_FIELDS, telHref, smsHref, mainPhone, maskPhone, birthdayIn, ageFromYear, yearFromAge } from './people.js';
+import { INFO_FIELDS, telHref, smsHref, mainPhone, maskPhone, birthdayIn, ageFromYear, yearFromAge, cleanInfo } from './people.js';
 import { familyMessage, briefingText } from './weekly.js';
 import { ADMIN_CATS, ADMIN_FORMS, formByKey, formBlocks, blocksText, docHtml, docValues, viewFields, amountCheck, statusOf, STATUS_NAMES } from './admin.js';
 import { buildHwpx, HWPX_BASE_FILES } from './hwpx.js';
@@ -120,10 +120,10 @@ function fld(f, v) {
 function fieldRows(fields, values) {
   const groups = [];
   for (const f of fields) { const g = groups[groups.length - 1]; if (f.row && g && g[0].row === f.row) g.push(f); else groups.push([f]); }
-  return groups.map(g => { const h = g.map(f => fld(f, values[f.k])).join(''); return g.length > 1 ? `<div class="frow">${h}</div>` : h; }).join('');
+  return groups.map(g => { const h = g.map(f => fld(f, values[f.k])).join(''); return g.length > 1 ? `<div class="frow n${g.length}">${h}</div>` : h; }).join('');
 }
 function form({ title, fields, values = {}, onSubmit, submit = '저장', intro = '', onOpen }) {
-  const d = modal(`<form method="dialog"><h3>${esc(title)}</h3>${intro}${fieldRows(fields, values)}<div class="err"></div><div class="dlg-foot"><button type="button" data-x>취소</button><button class="pri">${esc(submit)}</button></div></form>`);
+  const d = modal(`<form method="dialog"${fields.length > 10 ? ' class="wide"' : ''}><h3>${esc(title)}</h3>${intro}${fieldRows(fields, values)}<div class="err"></div><div class="dlg-foot"><button type="button" data-x>취소</button><button class="pri">${esc(submit)}</button></div></form>`);
   // 적은 것이 있으면 첫 번째 닫기(취소·Esc)는 한 번 더 확인한다
   let warned = false; $('form', d).addEventListener('input', () => { d.dataset.dirty = '1'; warned = false; });
   const leave = e => { if (d.dataset.dirty && !warned) { if (e) e.preventDefault(); warned = true; const el = $('.err', d); el.textContent = '입력한 내용이 있어요. 한 번 더 누르면 저장하지 않고 닫아요.'; return; } d.close(); };
@@ -137,10 +137,25 @@ function form({ title, fields, values = {}, onSubmit, submit = '저장', intro =
 function ask(msg, label = '확인') { return new Promise(r => { const d = modal(`<div class="dlg"><p style="white-space:pre-wrap">${esc(msg)}</p><div class="dlg-foot"><button data-n>취소</button><button class="pri" data-y>${esc(label)}</button></div></div>`); $('[data-n]', d).onclick = () => { r(false); d.close(); }; $('[data-y]', d).onclick = () => { r(true); d.close(); }; d.addEventListener('cancel', () => r(false)); }); }
 const deptOpts = () => store.depts().map(d => [d.id, d.name]);
 // 명단에 새로 올릴 때 함께 받는 항목(모두 선택). 나중에 이름을 눌러 상세 정보에서 고칠 수 있다.
-const BIRTH_FIELD = { k: 'birth', row: 'age', label: '생일', type: 'date', hint: '넣으면 해마다 그날 달력에 생일이 표시돼요.' };
-const NEW_PERSON_EXTRA = [BIRTH_FIELD, { k: 'guardian', row: 'guard', label: '보호자 이름' }, { k: 'guardian_phone', row: 'guard', label: '보호자 연락처', type: 'tel', ph: '010-0000-0000', hint: '만 14세 미만의 개인정보는 보호자 동의를 받은 뒤 적어 주세요.' }, { k: 'church_reg', label: '보호자 교회등록 여부', type: 'checkbox' }, { k: 'memo', label: '비고', type: 'textarea' }];
+const BIRTH_FIELD = { k: 'birth', row: 'b', label: '생일', type: 'date', hint: '넣으면 해마다 그날 달력에 생일이 표시돼요.' };
+const BAPTISM = ['받지 않음', '유아세례', '세례', '입교'];
+// 등록 창과 수정 창이 같이 쓰는 항목. 상세 정보에서 직접 적은 세례 내용은 선택지에 그대로 남긴다.
+const personExtra = (info = {}) => [
+  BIRTH_FIELD,
+  { k: 'phone', row: 'b', label: '아이 전화번호', type: 'tel', ph: '010-0000-0000' },
+  { k: 'baptism', row: 'b', label: '세례 여부', type: 'select', options: [['', '확인 안 함'], ...[...BAPTISM, ...(info.baptism && !BAPTISM.includes(info.baptism) ? [info.baptism] : [])].map(x => [x, x])] },
+  { k: 'school', row: 'school', label: '학교 이름' },
+  { k: 'school_grade', row: 'school', label: '학년' },
+  { k: 'school_class', row: 'school', label: '학교 반' },
+  { k: 'address', label: '주소' },
+  { k: 'guardian', row: 'guard', label: '보호자 이름' },
+  { k: 'guardian_phone', row: 'guard', label: '보호자 연락처', type: 'tel', ph: '010-0000-0000' },
+  { k: 'church_reg', label: '보호자 교회등록 여부', type: 'checkbox' },
+  { k: 'memo', label: '비고', type: 'textarea' },
+];
+const PERSON_KEYS = personExtra().map(f => f.k);
+const newPersonInfo = o => Object.fromEntries(PERSON_KEYS.map(k => [k, o[k]]));
 const ageToYear = v => { const y = yearFromAge(v, today()); if (Number.isNaN(y)) throw new Error('나이는 숫자로 적어 주세요(예: 9).'); return y; };
-const newPersonInfo = o => ({ birth: o.birth, guardian: o.guardian, guardian_phone: o.guardian_phone, church_reg: o.church_reg, memo: o.memo });
 
 // ----- 오프라인 사용(MB12.24) -----
 const offlineOn = () => { try { return offlineEnabled(window.localStorage); } catch { return false; } };
@@ -1709,8 +1724,8 @@ const ACT = {
   careOpen: d => { if (d.goKind === 'newcomer') { UI.dept = String(d.deptId); lsSet('ms:dept', UI.dept); location.hash = '#ministry'; return; } ACT.personVisits({ id: d.id }); },
   checkToday: () => { UI.checkDate = ''; render(); },
   checkNew: d => { UI.checkStay = true; serviceForm({ date: d.d }); },
-  newPersonHere: d => { const s = store.service(Number(d.id)); form({ title: '새 사람 추가', fields: [{ k: 'name', row: 'who', label: '이름', req: true }, { k: 'kind', row: 'who', label: '구분', type: 'select', options: Object.entries(KIND) }, { k: 'cls', label: '반' }, { k: 'by', row: 'age', label: '나이(동명이인 구분)', type: 'number' }, ...NEW_PERSON_EXTRA], onSubmit: o => { const pid = store.addPerson({ name: o.name, kind: o.kind, dept_id: s.dept_id, class_name: o.cls, birth_year: ageToYear(o.by), info: newPersonInfo(o) }); store.setAttendance(s.id, pid, true); } }); },
-  newPerson: () => form({ title: '인원 등록', fields: [{ k: 'name', row: 'who', label: '이름', req: true }, { k: 'kind', row: 'who', label: '구분', type: 'select', options: Object.entries(KIND) }, { k: 'dept_id', row: 'dept', label: '부서', type: 'select', options: deptSelect(), def: newDept() }, { k: 'cls', row: 'dept', label: '반·조' }, { k: 'by', row: 'age', label: '나이', type: 'number' }, ...NEW_PERSON_EXTRA], values: { dept_id: workDept() }, onSubmit: o => { store.addPerson({ name: o.name, kind: o.kind, dept_id: Number(o.dept_id), class_name: o.cls, birth_year: ageToYear(o.by), info: newPersonInfo(o) }); } }),
+  newPersonHere: d => { const s = store.service(Number(d.id)); form({ title: '새 사람 추가', fields: [{ k: 'name', row: 'a', label: '이름', req: true }, { k: 'kind', row: 'a', label: '구분', type: 'select', options: Object.entries(KIND) }, { k: 'cls', label: '반' }, { k: 'by', row: 'b', label: '나이(동명이인 구분)', type: 'number' }, ...personExtra()], onSubmit: o => { const pid = store.addPerson({ name: o.name, kind: o.kind, dept_id: s.dept_id, class_name: o.cls, birth_year: ageToYear(o.by), info: newPersonInfo(o) }); store.setAttendance(s.id, pid, true); } }); },
+  newPerson: () => form({ title: '인원 등록', fields: [{ k: 'name', row: 'a', label: '이름', req: true }, { k: 'kind', row: 'a', label: '구분', type: 'select', options: Object.entries(KIND) }, { k: 'dept_id', row: 'a', label: '부서', type: 'select', options: deptSelect(), def: newDept() }, { k: 'cls', row: 'a', label: '반·조' }, { k: 'by', row: 'b', label: '나이', type: 'number' }, ...personExtra()], values: { dept_id: workDept() }, onSubmit: o => { store.addPerson({ name: o.name, kind: o.kind, dept_id: Number(o.dept_id), class_name: o.cls, birth_year: ageToYear(o.by), info: newPersonInfo(o) }); } }),
   movePerson: d => { const p = store.person(Number(d.id)); form({ title: `${p.name} 이동`, intro: '<p class="mute small">이동 후에도 과거 출석 기록은 남습니다.</p>', values: { dept_id: p.dept_id, cls: p.class_name }, fields: [{ k: 'dept_id', label: '새 부서', type: 'select', options: deptOpts() }, { k: 'cls', label: '새 반·조' }], onSubmit: o => store.movePerson(p.id, Number(o.dept_id), o.cls) }); },
   retire: async d => { if (await ask('현재 명단에서 제외합니다. 과거 출석·참가 기록은 그대로 남습니다.', '명단 제외')) { store.setPersonStatus(Number(d.id), 'graduated'); render(); } },
   reactivate: d => { store.setPersonStatus(Number(d.id), 'active'); render(); },
@@ -1737,7 +1752,7 @@ const ACT = {
   // --- 삭제·수정 보강 ---
   delEvent: async d => { if (await ask('이 행사를 삭제할까요? 준비 업무와 준비물도 함께 지워져요. (참가자나 거래가 연결된 행사는 삭제되지 않아요. 그땐 상태를 ‘취소’로 바꾸세요.)', '삭제')) { if (guard(() => { store.deleteEvent(Number(d.id)); return true; }, '삭제했어요.')) location.hash = '#events'; } },
   delService: async d => { if (await ask('이 예배와 출석 기록을 삭제할까요? 되돌릴 수 없어요.', '삭제')) { store.deleteService(Number(d.id)); location.hash = '#services'; toast('삭제했어요.'); } },
-  editPerson: d => { const p = store.person(Number(d.id)); form({ title: '인원 수정', values: { name: p.name, kind: p.kind, dept_id: p.dept_id, class_name: p.class_name, age: ageFromYear(p.birth_year, today()), birth: (p.info || {}).birth || '' }, fields: [{ k: 'name', row: 'who', label: '이름', req: true }, { k: 'kind', row: 'who', label: '구분', type: 'select', options: Object.entries(KIND) }, { k: 'dept_id', row: 'dept', label: '부서', type: 'select', options: deptOpts(), hint: '부서를 바꿔도 과거 출석 기록은 남아요.' }, { k: 'class_name', row: 'dept', label: '반·조' }, { k: 'age', row: 'age', label: '나이', type: 'number' }, BIRTH_FIELD], onSubmit: o => { store.updatePerson(p.id, { ...o, birth_year: ageToYear(o.age), dept_id: Number(o.dept_id) }); store.setPersonInfo(p.id, { ...(p.info || {}), birth: o.birth }); } }); },
+  editPerson: d => { const p = store.person(Number(d.id)); form({ title: '인원 수정', values: { name: p.name, kind: p.kind, dept_id: p.dept_id, class_name: p.class_name, age: ageFromYear(p.birth_year, today()), ...(p.info || {}) }, fields: [{ k: 'name', row: 'a', label: '이름', req: true }, { k: 'kind', row: 'a', label: '구분', type: 'select', options: Object.entries(KIND) }, { k: 'dept_id', row: 'a', label: '부서', type: 'select', options: deptOpts(), hint: '부서를 바꿔도 과거 출석 기록은 남아요.' }, { k: 'class_name', row: 'a', label: '반·조' }, { k: 'age', row: 'b', label: '나이', type: 'number' }, ...personExtra(p.info)], onSubmit: o => { const info = { ...(p.info || {}), ...newPersonInfo(o) }; cleanInfo(info); store.updatePerson(p.id, { ...o, birth_year: ageToYear(o.age), dept_id: Number(o.dept_id) }); store.setPersonInfo(p.id, info); } }); },
   birthEdit: d => { const p = store.person(Number(d.id)); form({ title: `${p.name} 생일`, values: { birth: (p.info || {}).birth || '' }, fields: [BIRTH_FIELD], onSubmit: o => store.setPersonInfo(p.id, { ...(p.info || {}), birth: o.birth }) }); },
   editTx: d => { const t = store.get().transactions.find(x => x.id === Number(d.id)); if (t) txForm(t); },
   newSupply: d => form({ title: '준비물 추가', fields: [{ k: 'name', label: '준비물', req: true, ph: '예: 이름표' }], onSubmit: o => store.addSupply(Number(d.id), o.name) }),
