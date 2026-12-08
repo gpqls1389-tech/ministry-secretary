@@ -9,7 +9,7 @@ export const INFO_FIELDS = [
   { k: 'role', label: '직분·맡은 일', group: '기본', type: 'text', max: 40 },
   { k: 'family', label: '가족·교회 등록 가족', group: '기본', type: 'text', max: 80 },
   { k: 'baptism', label: '세례·입교', group: '기본', type: 'text', max: 40 },
-  { k: 'church_reg', label: '교회 등록', group: '기본', type: 'check', max: 4 },
+  { k: 'church_reg', label: '보호자 교회등록 여부', group: '기본', type: 'check', max: 4 },
   { k: 'guardian', label: '보호자 이름', group: '보호자', type: 'text', max: 20 },
   { k: 'guardian_rel', label: '관계', group: '보호자', type: 'text', max: 10 },
   { k: 'guardian_phone', label: '보호자 연락처', group: '보호자', type: 'tel', max: 20 },
@@ -56,3 +56,12 @@ export function parseBirth(text) {
   const v = `${m[1]}-${m[2].padStart(2, '0')}-${m[3].padStart(2, '0')}`; const d = new Date(v + 'T00:00:00Z');
   return !Number.isNaN(d.getTime()) && d.toISOString().slice(0, 10) === v && Number(m[1]) >= 1900 ? v : null;
 }
+
+// 명단에서는 나이로 적고 받는다. 저장은 출생연도(birth_year)라서 해가 바뀌면 나이가 저절로 늘어난다.
+export const ageFromYear = (year, today) => (year ? Number(today.slice(0, 4)) - Number(year) : '');
+// 150 미만은 나이, 그 이상은 예전처럼 출생연도로 읽는다. 비우면 null, 알 수 없는 값은 NaN
+export const yearFromAge = (value, today) => {
+  const t = String(value ?? '').trim().replace(/\s*(세|살)$/, ''); if (!t) return null;
+  const n = Number(t); if (!Number.isInteger(n) || n < 0) return NaN;
+  const y = n < 150 ? Number(today.slice(0, 4)) - n : n; return y >= 1900 && y <= 2100 ? y : NaN;
+};

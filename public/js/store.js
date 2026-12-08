@@ -5,7 +5,7 @@ import { LESSON_KEYS, FIELD_MAX, MAX_LESSONS, MAX_CURRICULA, CURRICULUM_PRESETS,
 import { GOSPEL_LINES, buildGospel } from './gospel.js';
 import { churchYear, EVENT_TEMPLATES, eventTaskDue, seasonTemplates, MONTH_THEMES, repeatDates, MAX_REPEAT, SCHEDULE_TYPES, VISIT_TYPES, ASSET_CATEGORIES, ASSET_STATUS } from './templates.js';
 import { HANDOVER_FIELDS, HANDOVER_META, HANDOVER_MAX } from './handover.js';
-import { cleanInfo, mainPhone, birthdayDate, parseBirth } from './people.js';
+import { cleanInfo, mainPhone, birthdayDate, parseBirth, yearFromAge } from './people.js';
 import { formByKey, blankValues, cleanValues, PRIVACY_ROWS } from './admin.js';
 import { cleanOrder, orderText } from './order.js';
 import { cleanSermon, SERMON_MAX, afterLine, sermonDate } from './sermon.js';
@@ -412,7 +412,7 @@ export function createStore(storage, today = kstToday) {
         const kindTxt = String(r.kind || '').trim(); const kind = kindTxt ? KINDS[kindTxt] : (['youth', 'adult'].includes(api.deptKind(defaultDeptId)) ? api.deptKind(defaultDeptId) : 'child'); if (!kind) { errors.push({ line, msg: `‘${kindTxt}’은(는) 알 수 없는 구분이에요(아동/청년/교사/봉사자).` }); return; }
         const dtxt = String(r.dept || '').trim(); const d = dtxt ? S.depts.find(x => x.name === dtxt) : dept(defaultDeptId); if (!d) { errors.push({ line, msg: `‘${dtxt}’ 부서를 찾을 수 없어요(${S.depts.map(x => x.name).join('/')}).` }); return; }
         const birth = parseBirth(r.birth); if (birth === null) { errors.push({ line, msg: `생일 ‘${String(r.birth).trim()}’은(는) 2018-03-05처럼 적어 주세요.` }); return; }
-        const byTxt = String(r.birth_year || '').trim() || birth.slice(0, 4); const by = byTxt ? Number(byTxt) : null; if (byTxt && (!Number.isInteger(by) || by < 1900 || by > 2100)) { errors.push({ line, msg: `출생년도 ‘${byTxt}’이(가) 올바르지 않아요(예: 2016).` }); return; }
+        const byTxt = String(r.birth_year || '').trim() || birth.slice(0, 4); const by = yearFromAge(byTxt, today()); if (Number.isNaN(by)) { errors.push({ line, msg: `나이 ‘${byTxt}’이(가) 올바르지 않아요(예: 9).` }); return; }
         const p = { name, kind, dept_id: d.id, class_name: String(r.class_name || '').trim().slice(0, 30), birth_year: by, ...(birth ? { info: { birth } } : {}) };
         if (have.has(key(p)) || seen.has(key(p))) { dup.push({ line, name }); return; } seen.add(key(p)); ok.push(p);
       });
