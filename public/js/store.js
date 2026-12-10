@@ -5,6 +5,7 @@ import { LESSON_KEYS, FIELD_MAX, MAX_LESSONS, MAX_CURRICULA, CURRICULUM_PRESETS,
 import { GOSPEL_LINES, buildGospel } from './gospel.js';
 import { churchYear, EVENT_TEMPLATES, eventTaskDue, seasonTemplates, MONTH_THEMES, repeatDates, MAX_REPEAT, SCHEDULE_TYPES, VISIT_TYPES, ASSET_CATEGORIES, ASSET_STATUS } from './templates.js';
 import { HANDOVER_FIELDS, HANDOVER_META, HANDOVER_MAX } from './handover.js';
+import { planBulk, planPostpone } from './lessonbulk.js';
 import { cleanInfo, mainPhone, birthdayDate, parseBirth, yearFromAge } from './people.js';
 import { formByKey, blankValues, cleanValues, PRIVACY_ROWS } from './admin.js';
 import { cleanOrder, orderText } from './order.js';
@@ -1222,6 +1223,65 @@ export function createStore(storage, today = kstToday) {
     clearServiceLessons(ids) {
       let n = 0; for (const id of new Set(ids || [])) { const s = api.service(Number(id)); if (!s || !(s.lesson || s.lesson_hold)) continue; if (s.lesson) unfill(s); s.lesson = null; s.lesson_hold = false; n++; }
       if (n) save(); return n;
+    },
+    // ----- 공과 일괄 배치 · 건너뛰기 · 미루기 (계산은 lessonbulk.js, 여기서는 읽고 저장만) -----
+    lessonCtx(deptId) {
+      return { today: today(), services: S.services.filter(x => x.dept_id === deptId).map(x => ({ id: x.id, date: x.date, kind: x.kind, title: x.title, lesson: x.lesson || null, hold: !!x.lesson_hold })),
+        events: S.events.filter(e => e.dept_id === deptId && e.status !== 'cancelled').map(e => ({ title: e.title, start: e.start_date, end: e.end_date })) };
+    },
+    // 미리보기 이후 같은 계획을 다른 사람이 고쳤는지 알아보는 표시(그 부서의 이 날짜 이후 예배 상태를 한 줄로)
+    lessonSig(deptId, from) {
+      return JSON.stringify(S.services.filter(x => x.dept_id === deptId && x.date >= from).sort((a, b) => a.id - b.id).map(x => [x.id, x.date, x.kind, x.lesson_hold ? 1 : 0, x.lesson ? [x.lesson.cid, x.lesson.year, x.lesson.no, x.lesson.title] : 0]));
+    },
+    bulkLessonPreview(o) {
+      const deptId = Number(o.dept_id); if (!dept(deptId)) throw new ValidationError('부서를 선택하세요.');
+      const dates = [...new Set(o.dates || [])].sort(); const from = dates[0] || today();
+      const plan = planBulk(api.lessonCtx(deptId), o); plan.sig = api.lessonSig(deptId, from); plan.from = from; return plan;
+    },
+    applyBulkLessons(o, sig) {
+      const deptId = Number(o.dept_id); const c = api.curriculum(Number(o.cid)); if (!c) throw new ValidationError('교재를 찾을 수 없습니다.');
+      const plan = api.bulkLessonPreview(o);
+      if (sig !== plan.sig) throw new ValidationError('미리본 뒤에 예배 계획이 바뀌었어요. 최신 내용으로 다시 확인해 주세요.');
+      if (!plan.assigned) throw new ValidationError('적용할 공과가 없어요.');
+      const pick = (PICK_PRESETS[o.pick] || PICK_PRESETS.basic).pick; const year = Number(o.year) || 1;
+      const tpl = S.services.filter(s => s.dept_id === deptId && s.kind === 'regular').sort((a, b) => b.date.localeCompare(a.date))[0] || {};
+      const backup = JSON.stringify(S.services); let created = 0;
+      try {
+        for (const r of plan.rows) { if (!r.write) continue;
+          let reg = S.services.find(s => s.dept_id === deptId && s.date === r.date && s.kind === 'regular');
+          if (!reg) { reg = { id: nid(), dept_id: deptId, title: tpl.title || '주일예배', date: r.date, time: tpl.time || '', place: tpl.place || '', scripture: '', sermon_title: '', leader: tpl.leader || '', order_text: tpl.order_text || '', kind: 'regular' }; S.services.push(reg); created++; }
+          unfill(reg); reg.lesson_hold = false;
+          if (r.lesson.custom != null) reg.lesson = { cid: 0, cname: '특별 공과', year: 1, years: 1, no: 0, ...cleanLesson({ title: r.lesson.custom }), pick: ['title'], fill: false };
+          else { const l = r.lesson.ref; reg.lesson = { cid: c.id, cname: c.name, year, years: c.years, no: l.no, ...cleanLesson(l), pick: pick.slice(), fill: o.fill !== 'no' }; fill(reg); }
+        }
+        save(); return { assigned: plan.assigned, created, unusedLessons: plan.unusedLessons.length, noLessonDates: plan.noLessonDates.length };
+      } catch (e) { S.services = JSON.parse(backup); throw e; }
+    },
+    // 이번 회차 건너뛰기: 이 날짜의 공과만 풀고 뒤의 공과는 그대로 둔다
+    skipLesson(serviceId) {
+      const s = api.service(serviceId); if (!s || !s.lesson) throw new ValidationError('이 예배에 배치된 공과가 없어요.');
+      if (s.date < today()) throw new ValidationError('이미 진행한 공과는 건너뛸 수 없어요.');
+      unfill(s); s.lesson = null; save(); return s.date;
+    },
+    postponePreview(serviceId) {
+      const s = api.service(serviceId); if (!s) throw new ValidationError('예배를 찾을 수 없습니다.');
+      const p = planPostpone(api.lessonCtx(s.dept_id), serviceId); if (p.error) throw new ValidationError(p.error); p.sig = api.lessonSig(s.dept_id, s.date); return p;
+    },
+    // 다음 예배로 미루기: 이번 회차부터 뒤의 일반 공과를 순서대로 다시 놓는다(이번 예배는 ‘공과 쉼’). 하나라도 어긋나면 아무것도 바꾸지 않는다.
+    postponeLesson(serviceId, sig) {
+      const p = api.postponePreview(serviceId); const s = p.source;
+      if (sig !== p.sig) throw new ValidationError('미리본 뒤에 예배 계획이 바뀌었어요. 최신 내용으로 다시 확인해 주세요.');
+      const real = api.service(serviceId); const backup = JSON.stringify(S.services);
+      try {
+        const payload = new Map(p.changes.map(c => [c.serviceId, c.lesson])); const all = p.changes.map(c => api.service(c.serviceId));
+        all.forEach(unfill); for (const x of all) x.lesson = null; real.lesson_hold = true;
+        for (const c of p.changes) {
+          let tgt = c.toId ? api.service(c.toId) : null;
+          if (!tgt) { tgt = { id: nid(), dept_id: real.dept_id, title: real.title, date: c.to, time: real.time || '', place: real.place || '', scripture: '', sermon_title: '', leader: real.leader || '', order_text: real.order_text || '', kind: 'regular' }; S.services.push(tgt); }
+          tgt.lesson = payload.get(c.serviceId); tgt.lesson_hold = false; fill(tgt);
+        }
+        save(); return { moved: p.changes.length, until: p.lastChange.to, created: p.created.length };
+      } catch (e) { S.services = JSON.parse(backup); throw e; }
     },
     // 예배 목록에서 공과 배치 현황 보기
     lessonPlan(deptId, from, to) { return S.services.filter(s => s.dept_id === deptId && s.date >= from && s.date <= to && (s.lesson || s.lesson_hold)).sort((a, b) => a.date.localeCompare(b.date)); },
