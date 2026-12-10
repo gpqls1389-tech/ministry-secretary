@@ -63,6 +63,7 @@ import { emptyImgFor, bannerFor } from './images.js';
 import { GUIDES, GUIDE_CHECKED, guideKeyFor, guideTasks } from './guides.js';
 import { VERSION, CHANGELOG, DESKTOP } from './version.js';
 import { DEPT_KINDS, NEWCOMER_STEPS, AWAY_REASONS, AWAY_EVERY, EXAM_TYPE, MAX_CHECKS, KIND_INFO, PRESET_DEPTS, personKindOf, starterKeyOf, sermonKeyOf, SELF_CONTACT, DEPT_MAX } from './ministry.js';
+import { STATUS, dayInfo, addDays } from './lessonbulk.js';
 import { CURRICULUM_PRESETS, PICK_PRESETS, LESSON_FIELDS, parseLessonText, lessonLabel, bundleItems, guessCurriculumDept } from './curriculum.js';
 import { GOSPEL_LINES, GOSPEL_VOLUMES, GOSPEL_HOME, GOSPEL_CHECKED, gospelDept, gospelSources } from './gospel.js';
 import { enhanceDates, ganttChart, lineChart } from './ui.js';
@@ -539,7 +540,7 @@ function vServices() {
   const nextSv = store.services(did()).filter(s => inScope(s.dept_id) && s.date >= today()).sort((a, b) => a.date.localeCompare(b.date) || String(a.time).localeCompare(String(b.time)))[0];
   const nextSvHtml = nextSv ? (() => { const ci = churchInfo(nextSv.date); const n = Math.round((Date.parse(nextSv.date + 'T00:00:00Z') - Date.parse(today() + 'T00:00:00Z')) / 864e5); const miss = [!nextSv.scripture ? '성경 본문' : '', !nextSv.sermon_title ? '설교 제목' : '', !String(nextSv.order_text || '').trim() ? '순서' : ''].filter(Boolean);
     return `<a class="nextsv noprint" href="#service/${nextSv.id}" style="--lc:${LITU_HEX[ci.color] || '#3f9d5f'}"><span class="dd">${n === 0 ? '오늘' : 'D-' + n}</span><span class="sp"><b>${esc(nextSv.title)}</b><span>${esc(md(nextSv.date))} ${esc(nextSv.time || '')} · ${esc(churchLabel(nextSv.date))}${nextSv.sermon_title ? ' · ' + esc(nextSv.sermon_title) : ''}</span>${miss.length ? `<span class="miss">비어 있는 항목: ${miss.join(', ')}</span>` : ''}</span><span class="go">예배 열기</span></a>`; })() : '';
-  page('⛪', '예배', `${yearSel()}`, `${fbar()}${overview().servicesByDept()}${nextSvHtml}<div class="row noprint" style="margin-bottom:12px"><button class="pri" data-go="#checkin">출석 체크</button><button data-act="newService">+ 새 예배</button><button data-go="#worship">예배 순서지</button><button data-go="#sermon">설교 작업대</button><button data-act="briefNext">이번 주 교사 브리핑</button><button data-act="familyNext">가정 메시지</button><button data-go="#curricula">교재·공과 연간 배치</button><button class="ghost" data-act="pdfServices">PDF에서 가져오기</button>${list.length && !pick ? '<button class="ghost" data-act="svPick">선택·삭제</button>' : ''}</div>${pickBar}${attPts.length >= 2 ? '<section class="box" style="margin-bottom:16px"><div class="cardh"><h3>출석 추이</h3><span class="sub">출석을 기록한 정기예배 최근 ' + attPts.length + '회' + (UI.dept === 'all' ? ' · 같은 날 예배는 합계' : '') + '</span></div><div class="cardb"><div id="attchart"></div><details class="noprint" style="margin-top:8px"><summary class="small">표로 보기</summary><table class="t"><thead><tr><th>날짜</th><th class="num">출석(명)</th></tr></thead><tbody>' + attPts.map(p => '<tr><td>' + md(p.date) + '</td><td class="num">' + p.value + '</td></tr>').join('') + '</tbody></table></details></div></section>' : ''}<div class="tablewrap"><table class="t"><thead><tr>${pick ? '<th><span class="vh">선택</span></th>' : ''}<th>날짜</th><th>예배</th><th>교회력</th><th>부서</th><th>설교 제목</th><th class="hide-sm">공과</th><th class="num">출석</th></tr></thead><tbody>${list.map(s => { const c = store.attendanceCount(s.id); return `<tr ${pick ? `class="svpickrow"` : `class="link" data-open="service/${s.id}"`}>${pick ? `<td><input type="checkbox" data-svsel="${s.id}"${UI.svSel.has(s.id) ? ' checked' : ''} aria-label="${esc(md(s.date))} ${esc(s.title)} 선택"></td>` : ''}<td>${md(s.date)} <span class="mute small">${esc(s.time)}</span></td><td><b>${esc(s.title)}</b> ${s.kind === 'special' ? '<span class="tag warn">특별</span>' : ''}</td><td><span class="lcdot" style="background:${churchInfo(s.date).colorHex}"></span>${esc(churchLabel(s.date))}</td><td>${deptTag(s.dept_id)}</td><td>${esc(s.sermon_title)}</td><td class="hide-sm small">${s.lesson ? esc(lessonLabel(s.lesson)) : s.lesson_hold ? '<span class="tag warn">공과 쉼</span>' : ''}</td><td class="num">${c.recorded ? c.present + '명' : '<span class="mute">미기록</span>'}</td></tr>`; }).join('') || `<tr><td colspan="8">${emptyState(others > 0 ? '이 해에는 예배가 없어요' : '아직 예배가 없어요', others > 0 ? `다른 해에 예배가 ${others}개 있어요. 위에서 연도를 바꿔 보세요.` : '예배를 만들고 눌러서 출석을 체크해요. ‘예시로 시작’을 고르면 예배 순서가 채워지고, ‘반복’을 매주로 하면 한 해 주일예배를 한 번에 만들 수 있어요.', '<button class="sm pri" data-act="newService">+ 예배 만들기</button>')}</td></tr>`}</tbody></table></div>`);
+  page('⛪', '예배', `${yearSel()}`, `${fbar()}${overview().servicesByDept()}${nextSvHtml}<div class="row noprint" style="margin-bottom:12px"><button class="pri" data-go="#checkin">출석 체크</button><button data-act="newService">+ 새 예배</button>${store.curricula().length ? '<button data-act="bulkLesson">공과 일괄 배치</button>' : ''}<button data-go="#worship">예배 순서지</button><button data-go="#sermon">설교 작업대</button><button data-act="briefNext">이번 주 교사 브리핑</button><button data-act="familyNext">가정 메시지</button><button data-go="#curricula">교재·공과 연간 배치</button><button class="ghost" data-act="pdfServices">PDF에서 가져오기</button>${list.length && !pick ? '<button class="ghost" data-act="svPick">선택·삭제</button>' : ''}</div>${pickBar}${attPts.length >= 2 ? '<section class="box" style="margin-bottom:16px"><div class="cardh"><h3>출석 추이</h3><span class="sub">출석을 기록한 정기예배 최근 ' + attPts.length + '회' + (UI.dept === 'all' ? ' · 같은 날 예배는 합계' : '') + '</span></div><div class="cardb"><div id="attchart"></div><details class="noprint" style="margin-top:8px"><summary class="small">표로 보기</summary><table class="t"><thead><tr><th>날짜</th><th class="num">출석(명)</th></tr></thead><tbody>' + attPts.map(p => '<tr><td>' + md(p.date) + '</td><td class="num">' + p.value + '</td></tr>').join('') + '</tbody></table></details></div></section>' : ''}<div class="tablewrap"><table class="t"><thead><tr>${pick ? '<th><span class="vh">선택</span></th>' : ''}<th>날짜</th><th>예배</th><th>교회력</th><th>부서</th><th>설교 제목</th><th class="hide-sm">공과</th><th class="num">출석</th></tr></thead><tbody>${list.map(s => { const c = store.attendanceCount(s.id); return `<tr ${pick ? `class="svpickrow"` : `class="link" data-open="service/${s.id}"`}>${pick ? `<td><input type="checkbox" data-svsel="${s.id}"${UI.svSel.has(s.id) ? ' checked' : ''} aria-label="${esc(md(s.date))} ${esc(s.title)} 선택"></td>` : ''}<td>${md(s.date)} <span class="mute small">${esc(s.time)}</span></td><td><b>${esc(s.title)}</b> ${s.kind === 'special' ? '<span class="tag warn">특별</span>' : ''}</td><td><span class="lcdot" style="background:${churchInfo(s.date).colorHex}"></span>${esc(churchLabel(s.date))}</td><td>${deptTag(s.dept_id)}</td><td>${esc(s.sermon_title)}</td><td class="hide-sm small">${s.lesson ? esc(lessonLabel(s.lesson)) : s.lesson_hold ? '<span class="tag warn">공과 쉼</span>' : ''}</td><td class="num">${c.recorded ? c.present + '명' : '<span class="mute">미기록</span>'}</td></tr>`; }).join('') || `<tr><td colspan="8">${emptyState(others > 0 ? '이 해에는 예배가 없어요' : '아직 예배가 없어요', others > 0 ? `다른 해에 예배가 ${others}개 있어요. 위에서 연도를 바꿔 보세요.` : '예배를 만들고 눌러서 출석을 체크해요. ‘예시로 시작’을 고르면 예배 순서가 채워지고, ‘반복’을 매주로 하면 한 해 주일예배를 한 번에 만들 수 있어요.', '<button class="sm pri" data-act="newService">+ 예배 만들기</button>')}</td></tr>`}</tbody></table></div>`);
   if (attPts.length >= 2) lineChart(document.getElementById('attchart'), attPts, { label: '출석', color: getComputedStyle(document.body).getPropertyValue('--primary').trim() || '#2f7d4f' });
 }
 const AT = { cls: '', q: '', id: null };
@@ -676,12 +677,123 @@ function vMinistry() {
 }
 
 // ----- 교재(공과): 교재 틀 → 주일예배에 한 과씩 연간 배치 -----
+// ----- 공과 일괄 배치: 날짜 고르기 → 공과 범위 → 미리보기·적용 -----
+const BK = { s: null, d: null };
+const bkYear = () => Number(today().slice(0, 4));
+function bulkOpen() {
+  const t = today(); const y = Number(t.slice(5, 7)) >= 11 ? bkYear() + 1 : bkYear();
+  BK.s = { step: 1, dept: workDept(), start: y > bkYear() ? `${y}-01-01` : t, end: `${y}-12-31`, wd: 0, month: (y > bkYear() ? `${y}-01-01` : t).slice(0, 7), dates: new Set(), excluded: new Set(), included: new Set(), replace: new Set(), pins: {}, cid: 0, year: 1, from: 1, to: 1, indiv: false, picks: new Set(), msg: '' };
+  BK.d = modal('<div class="dlg wide bulk"></div>'); BK.box = BK.d.querySelector('.bulk');
+  BK.d.addEventListener('click', bulkClick); BK.d.addEventListener('change', bulkChange); drawBulk();
+}
+const bkCurr = () => store.curriculum(BK.s.cid);
+const bkLessons = () => { const c = bkCurr(); return c ? c.lessons.filter(l => l.year === BK.s.year).sort((a, b) => a.no - b.no) : []; };
+const bkPicked = () => { const s = BK.s; const all = bkLessons(); return s.indiv ? all.filter(l => s.picks.has(l.no)) : all.filter(l => l.no >= Number(s.from) && l.no <= Number(s.to)); };
+const bkOpts = () => { const s = BK.s; return { dept_id: s.dept, cid: s.cid, year: s.year, dates: [...s.dates].sort(), excluded: [...s.excluded], included: [...s.included], replace: [...s.replace], pins: s.pins, lessons: bkPicked(), pick: 'basic', fill: 'yes' }; };
+const bkTitle = l => `${l.no}과${l.title ? ' · ' + l.title : ''}`;
+function bkCal() {
+  const s = BK.s; const [y, m] = s.month.split('-').map(Number); const first = new Date(Date.UTC(y, m - 1, 1)).getUTCDay(); const n = new Date(Date.UTC(y, m, 0)).getUTCDate();
+  const cells = Array.from({ length: first }, () => '<i></i>').concat(Array.from({ length: n }, (_, i) => { const d = `${s.month}-${String(i + 1).padStart(2, '0')}`; return `<button type="button" class="${s.dates.has(d) ? 'on' : ''}" data-b="tog" data-v="${d}" aria-pressed="${s.dates.has(d)}">${i + 1}</button>`; }));
+  return `<div class="bkcal"><div class="row"><button type="button" class="sm ghost" data-b="mon" data-v="-1" aria-label="이전 달">‹</button><b>${y}년 ${m}월</b><button type="button" class="sm ghost" data-b="mon" data-v="1" aria-label="다음 달">›</button></div><div class="bkgrid">${['일', '월', '화', '수', '목', '금', '토'].map(x => `<span>${x}</span>`).join('')}${cells.join('')}</div></div>`;
+}
+function bkStep1() {
+  const s = BK.s; const ctx = store.lessonCtx(s.dept); const list = [...s.dates].sort();
+  const use = d => { const i = dayInfo(ctx, d); return (i.hold || i.names.length) ? s.included.has(d) : !s.excluded.has(d); };
+  const n = list.filter(use).length;
+  return `<p class="mute small">공과를 넣을 예배 날짜를 골라요. 요일로 한꺼번에 채운 뒤 빼거나 더할 수 있고, 달력에서 날짜만 눌러 골라도 돼요.</p>
+  <div class="bkrow"><label class="f">부서<select data-bf="dept">${deptOpts().map(([i, nm]) => `<option value="${i}"${i === s.dept ? ' selected' : ''}>${esc(nm)}</option>`).join('')}</select></label><label class="f">시작일<input type="date" data-bf="start" value="${s.start}"></label><label class="f">종료일<input type="date" data-bf="end" value="${s.end}"></label><label class="f">요일<select data-bf="wd">${['일', '월', '화', '수', '목', '금', '토'].map((x, i) => `<option value="${i}"${i === s.wd ? ' selected' : ''}>매주 ${x}요일</option>`).join('')}</select></label></div>
+  <div class="row"><button type="button" class="sm pri" data-b="fill">이 요일로 날짜 채우기</button><button type="button" class="sm ghost" data-b="clear">모두 지우기</button><span class="sp"></span><b>선택한 예배 ${n}회</b>${list.length - n ? `<span class="mute small"> (제외 ${list.length - n})</span>` : ''}</div>
+  <div class="bkcols">${bkCal()}<div class="bklist" role="group" aria-label="후보 날짜">${list.map(d => { const i = dayInfo(ctx, d); const blocked = i.hold || i.names.length; return `<div class="bkd${use(d) ? '' : ' off'}"><label><input type="checkbox" data-bf="use" value="${d}"${use(d) ? ' checked' : ''}> ${md(d)}</label>${i.names.length ? `<span class="tag warn">${esc(i.names.join(', '))}</span>` : ''}${i.hold ? '<span class="tag warn">공과 쉼</span>' : ''}${i.regular && i.regular.lesson ? `<span class="mute small">${esc(lessonLabel(i.regular.lesson))}</span>` : ''}${blocked && !use(d) ? '<span class="mute small">기본 제외</span>' : ''}<button type="button" class="sm ghost" data-b="rm" data-v="${d}" aria-label="${md(d)} 목록에서 빼기">✕</button></div>`; }).join('') || '<p class="mute small">아직 고른 날짜가 없어요.</p>'}</div></div>`;
+}
+function bkStep2() {
+  const s = BK.s; const cs = store.curricula().filter(c => !c.dept_id || c.dept_id === s.dept); const c = bkCurr(); const all = bkLessons(); const pk = bkPicked();
+  if (!cs.length) return '<p class="callout warn">이 부서에서 쓸 교재가 없어요. <a href="#curricula" data-b="close">교재·공과</a>에서 교재를 먼저 만들어 주세요.</p>';
+  const opt = (v, sel) => all.map(l => `<option value="${l.no}"${l.no === Number(sel) ? ' selected' : ''}>${esc(bkTitle(l))}</option>`).join('');
+  return `<p class="mute small">쓸 교재와 회차를 골라요. 회차는 교재 순서대로 놓여요.</p>
+  <div class="bkrow"><label class="f">교재<select data-bf="cid"><option value="0">고르세요</option>${cs.map(x => `<option value="${x.id}"${x.id === s.cid ? ' selected' : ''}>${esc(x.name)}</option>`).join('')}</select></label>${c && c.years > 1 ? `<label class="f">몇 년차<select data-bf="year">${Array.from({ length: c.years }, (_, i) => `<option value="${i + 1}"${s.year === i + 1 ? ' selected' : ''}>${i + 1}년차</option>`).join('')}</select></label>` : ''}</div>
+  ${c ? `<label class="chk"><input type="checkbox" data-bf="indiv"${s.indiv ? ' checked' : ''}> 개별 회차 선택(필요한 공과만 골라 담기)</label>
+  ${s.indiv ? `<div class="bkpicks">${all.map(l => `<label class="chk"><input type="checkbox" data-bf="pick" value="${l.no}"${s.picks.has(l.no) ? ' checked' : ''}> ${esc(bkTitle(l))}</label>`).join('')}</div>` : `<div class="bkrow"><label class="f">시작 회차<select data-bf="from">${opt(0, s.from)}</select></label><label class="f">마지막 회차<select data-bf="to">${opt(0, s.to)}</select></label></div>`}
+  <p><b>선택한 공과 ${pk.length}과</b>${!s.indiv && Number(s.from) > Number(s.to) ? ' <span class="tag warn">마지막 회차가 시작보다 앞서요</span>' : ''}</p>` : ''}`;
+}
+function bkStep3() {
+  const s = BK.s; let p; try { p = store.bulkLessonPreview(bkOpts()); } catch (e) { return `<p class="callout warn">${esc(e.message)}</p>`; } BK.plan = p; const picked = bkPicked();
+  const pinOpts = d => { const cur = s.pins[d]; const used = new Set(Object.entries(s.pins).filter(([k, v]) => k !== d && v && v.no != null).map(([, v]) => v.no));
+    return `<select data-bf="pin" data-v="${d}" aria-label="${md(d)} 공과 고정"><option value="">자동</option>${picked.filter(l => !used.has(l.no)).map(l => `<option value="n${l.no}"${cur && cur.no === l.no ? ' selected' : ''}>${esc(bkTitle(l))} 고정</option>`).join('')}<option value="c"${cur && cur.custom != null ? ' selected' : ''}>특별 공과 직접 입력…</option></select>`; };
+  const tag = r => `<span class="tag${['event', 'hold', 'off', 'none'].includes(r.status) ? ' warn' : r.status === 'new' || r.status === 'replace' ? ' ok' : ''}">${STATUS[r.status]}</span>`;
+  const body = p.rows.map(r => `<tr class="bk-${r.status}"><td>${md(r.date)}${r.names.length ? `<br><span class="mute small">${esc(r.names.join(', '))}</span>` : ''}</td><td>${r.status === 'replace' ? `<s class="mute">${esc(r.existing)}</s> → ` : ''}${esc(r.text || (r.hasExisting ? r.existing : '')) || '<span class="mute">—</span>'}</td><td>${tag(r)}</td><td class="noprint">${['done'].includes(r.status) ? '' : pinOpts(r.date)}${r.hasExisting && ['keep', 'replace'].includes(r.status) ? `<label class="chk small"><input type="checkbox" data-bf="repl" value="${r.date}"${r.status === 'replace' ? ' checked' : ''}> 기존 공과 바꾸기</label>` : ''}</td></tr>`).join('');
+  return `<p class="mute small">저장 전에 확인해요. 기존 공과는 그대로 두고, 바꾸려는 날짜만 ‘기존 공과 바꾸기’를 체크하세요. 날짜마다 공과를 고정할 수도 있어요.</p>
+  ${p.changed ? `<p class="callout warn small">기존 공과 ${p.changed}개가 아래처럼 바뀌어요.</p>` : ''}
+  <div class="tablewrap"><table class="t"><thead><tr><th>예배 날짜</th><th>회차·공과 제목</th><th>상태</th><th class="noprint">조정</th></tr></thead><tbody>${body || '<tr><td colspan="4" class="mute">고른 날짜가 없어요.</td></tr>'}</tbody></table></div>
+  ${p.noLessonDates.length ? `<p class="small"><b>공과가 배정되지 않은 날짜 ${p.noLessonDates.length}개</b>: ${p.noLessonDates.map(md).join(', ')}</p>` : ''}
+  ${p.unusedLessons.length ? `<p class="small"><b>배정되지 않은 회차 ${p.unusedLessons.length}과</b>: ${esc(p.unusedLessons.map(bkTitle).join(', '))}</p>` : ''}`;
+}
+function drawBulk() {
+  const s = BK.s; const steps = ['① 예배 날짜', '② 공과 범위', '③ 미리보기'];
+  const body = s.step === 1 ? bkStep1() : s.step === 2 ? bkStep2() : bkStep3();
+  const n = s.step === 3 && BK.plan ? BK.plan.assigned : 0;
+  const foot = s.step === 1 ? `<button type="button" data-b="close">닫기</button><button type="button" class="pri" data-b="go" data-v="2"${s.dates.size ? '' : ' disabled'}>다음: 공과 범위</button>`
+    : s.step === 2 ? `<button type="button" data-b="go" data-v="1">이전</button><button type="button" class="pri" data-b="go" data-v="3"${bkPicked().length && s.dates.size ? '' : ' disabled'}>배치 미리보기</button>`
+    : `<button type="button" data-b="go" data-v="2">이전</button><button type="button" class="pri" data-b="apply"${n ? '' : ' disabled'}>공과 ${n}과 적용</button>`;
+  BK.box.innerHTML = `<h3>공과 일괄 배치</h3><div class="bksteps">${steps.map((x, i) => `<span class="${s.step === i + 1 ? 'on' : ''}">${x}</span>`).join('')}</div>${s.msg ? `<p class="callout warn small" role="alert">${esc(s.msg)}</p>` : ''}<div class="bkbody">${body}</div><div class="dlg-foot">${foot}</div>`;
+  s.msg = '';
+}
+function bulkClick(e) {
+  const t = e.target.closest('[data-b]'); if (!t) return; const s = BK.s; const a = t.dataset.b; const v = t.dataset.v;
+  if (a === 'close') { BK.d.close(); return; }
+  if (t.tagName === 'A') return;
+  if (a === 'tog') { if (s.dates.has(v)) s.dates.delete(v); else s.dates.add(v); }
+  else if (a === 'mon') { const [y, m] = s.month.split('-').map(Number); const d = new Date(Date.UTC(y, m - 1 + Number(v), 1)); s.month = d.toISOString().slice(0, 7); }
+  else if (a === 'rm') { s.dates.delete(v); s.excluded.delete(v); s.included.delete(v); delete s.pins[v]; s.replace.delete(v); }
+  else if (a === 'clear') { s.dates.clear(); s.excluded.clear(); s.included.clear(); s.pins = {}; s.replace.clear(); }
+  else if (a === 'fill') {
+    if (!s.start || !s.end || s.end < s.start) { s.msg = '시작일과 종료일을 확인해 주세요.'; } else {
+      let d = s.start, n = 0; while (d <= s.end && n++ < 800) { if (new Date(d + 'T00:00:00Z').getUTCDay() === Number(s.wd)) s.dates.add(d); d = addDays(d, 1); }
+      s.month = [...s.dates].sort()[0] ? [...s.dates].sort()[0].slice(0, 7) : s.month; }
+  }
+  else if (a === 'go') { const n = Number(v);
+    if (n === 3) { if (!bkPicked().length) { s.msg = '공과를 하나 이상 골라 주세요.'; } else s.step = 3; } else s.step = n; }
+  else if (a === 'apply') {
+    try { const r = store.applyBulkLessons(bkOpts(), BK.plan.sig); BK.d.close(); toast(`공과 ${r.assigned}과를 배치했어요.${r.created ? ` 예배 ${r.created}개를 새로 만들었어요.` : ''}${r.unusedLessons ? ` 남은 회차 ${r.unusedLessons}과는 넣지 않았어요.` : ''}`); location.hash = '#curricula'; render(); return; }
+    catch (er) { s.msg = er.message; }
+  }
+  drawBulk();
+}
+function bulkChange(e) {
+  const t = e.target.closest('[data-bf]'); if (!t) return; const s = BK.s; const k = t.dataset.bf;
+  if (k === 'dept') { s.dept = Number(t.value); s.cid = 0; s.excluded.clear(); s.included.clear(); s.replace.clear(); s.pins = {}; }
+  else if (k === 'start' || k === 'end') s[k] = t.value;
+  else if (k === 'wd') s.wd = Number(t.value);
+  else if (k === 'use') { const d = t.value; const i = dayInfo(store.lessonCtx(s.dept), d);
+    if (i.hold || i.names.length) { if (t.checked) { s.included.add(d); s.excluded.delete(d); } else s.included.delete(d); } else if (t.checked) s.excluded.delete(d); else s.excluded.add(d); }
+  else if (k === 'cid') { s.cid = Number(t.value); s.year = 1; const l = bkLessons(); s.from = l.length ? l[0].no : 1; s.to = l.length ? l[l.length - 1].no : 1; s.picks = new Set(); s.pins = {}; }
+  else if (k === 'year') { s.year = Number(t.value); const l = bkLessons(); s.from = l.length ? l[0].no : 1; s.to = l.length ? l[l.length - 1].no : 1; s.picks = new Set(); s.pins = {}; }
+  else if (k === 'from' || k === 'to') s[k] = Number(t.value);
+  else if (k === 'indiv') s.indiv = t.checked;
+  else if (k === 'pick') { const n = Number(t.value); if (t.checked) s.picks.add(n); else s.picks.delete(n); }
+  else if (k === 'repl') { if (t.checked) s.replace.add(t.value); else s.replace.delete(t.value); }
+  else if (k === 'pin') { const d = t.dataset.v; const v = t.value;
+    if (!v) delete s.pins[d]; else if (v === 'c') { form({ title: `${md(d)} 특별 공과`, submit: '고정', values: { t: (s.pins[d] || {}).custom || '' }, fields: [{ k: 't', label: '특별 공과 제목', req: true }], onSubmit: o => { s.pins[d] = { custom: o.t.trim() }; } }).addEventListener('close', () => drawBulk()); return; }
+    else s.pins[d] = { no: Number(v.slice(1)) }; }
+  drawBulk();
+}
+// 이번 회차 건너뛰기·다음 예배로 미루기
+async function lessonSkipAsk(id) { const s = store.service(id); if (!s || !s.lesson) return; if (await ask(`${md(s.date)}의 공과(${lessonLabel(s.lesson)})만 풀어요.\n\n뒤의 공과 일정은 그대로 두고, 이 날짜는 공과 없이 비워 둬요.`, '건너뛰기')) { try { store.skipLesson(id); toast('이번 회차를 건너뛰었어요. 뒤의 공과는 그대로예요.'); } catch (e) { toast(e.message, true); } render(); } }
+function lessonPostponeOpen(id) {
+  let p; try { p = store.postponePreview(id); } catch (e) { toast(e.message, true); return; }
+  const d = modal(`<div class="dlg wide"><h3>다음 예배로 미루기</h3><p class="mute small">${md(p.source.date)}의 공과부터 뒤의 일반 공과를 순서대로 다음 예배로 한 칸씩 옮겨요. 공과 쉼·행사일·특별 공과 날짜는 건너뛰고, 이미 진행한 공과는 건드리지 않아요. 이 날짜는 ‘공과 쉼’이 돼요.</p>
+    <div class="tablewrap"><table class="t"><thead><tr><th>공과</th><th>지금</th><th>바뀐 뒤</th></tr></thead><tbody>${p.changes.map(c => `<tr><td>${esc(c.text)}</td><td>${md(c.from)}</td><td>${md(c.to)}${c.created ? ' <span class="tag">새 예배</span>' : ''}</td></tr>`).join('')}</tbody></table></div>
+    <p class="small"><b>마지막에 밀려난 공과</b>: ${esc(p.lastChange.text)} → ${md(p.lastChange.to)}${p.lastChange.created ? '(예배를 새로 만들어요)' : ''}</p>${p.cleared.length ? `<p class="small mute">비게 되는 날짜: ${p.cleared.map(md).join(', ')}</p>` : ''}
+    <div class="err" role="alert"></div><div class="dlg-foot"><button type="button" data-x>취소</button><button type="button" class="pri" data-ok>미루기 적용</button></div></div>`);
+  d.querySelector('[data-x]').onclick = () => d.close();
+  d.querySelector('[data-ok]').onclick = () => { try { const r = store.postponeLesson(id, p.sig); d.close(); toast(`공과 ${r.moved}개를 다음 예배로 미뤘어요. 마지막 공과는 ${md(r.until)}에 들어갔어요.`); render(); } catch (e) { d.querySelector('.err').textContent = e.message; if (/다시 확인/.test(e.message)) { d.close(); lessonPostponeOpen(id); toast(e.message, true); } } };
+}
+
 const lessonShown = l => LESSON_FIELDS.filter(([k]) => l.pick.includes(k) && l[k]);
 function lessonBlock(s) {
   if (s.lesson_hold && !s.lesson) return `<section class="lessonbox hold"><div class="row"><b>이번 주는 공과 쉼</b><span class="tag warn">한 주씩 밀림</span><span class="sp"></span><button class="sm noprint" data-act="lessonPull" data-id="${s.id}">공과 다시 넣기(뒤 공과 당기기)</button></div><p class="mute small" style="margin:6px 0 0">이 주일에 다른 예배가 들어와서, 이 주에 하려던 공과부터 한 주씩 뒤로 밀었어요.</p></section>`;
   if (!s.lesson) return s.kind === 'regular' ? `<section class="lessonbox empty noprint"><div class="row"><b>공과</b><span class="mute small">배치된 공과가 없어요.</span><span class="sp"></span><button class="sm" data-act="lessonEdit" data-id="${s.id}">공과 직접 넣기</button><button class="sm" data-go="#curricula">교재 연간 배치</button></div></section>` : '';
   const l = s.lesson; const shown = lessonShown(l);
-  return `<section class="lessonbox"><div class="row"><b>${esc(l.cname)}</b><span class="tag">${esc(lessonLabel(l).split(' · ')[0])}</span><span class="sp"></span><button class="sm noprint" data-act="lessonEdit" data-id="${s.id}">항목 고르기·수정</button><button class="sm noprint" data-act="lessonShift" data-id="${s.id}">이 주 쉬고 한 주씩 밀기</button><button class="sm ghost noprint" data-act="lessonClear" data-id="${s.id}">공과 빼기</button></div>
+  return `<section class="lessonbox"><div class="row"><b>${esc(l.cname)}</b><span class="tag">${esc(lessonLabel(l).split(' · ')[0])}</span><span class="sp"></span><button class="sm noprint" data-act="lessonEdit" data-id="${s.id}">항목 고르기·수정</button><button class="sm noprint" data-act="lessonSkip" data-id="${s.id}">이번 회차 건너뛰기</button><button class="sm noprint" data-act="lessonShift" data-id="${s.id}">다음 예배로 미루기</button><button class="sm ghost noprint" data-act="lessonClear" data-id="${s.id}">공과 빼기</button></div>
     <dl class="props lessonprops">${shown.map(([k, lab]) => `<dt>${lab}</dt><dd style="white-space:pre-wrap">${esc(l[k])}</dd>`).join('') || '<dt>공과</dt><dd class="mute">고른 항목에 적힌 내용이 없어요. ‘항목 고르기·수정’에서 적어 주세요.</dd>'}</dl></section>`;
 }
 function lessonEditor(id) {
@@ -753,11 +865,11 @@ function applyForm(cid) {
 function vCurricula() {
   const list = store.curricula().filter(c => !did() || !c.dept_id || c.dept_id === did()); const t = today(); const d = workDept();
   const planAll = store.lessonPlan(d, t, `${Number(t.slice(0, 4)) + 1}-12-31`); const plan = UI.planAll ? planAll : planAll.slice(0, 16); const sel = new Set([...(UI.plansel || [])].filter(id => planAll.some(s => s.id === id))); UI.plansel = sel;
-  page('📚', '교재·공과', '교재 틀을 만들고 한 해 분량을 주일예배에 자동으로 배치해요.', `<div class="row noprint" style="margin-bottom:12px"><button data-go="#services">예배</button><label class="btnlike pri">교재 통째로 넣기<input type="file" accept=".json,application/json" multiple data-currfile hidden></label><button data-act="newCurr">+ 새 교재(빈 틀)</button></div>
+  page('📚', '교재·공과', '교재 틀을 만들고 한 해 분량을 주일예배에 자동으로 배치해요.', `<div class="row noprint" style="margin-bottom:12px"><button class="pri" data-act="bulkLesson">공과 일괄 배치</button><button data-go="#services">예배</button><label class="btnlike">교재 통째로 넣기<input type="file" accept=".json,application/json" multiple data-currfile hidden></label><button data-act="newCurr">+ 새 교재(빈 틀)</button></div>
   <p class="help mute small noprint">교재 파일(.json) 여러 개나 묶음 파일 하나를 고르면 교재를 만들고 부서마다 한 해 분량을 주일에 바로 배치해요. 넣은 뒤 아래에서 고치면 돼요.</p>
   <div class="res-grid">${list.map(c => { const filled = c.lessons.filter(l => l.title).length; return `<div class="res-card"><a class="res-name" href="#curriculum/${c.id}">${esc(c.name)}</a><p class="res-host mute small">${esc(c.publisher || '직접 만든 교재')} · ${c.years}년 주기 · ${c.lessons.length}과 ${c.dept_id ? '· ' + esc((store.dept(c.dept_id) || {}).name || '') : ''}</p><p class="res-desc small">제목을 적은 과 ${filled}/${c.lessons.length}</p><div class="row"><button class="sm" data-go="#curriculum/${c.id}">과 편집</button><button class="sm pri" data-act="applyCurr" data-id="${c.id}">연간 배치</button></div></div>`; }).join('') || emptyState('아직 교재가 없어요', '교재 파일이 있으면 ‘📦 교재 통째로 넣기’로 한 해 분량을 한 번에 넣으세요. 파일이 없으면 ‘+ 새 교재(빈 틀)’에서 파이디온·히즈쇼·감리회·통합 공과 틀을 골라 목차를 붙여 넣으면 돼요. 가스펠 프로젝트는 ‘+ 새 교재(빈 틀)’의 교재 틀에서 연령을 골라 목차째 만들 수 있어요.', '<label class="btnlike sm pri">교재 통째로 넣기<input type="file" accept=".json,application/json" multiple data-currfile hidden></label>')}</div>
   <h2>공과 배치 현황 <span class="mute small">${esc((store.dept(d) || {}).name || '')} · 오늘 이후</span></h2>
-  <div class="tablewrap"><table class="t"><thead><tr><th class="noprint"><input type="checkbox" data-plansall aria-label="공과 배치 전체 선택"${planAll.length && sel.size === planAll.length ? ' checked' : ''}></th><th>주일</th><th>예배</th><th>공과</th><th class="noprint">고치기</th></tr></thead><tbody>${plan.map(s => `<tr><td class="noprint"><input type="checkbox" data-plansel="${s.id}" aria-label="${md(s.date)} 선택"${sel.has(s.id) ? ' checked' : ''}></td><td><a href="#service/${s.id}">${md(s.date)}</a></td><td>${esc(s.title)}</td><td>${s.lesson ? `<b>${esc(lessonLabel(s.lesson))}</b> <span class="mute small">${esc(s.lesson.cname)}</span>` : '<span class="tag warn">공과 쉼</span>'}</td><td class="noprint nowrap">${s.lesson ? `<button class="sm ghost" data-act="lessonEdit" data-id="${s.id}" title="이 주 공과 내용·항목 고치기">수정</button> <button class="sm ghost" data-act="lessonShift" data-id="${s.id}" title="이 주는 쉬고 뒤로 한 주씩 밀기">한 주 밀기</button>` : `<button class="sm ghost" data-act="lessonPull" data-id="${s.id}">다시 넣기</button>`}</td></tr>`).join('') || '<tr><td colspan="5" class="mute">아직 배치한 공과가 없어요.</td></tr>'}</tbody></table></div>
+  <div class="tablewrap"><table class="t"><thead><tr><th class="noprint"><input type="checkbox" data-plansall aria-label="공과 배치 전체 선택"${planAll.length && sel.size === planAll.length ? ' checked' : ''}></th><th>주일</th><th>예배</th><th>공과</th><th class="noprint">고치기</th></tr></thead><tbody>${plan.map(s => `<tr><td class="noprint"><input type="checkbox" data-plansel="${s.id}" aria-label="${md(s.date)} 선택"${sel.has(s.id) ? ' checked' : ''}></td><td><a href="#service/${s.id}">${md(s.date)}</a></td><td>${esc(s.title)}</td><td>${s.lesson ? `<b>${esc(lessonLabel(s.lesson))}</b> <span class="mute small">${esc(s.lesson.cname)}</span>` : '<span class="tag warn">공과 쉼</span>'}</td><td class="noprint nowrap">${s.lesson ? `<button class="sm ghost" data-act="lessonEdit" data-id="${s.id}" title="이 주 공과 내용·항목 고치기">수정</button> <button class="sm ghost" data-act="lessonSkip" data-id="${s.id}" title="이 날짜의 공과만 풀기(뒤는 그대로)">건너뛰기</button> <button class="sm ghost" data-act="lessonShift" data-id="${s.id}" title="이 회차부터 뒤의 공과를 다음 예배로 한 칸씩 미루기">다음 예배로 미루기</button>` : `<button class="sm ghost" data-act="lessonPull" data-id="${s.id}">다시 넣기</button>`}</td></tr>`).join('') || '<tr><td colspan="5" class="mute">아직 배치한 공과가 없어요.</td></tr>'}</tbody></table></div>
   ${planAll.length ? `<div class="row noprint" style="margin-top:8px"><span class="mute small">${sel.size ? `${sel.size}주 선택` : '체크하거나 맨 위 칸으로 전체 선택'}</span><button class="sm" data-act="planDelSel"${sel.size ? '' : ' disabled'}>선택한 공과 빼기</button>${sel.size ? '<button class="sm ghost" data-act="planSelClear">선택 해제</button>' : ''}</div>` : ''}
   ${planAll.length > 16 ? `<div class="row noprint" style="margin-top:8px"><button class="sm" data-act="togglePlanAll">${UI.planAll ? '16주만 보기' : `전체 ${planAll.length}주 보기`}</button></div>` : ''}
   <p class="help mute small">출판사 교재의 본문·활동은 저작권이 있어 앱에 넣지 않아요. 교재 틀의 ‘가스펠 프로젝트’는 공개된 단원·과 제목만 담고, 다른 교재 틀의 과 제목·본문은 비어 있어요. 교재 틀의 주기·과 수는 공개 자료로 확인한 값이고, ‘확인 필요’로 적힌 값은 교재 목차를 보고 고쳐 주세요.</p>`);
@@ -1633,7 +1745,9 @@ const ACT = {
   pinRemoveAll: async () => { if (!(await ask('모든 기기의 간편 로그인을 해제할까요? 기기를 잃어버렸을 때 쓰세요. 지금 로그인은 유지돼요.', '모두 해제'))) return; await accountApi.pinRemove(true); toast('모든 기기의 간편 로그인을 해제했어요.'); render(); },
   credClear: async () => { const c = desktopCred(); if (c) await c.clear(); else { try { localStorage.removeItem('ministry-secretary:email'); } catch { /* 무시 */ } } toast(c ? '이 컴퓨터에 저장한 로그인 정보를 지웠어요.' : '기억한 이메일을 지웠어요.'); },
   togglePlanAll: () => { UI.planAll = !UI.planAll; render(); },
-  lessonShift: async d => { if (await ask('이 주일은 공과를 쉬고, 이 주 공과부터 뒤의 공과를 한 주씩 뒤로 밀까요?\n\n이 예배는 그대로 두고(교체하지 않음), 마지막 공과는 비어 있는 다음 주일(없으면 새로 만든 주일예배)에 들어가요. ‘공과 다시 넣기’로 되돌릴 수 있어요.', '한 주씩 밀기')) { const r = store.shiftLesson(Number(d.id)); toast(`공과 ${r.moved}개를 한 주씩 밀었어요. 마지막 공과는 ${md(r.until)}에 들어갔어요.`); render(); } },
+  lessonShift: d => lessonPostponeOpen(Number(d.id)),
+  lessonSkip: d => lessonSkipAsk(Number(d.id)),
+  bulkLesson: () => bulkOpen(),
   lessonPull: d => { const n = guard(() => store.pullLesson(Number(d.id))); if (n !== undefined) toast(n ? `뒤의 공과 ${n}개를 한 주씩 당겼어요.` : '공과 쉼을 풀었어요.'); render(); },
   planSelClear: () => { UI.plansel = new Set(); render(); },
   planDelSel: async () => { const ids = [...(UI.plansel || [])]; if (ids.length && await ask(`선택한 ${ids.length}주의 공과(공과 쉼 표시 포함)를 뺄까요?\n\n예배는 지우지 않고, 뒤의 공과도 움직이지 않아요. 교재의 과는 그대로라서 ‘연간 배치’로 다시 넣을 수 있어요.`, '공과 빼기')) { const n = guard(() => store.clearServiceLessons(ids)); UI.plansel = new Set(); render(); if (n !== undefined) toast(`${n}주의 공과를 뺐어요.`); } },

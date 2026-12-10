@@ -69,7 +69,7 @@ export function sundaysBetween(start, until) {
   return out;
 }
 
-export const lessonLabel = l => (l ? `${l.year > 1 || l.years > 1 ? `${l.year}년차 ` : ''}${l.no}과${l.title ? ' · ' + l.title : ''}` : '');
+export const lessonLabel = l => (l ? `${l.year > 1 || l.years > 1 ? `${l.year}년차 ` : ''}${l.no ? l.no + '과' : ''}${l.no && l.title ? ' · ' : ''}${l.title || ''}` : '');
 
 // ----- 통째로 넣기: 교재 파일 하나 또는 여러 교재를 담은 묶음 파일을 읽는다 -----
 export const BUNDLE_TYPE = 'mokhoe-curriculum-bundle';
