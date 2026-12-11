@@ -95,7 +95,8 @@ async function submit(records, okText) {
 
 // ----- 화면 -----
 const brand = '<span class="brand">Phone-Teacher</span>';
-const msg = () => (UI.msg ? `<div class="msg${UI.bad ? ' bad' : ''}" role="status">${esc(UI.msg)}</div>` : '');
+const previewBanner = () => (D && D.user && D.user.preview ? '<div class="msg" role="status">관리자 미리보기예요. 샘플 데이터이고, 고치거나 보내도 저장되지 않아요.</div>' : '');
+const msg = () => previewBanner() + (UI.msg ? `<div class="msg${UI.bad ? ' bad' : ''}" role="status">${esc(UI.msg)}</div>` : '');
 const plain = inner => `<main class="plain">${brand}${inner}${msg()}<p class="mute small"><a href="https://ministry-secretary.pages.dev/privacy" target="_blank" rel="noopener">개인정보처리방침</a></p></main>`;
 const field = (name, label, type = 'text', attrs = '') => `<label class="f">${label}<input name="${name}" type="${type}" ${attrs}></label>`;
 
@@ -103,7 +104,8 @@ function loginView() {
   const why = { denied: '로그인을 취소했어요.', expired: '로그인 시간이 지났어요. 다시 시도해 주세요.', failed: '로그인하지 못했어요. 다시 시도해 주세요.', unavailable: '포네 서버에 연결하지 못했어요. 잠시 뒤에 다시 해 주세요.' }[new URLSearchParams(location.search).get('login')];
   return plain(`<h1>교사 로그인</h1>${why ? `<p class="msg bad" role="alert">${esc(why)}</p>` : ''}<p class="mute">교역자와 함께 우리 반을 챙기는 곳이에요. 포네 계정으로 로그인해 주세요.</p>${invite ? '<p class="mute">초대를 받으셨어요. 로그인하면 이어서 연결을 신청해요.</p>' : ''}
     <a class="pri" href="/auth/login">포네 계정으로 로그인</a>
-    <p class="mute small">계정이 없으면 교역자에게 가입 방법을 물어보세요.</p>`);
+    <p class="mute small">계정이 없으면 교역자에게 가입 방법을 물어보세요.</p>
+    <details class="mute small"><summary>관리자 미리보기</summary><form data-form="preview" class="card">${field('code', '관리자 코드', 'password', 'required autocomplete="off" autocapitalize="characters"')}<button>샘플로 둘러보기</button></form><p class="mute small">샘플 데이터로만 화면을 보여 드려요. 실제 계정·학생 정보는 열리지 않아요.</p></details>`);
 }
 function joinView() {
   const waiting = D.classes.filter(c => c.status === 'pending');
@@ -221,6 +223,7 @@ const ACT = {
   },
 };
 const FORM = {
+  preview: async f => { await req('POST', '/auth/preview', { code: f.get('code') }); UI.msg = ''; await load(); },
   accept: async f => { await req('POST', '/api/teacher/accept', { code: f.get('code') }); invite = ''; ls.del('invite'); UI.msg = '연결을 신청했어요. 교역자가 승인하면 우리 반이 보여요.'; UI.bad = false; await load(); },
   friend: async () => { const name = UI.text.friend.trim(); if (!name) return say('새 친구 이름을 적어 주세요.', true); const r = { kind: 'newfriend', key: crypto.randomUUID(), data: { name, memo: UI.text.memo.trim() } }; UI.text.friend = UI.text.memo = ''; await submit([r], '새 친구 등록을 요청했어요.'); },
   note: async () => { if (!UI.who) return say('어느 아이인지 먼저 골라 주세요.', true); const t = UI.text.note.trim(); if (!t) return say('내용을 적어 주세요.', true); const r = { kind: 'note', key: crypto.randomUUID(), data: { person_id: UI.who, type: UI.type, text: t } }; UI.text.note = ''; await submit([r], '보냈어요.'); },

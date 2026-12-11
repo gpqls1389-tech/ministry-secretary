@@ -1,6 +1,7 @@
 // PHŌNĒ Teacher 서버. Pro와 따로 배포되는 독립 사이트이며, 로그인은 Pro(ID 제공자)의 OIDC 호환 흐름(Authorization Code + PKCE)을 쓰고
 // 이 사이트는 자기 세션(자기 쿠키·자기 D1)을 따로 발급한다. Pro의 토큰이나 쿠키를 공유하지 않는다.
 import { handlePlans } from './plans.js';
+import { PREVIEW_USER, PREVIEW_SECONDS, previewOn, codeOk, previewToken, previewValid, previewApi } from './preview.js';
 const SESSION_MS = 14 * 864e5;
 const LOGIN_MS = 10 * 60e3;
 const enc = new TextEncoder();
@@ -15,6 +16,7 @@ const go = (to, cookies = []) => { const h = new Headers({ Location: to, ...SEC 
 const cookieOf = (req, name) => { for (const p of (req.headers.get('Cookie') || '').split(/;\s*/)) { const i = p.indexOf('='); if (i > 0 && p.slice(0, i) === name) return p.slice(i + 1); } return ''; };
 const SESSION = secure => (secure ? '__Host-pt_session' : 'pt_session');
 const LOGIN = secure => (secure ? '__Host-pt_login' : 'pt_login');
+const PREVIEW = secure => (secure ? '__Host-pt_preview' : 'pt_preview');
 const setCookie = (secure, name, value, maxAge) => `${name}=${value}; Path=/; HttpOnly; SameSite=Lax; Max-Age=${maxAge}${secure ? '; Secure' : ''}`;
 const proOrigin = env => { try { return new URL(String(env.PRO_URL || '')).origin; } catch { return ''; } };
 
@@ -30,6 +32,20 @@ export async function handle(request, env, now = Date.now()) {
     if (!env.DB || !pro || !env.PRO_CLIENT_SECRET) return json({ ok: false, error: '서버 설정이 끝나지 않았어요.' }, 503);
     const db = env.DB; const redirectUri = `${url.origin}/auth/callback`;
     const fetchPro = env.PRO_FETCH || fetch;
+    const ip = request.headers.get('CF-Connecting-IP') || 'local';
+    const limited = async (key, max) => { const r = await db.prepare('SELECT n, reset_at FROM rate WHERE key=?').bind(key).first(); return !!(r && r.reset_at > now && r.n >= max); };
+    const failed = async (key, win) => { await db.prepare('INSERT INTO rate(key, n, reset_at) VALUES(?,1,?) ON CONFLICT(key) DO UPDATE SET n = CASE WHEN reset_at > ? THEN n + 1 ELSE 1 END, reset_at = CASE WHEN reset_at > ? THEN reset_at ELSE ? END').bind(key, now + win, now, now, now + win).run(); };
+
+    if (path === '/auth/preview' && method === 'POST') { // 관리자 코드로 샘플 데이터 미리보기 열기(실제 정보에는 닿지 않는다)
+      const origin = request.headers.get('Origin'); if (origin && origin !== url.origin) return json({ ok: false, error: '허용되지 않은 요청입니다.' }, 403);
+      if (!(request.headers.get('Content-Type') || '').includes('application/json')) return json({ ok: false, error: 'JSON 요청만 받을 수 있습니다.' }, 415);
+      if (!previewOn(env)) return json({ ok: false, error: '미리보기가 켜져 있지 않아요.' }, 404);
+      if ((await limited(`pv:${ip}`, 5)) || (await limited('pv:all', 30))) return json({ ok: false, error: '시도가 너무 많아요. 잠시 뒤에 다시 해 주세요.' }, 429);
+      const b = await request.json().catch(() => ({}));
+      if (!codeOk(env, b.code)) { await failed(`pv:${ip}`, 15 * 60e3); await failed('pv:all', 3600e3); return json({ ok: false, error: '코드가 맞지 않아요.' }, 401); }
+      return json({ ok: true }, 200, { 'Set-Cookie': setCookie(secure, PREVIEW(secure), await previewToken(env, now), PREVIEW_SECONDS) });
+    }
+    const inPreview = async () => previewOn(env) && (await previewValid(env, cookieOf(request, PREVIEW(secure)), now));
 
     if (path === '/auth/login' && method === 'GET') { // Pro의 로그인·동의 화면으로 보낸다(state·PKCE는 이 브라우저에만 남는다)
       const state = rand(24), verifier = rand(48); const challenge = b64url(await sha256(verifier));
@@ -56,9 +72,12 @@ export async function handle(request, env, now = Date.now()) {
     }
 
     if (path === '/api/me' && method === 'GET') {
-      const a = await currentAccount(db, request, secure, now); return json({ ok: true, configured: true, user: a ? { email: a.email, name: a.name } : null });
+      const a = await currentAccount(db, request, secure, now);
+      if (!a && (await inPreview())) return json({ ok: true, configured: true, user: PREVIEW_USER });
+      return json({ ok: true, configured: true, user: a ? { email: a.email, name: a.name } : null });
     }
 
+    if ((path === '/api/plans' || path.startsWith('/api/plans/') || path.startsWith('/api/teacher/')) && !(await currentAccount(db, request, secure, now)) && (await inPreview())) return previewApi({ path, method, now, json }); // 미리보기: 샘플 응답만(실제 데이터·Pro에 닿지 않음)
     if (path === '/api/plans' || path.startsWith('/api/plans/')) { // 개인 공과 준비실(교회 연결과 무관, 로그인한 본인 것만)
       const account = await currentAccount(db, request, secure, now); if (!account) return json({ ok: false, error: '로그인이 필요해요.' }, 401);
       if (method !== 'GET') {
@@ -87,7 +106,8 @@ export async function handle(request, env, now = Date.now()) {
       if (!(request.headers.get('Content-Type') || '').includes('application/json')) return json({ ok: false, error: 'JSON 요청만 받을 수 있습니다.' }, 415);
       const t = cookieOf(request, SESSION(secure));
       if (t) { const a = await currentAccount(db, request, secure, now); if (a && a.pro_token) { try { await fetchPro(`${pro}/api/oauth/revoke`, { method: 'POST', headers: { Authorization: `Bearer ${a.pro_token}`, 'Content-Type': 'application/json' }, body: '{}' }); } catch { /* 토큰은 14일 뒤 어차피 만료 */ } } await db.prepare('DELETE FROM sessions WHERE token_hash=?').bind(await sha256Hex(t)).run(); }
-      return json({ ok: true }, 200, { 'Set-Cookie': setCookie(secure, SESSION(secure), '', 0) });
+      const h = new Headers({ 'Content-Type': 'application/json; charset=utf-8', ...SEC }); h.append('Set-Cookie', setCookie(secure, SESSION(secure), '', 0)); h.append('Set-Cookie', setCookie(secure, PREVIEW(secure), '', 0));
+      return new Response(JSON.stringify({ ok: true }), { status: 200, headers: h });
     }
     return json({ ok: false, error: '찾을 수 없습니다.' }, 404);
   } catch (e) {
