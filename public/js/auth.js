@@ -314,7 +314,7 @@ export async function initAuth() {
     }
     me = await req('GET', '/api/me');
   }
-  AUTH.mode = 'account'; AUTH.user = me.user; AUTH.signup = !!me.signup; AUTH.admin = !!me.admin; AUTH.teacher = !!me.teacher; AUTH.pending = me.pending || 0; AUTH.notice = me.notice || null;
+  AUTH.mode = 'account'; AUTH.user = me.user; AUTH.signup = !!me.signup; AUTH.admin = !!me.admin; AUTH.teacher = !!me.teacher; AUTH.teacherUrl = typeof me.teacherUrl === 'string' ? me.teacherUrl : ''; AUTH.pending = me.pending || 0; AUTH.notice = me.notice || null;
   boot('사역 데이터를 불러오는 중');
   const st = (early && await early) || await req('GET', '/api/state'); AUTH.version = st.version;
   let initial = st.state ?? JSON.stringify(emptyState()); // 새 계정은 가상 데이터 없이 빈 상태로 시작
