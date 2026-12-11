@@ -10,7 +10,7 @@ import { call, envOf, signup, count } from './_community_util.js';
 const SITE = 'https://teacher.test'; const SECRET = 's'.repeat(40);
 const b64 = b => Buffer.from(b).toString('base64url');
 function siteDb() {
-  const db = new DatabaseSync(':memory:'); db.exec('PRAGMA foreign_keys=ON'); for (const m of ['0001_init', '0002_session_token', '0003_lesson_plans']) db.exec(fs.readFileSync(new URL(`../teacher-site/migrations/${m}.sql`, import.meta.url), 'utf8'));
+  const db = new DatabaseSync(':memory:'); db.exec('PRAGMA foreign_keys=ON'); for (const m of ['0001_init', '0002_session_token', '0003_lesson_plans', '0004_rate']) db.exec(fs.readFileSync(new URL(`../teacher-site/migrations/${m}.sql`, import.meta.url), 'utf8'));
   return { raw: db, prepare: sql => { const st = db.prepare(sql); return { bind: (...a) => ({ first: async () => st.get(...a) || null, all: async () => ({ results: st.all(...a) }), run: async () => ({ meta: st.run(...a) }) }) }; } };
 }
 const world = async extra => {

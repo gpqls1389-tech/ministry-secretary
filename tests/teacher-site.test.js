@@ -8,13 +8,13 @@ import { call, envOf, signup } from './_community_util.js';
 
 const SITE = 'https://teacher.test'; const SECRET = 's'.repeat(40);
 function siteDb() {
-  const db = new DatabaseSync(':memory:'); db.exec('PRAGMA foreign_keys=ON'); for (const m of ['0001_init', '0002_session_token', '0003_lesson_plans']) db.exec(fs.readFileSync(new URL(`../teacher-site/migrations/${m}.sql`, import.meta.url), 'utf8'));
+  const db = new DatabaseSync(':memory:'); db.exec('PRAGMA foreign_keys=ON'); for (const m of ['0001_init', '0002_session_token', '0003_lesson_plans', '0004_rate']) db.exec(fs.readFileSync(new URL(`../teacher-site/migrations/${m}.sql`, import.meta.url), 'utf8'));
   return { raw: db, prepare: sql => { const st = db.prepare(sql); return { bind: (...a) => ({ first: async () => st.get(...a) || null, all: async () => ({ results: st.all(...a) }), run: async () => ({ meta: st.run(...a) }) }) }; } };
 }
 const cookies = res => (res.headers.get('Set-Cookie') || '').split(/,(?=\s*[A-Za-z_-]+=)/).map(x => x.split(';')[0].trim());
 async function world() {
   const env = envOf({ OAUTH_TEACHER_URL: SITE, OAUTH_TEACHER_SECRET: SECRET, TEACHER_ENABLED: '1' });
-  const tenv = { DB: siteDb(), PRO_URL: 'https://pro.test', PRO_CLIENT_SECRET: SECRET, PRO_FETCH: (u, init) => pro(new Request(u.replace('https://pro.test', 'https://site.test'), init), env) };
+  const tenv = { DB: siteDb(), PRO_URL: 'https://pro.test', PRO_CLIENT_SECRET: SECRET, PREVIEW_CODE: 'ABCD-EFGH-2345-WXYZ-6789', PRO_FETCH: (u, init) => pro(new Request(u.replace('https://pro.test', 'https://site.test'), init), env) };
   const S = (method, path, cookie, body, origin) => site(new Request(SITE + path, { method, redirect: 'manual', headers: { ...(cookie ? { Cookie: cookie } : {}), ...(body !== undefined ? { 'Content-Type': 'application/json' } : {}), ...(origin ? { Origin: origin } : {}) }, body: body === undefined ? undefined : JSON.stringify(body) }), tenv);
   const login = async proCookie => { // 티처 → Pro 동의 → 티처 세션
     const r = await S('GET', '/auth/login'); const to = new URL(r.headers.get('Location')); const q = to.searchParams; const lc = cookies(r).find(c => c.startsWith('__Host-pt_login='));
@@ -95,4 +95,35 @@ test('개인 공과 준비실: 200개 한도, 계정이 지워지면 노트도 �
   const ins = w.tenv.DB.raw.prepare("INSERT INTO lesson_plans(sub, title, body, created_at, updated_at) VALUES(?, 't', '{}', 1, 1)"); for (let i = 0; i < 200; i++) ins.run(sub);
   const over = await w.S('POST', '/api/plans', a, { title: '201번째' }, SITE); assert.equal(over.status, 409);
   w.tenv.DB.raw.prepare('DELETE FROM accounts WHERE sub=?').run(sub); assert.equal(w.tenv.DB.raw.prepare('SELECT COUNT(*) AS c FROM lesson_plans').get().c, 0);
+});
+
+test('관리자 미리보기: 코드로 샘플 화면만 열리고 실제 데이터·Pro·DB에는 닿지 않는다', async () => {
+  const w = await world(); let proCalls = 0; const real = w.tenv.PRO_FETCH; w.tenv.PRO_FETCH = (u, i) => { proCalls++; return real(u, i); };
+  const P = (path, cookie, method = 'GET', body) => w.S(method, path, cookie, body, method === 'GET' ? undefined : SITE);
+  assert.equal((await P('/api/teacher/classes')).status, 401); // 코드 전에는 닫혀 있다
+  assert.equal((await P('/auth/preview', undefined, 'POST', { code: 'WRONG-CODE' })).status, 401);
+  const ok = await P('/auth/preview', undefined, 'POST', { code: 'abcd-efgh-2345-wxyz-6789' }); assert.equal(ok.status, 200); // 대소문자·하이픈 무시
+  const ck = cookies(ok).find(c => c.startsWith('__Host-pt_preview=')); assert.ok(ck);
+  const me = await (await P('/api/me', ck)).json(); assert.equal(me.user.preview, true); assert.equal((await (await P('/api/me')).json()).user, null);
+  const cls = await (await P('/api/teacher/classes', ck)).json(); assert.equal(cls.items.length, 1);
+  const cur = await (await P('/api/teacher/classes/1', ck)).json(); assert.equal(cur.packet.students.length, 8); assert.ok(cur.packet.services.some(s => s.lesson && s.lesson.title));
+  assert.equal((await P('/api/teacher/classes/1/records', ck, 'POST', { records: [] })).status, 201);
+  assert.equal((await P('/api/teacher/accept', ck, 'POST', { code: 'x' })).status, 403); assert.equal((await P('/api/teacher/links', ck)).status, 403); // 교역자 쪽·연결 기능은 막힘
+  assert.equal((await (await P('/api/plans', ck)).json()).items.length, 2);
+  assert.equal((await P('/api/plans', ck, 'POST', { title: '새 노트' })).status, 201);
+  assert.equal(proCalls, 0); // Pro로 한 번도 보내지 않았다
+  const raw = w.tenv.DB.raw; assert.equal(raw.prepare('SELECT COUNT(*) AS c FROM lesson_plans').get().c, 0); assert.equal(raw.prepare('SELECT COUNT(*) AS c FROM accounts').get().c, 0); assert.equal(raw.prepare('SELECT COUNT(*) AS c FROM sessions').get().c, 0);
+  const bad = ck.replace(/\.[^.]+$/, '.AAAA'); assert.equal((await P('/api/teacher/classes', bad)).status, 401); // 값을 바꾸면 무효
+  const [name, val] = ck.split('='); const [exp, sig] = val.split('.'); assert.equal((await P('/api/teacher/classes', `${name}=${Number(exp) + 99999999}.${sig}`)).status, 401);
+  const old = await site(new Request(SITE + '/api/me', { headers: { Cookie: ck } }), w.tenv, Date.now() + 5 * 3600e3); assert.equal((await old.json()).user, null); // 4시간 뒤 만료
+  const out = await P('/auth/logout', ck, 'POST', {}); assert.equal(out.status, 200); assert.ok((out.headers.get('Set-Cookie') || '').includes('pt_preview=;'));
+});
+
+test('관리자 미리보기: 코드가 없으면 꺼져 있고, 틀린 시도는 제한된다', async () => {
+  const w = await world(); const tenv = { ...w.tenv }; delete tenv.PREVIEW_CODE;
+  const off = await site(new Request(SITE + '/auth/preview', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ code: 'x' }) }), tenv); assert.equal(off.status, 404);
+  const hit = code => site(new Request(SITE + '/auth/preview', { method: 'POST', headers: { 'Content-Type': 'application/json', 'CF-Connecting-IP': '5.5.5.5' }, body: JSON.stringify({ code }) }), w.tenv);
+  for (let i = 0; i < 5; i++) assert.equal((await hit('no' + i)).status, 401);
+  assert.equal((await hit('ABCD-EFGH-2345-WXYZ-6789')).status, 429); // 5번 틀리면 맞는 코드도 잠시 막힌다
+  const weak = { ...w.tenv, PREVIEW_CODE: 'short' }; assert.equal((await site(new Request(SITE + '/auth/preview', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ code: 'short' }) }), weak)).status, 404); // 짧은 코드는 켜지지 않는다
 });
