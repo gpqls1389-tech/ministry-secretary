@@ -1,0 +1,13 @@
+# PHŌNĒ Teacher(독립 사이트) 배포 설정. Pro와 다른 Pages 프로젝트·다른 D1을 쓴다.
+# database_id는 D1을 만든 뒤 채운다(아직 만들지 않음). 비밀 값(PRO_CLIENT_SECRET)은 대시보드의 암호화 변수로만 넣는다.
+name = "phone-teacher"
+pages_build_output_dir = "public"
+compatibility_date = "2026-12-01"
+
+[vars]
+PRO_URL = "https://ministry-secretary.pages.dev"
+
+[[d1_databases]]
+binding = "DB"
+database_name = "phone-teacher"
+database_id = "REPLACE_AFTER_CREATING_D1"

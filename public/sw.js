@@ -48,6 +48,8 @@ self.addEventListener('fetch', e => {
   if (url.pathname.startsWith('/privacy')) return; // 방침 같은 따로 있는 문서는 앱 화면 저장본을 덮어쓰지 않게 그대로 통과
   if (url.pathname.startsWith('/fonts/') || url.pathname.startsWith('/vendor/')) { e.respondWith(cacheFirst(e, req)); return; }
   // Phone-Basic(/basic/)은 다른 화면이라 Pro의 첫 화면 저장본과 섞지 않는다
+  // 다른 포네 사이트 로그인 화면(/oauth/)은 앱 화면이 아니라 따로 있는 정적 화면이라 저장본으로 바꿔치지 않는다
+  if (req.mode === 'navigate' && (url.pathname === '/oauth' || url.pathname.startsWith('/oauth/'))) return;
   if (req.mode === 'navigate' && (url.pathname === '/basic' || url.pathname.startsWith('/basic/'))) { e.respondWith(networkFirst(e, req, new Request(url.pathname))); return; }
   // Phone-Teacher(/teacher/)도 따로 있는 화면이라 자기 첫 화면 저장본을 쓴다
   if (req.mode === 'navigate' && (url.pathname === '/teacher' || url.pathname.startsWith('/teacher/'))) { e.respondWith(networkFirst(e, req, new Request('teacher/index.html'))); return; }

@@ -5,6 +5,7 @@ import { ensureSignup, userCount, pendingCount, signupOpen, requestSignup, listS
 import { handleConsole, isSuspended, currentNotice, adminLog } from './console.js';
 import { handleChurch, churchPurge } from './church.js';
 import { handleTeacher, teacherPurge } from './teacher.js';
+import { handleOauth, oauthPurge, oauthEnabled } from './oauth.js';
 import { handleTotp, totpEnabled, consumeCode } from './totp.js';
 import { IMAGE_KINDS, IMAGE_SIZES, IMAGE_QUALITIES, PROMPT_MIN, PROMPT_MAX, imageConfig, emailAllowed, callOpenAI, rateKeys, DAY_MS } from './imagegen.js';
 
@@ -231,6 +232,7 @@ export async function handle(request, env, now = Date.now()) {
     }
 
     const user = await currentUser(db, request, secure, now);
+    if (path.startsWith('/api/oauth/')) return await handleOauth({ db, env, user, request, url, path, method, now, body, json, HttpError, limited, fail, guard: () => blockSuspended(db, env, user), ip }); // 다른 포네 사이트 로그인(꺼져 있으면 404)
     if (path === '/api/logout' && method === 'POST') {
       const t = readCookie(request, cookieName(secure)); if (t) await db.prepare('DELETE FROM sessions WHERE token_hash=?').bind(await sha256Hex(t)).run();
       return json({ ok: true }, 200, { 'Set-Cookie': setCookie(secure, '', 0) });
@@ -339,7 +341,7 @@ export async function handle(request, env, now = Date.now()) {
       const b = await body(request); const u = await db.prepare('SELECT pw_hash FROM users WHERE id=?').bind(user.id).first();
       if (await limited(db, `pw:${user.id}`, 8, now)) throw new HttpError(429, '시도가 너무 많습니다. 잠시 후 다시 해 주세요.');
       if (!(await verifyPassword(String(b.password || ''), u.pw_hash))) { await fail(db, `pw:${user.id}`, now); throw new HttpError(401, '비밀번호가 맞지 않습니다.'); }
-      await ensureReceipts(db); await db.prepare('DELETE FROM receipts WHERE user_id=?').bind(user.id).run(); await dropDevices(db, user.id); await ensureHistory(db); await db.prepare('DELETE FROM state_history WHERE user_id=?').bind(user.id).run(); await communityPurge(db, user.id); await churchPurge(db, user.id); await teacherPurge(db, user.id); await db.prepare('DELETE FROM user_state WHERE user_id=?').bind(user.id).run(); await db.prepare('DELETE FROM sessions WHERE user_id=?').bind(user.id).run(); await db.prepare('DELETE FROM users WHERE id=?').bind(user.id).run();
+      await ensureReceipts(db); await db.prepare('DELETE FROM receipts WHERE user_id=?').bind(user.id).run(); await dropDevices(db, user.id); await ensureHistory(db); await db.prepare('DELETE FROM state_history WHERE user_id=?').bind(user.id).run(); await communityPurge(db, user.id); await churchPurge(db, user.id); if (oauthEnabled(env)) await oauthPurge(db, user.id); await teacherPurge(db, user.id); await db.prepare('DELETE FROM user_state WHERE user_id=?').bind(user.id).run(); await db.prepare('DELETE FROM sessions WHERE user_id=?').bind(user.id).run(); await db.prepare('DELETE FROM users WHERE id=?').bind(user.id).run();
       return json({ ok: true }, 200, { 'Set-Cookie': setCookie(secure, '', 0) });
     }
     // ---- 영수증 사진 (항상 '내' 사진만: user_id는 세션에서만 얻는다) ----
