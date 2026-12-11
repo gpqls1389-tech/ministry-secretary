@@ -4,7 +4,7 @@
 // 그 화면의 같은 출처 요청으로 로그인 여부를 확인한다.
 
 const CODE_MS = 60_000;          // 승인 코드는 1분 안에 한 번만
-const TOKEN_MS = 5 * 60_000;     // 액세스 토큰 5분(사용자 정보 확인용)
+const TOKEN_MS = 14 * 864e5;     // 액세스 토큰 14일(티처 사이트의 로그인 기간과 같음). 쓸 수 있는 곳은 사용자 정보와 /api/teacher/* 뿐이고, 로그아웃하면 바로 폐기한다.
 const CLIENT_ID = 'phone-teacher';
 const SCOPE = 'openid profile email';
 
@@ -37,6 +37,13 @@ export async function oauthPurge(db, userId) {
   await ensureOauth(db);
   await db.prepare('DELETE FROM oauth_codes WHERE user_id=?').bind(userId).run();
   await db.prepare('DELETE FROM oauth_tokens WHERE user_id=?').bind(userId).run();
+}
+
+// 티처 사이트가 서버끼리 부르는 /api/teacher/* 요청의 사용자. 토큰이 없거나 틀리면 null.
+export async function bearerUser(db, request, now) {
+  const m = /^Bearer ([A-Za-z0-9_-]{20,100})$/.exec(request.headers.get('Authorization') || ''); if (!m) return null;
+  await ensureOauth(db);
+  return db.prepare('SELECT u.id, u.email, u.name FROM oauth_tokens t JOIN users u ON u.id=t.user_id WHERE t.token_hash=? AND t.expires_at>?').bind(await sha256Hex(m[1]), now).first();
 }
 
 export async function handleOauth({ db, env, user, request, url, path, method, now, body, json, HttpError, limited, fail, guard, ip }) {
@@ -84,6 +91,11 @@ export async function handleOauth({ db, env, user, request, url, path, method, n
     const m = /^Bearer ([A-Za-z0-9_-]{20,100})$/.exec(request.headers.get('Authorization') || ''); need(m, 'invalid_token', 401);
     const r = await db.prepare('SELECT u.id, u.email, u.name FROM oauth_tokens t JOIN users u ON u.id=t.user_id WHERE t.token_hash=? AND t.expires_at>?').bind(await sha256Hex(m[1]), now).first(); need(r, 'invalid_token', 401);
     return json({ ok: true, sub: r.id, email: r.email, name: r.name });
+  }
+  if (path === '/api/oauth/revoke' && method === 'POST') { // 티처에서 로그아웃하면 토큰을 바로 지운다
+    const m = /^Bearer ([A-Za-z0-9_-]{20,100})$/.exec(request.headers.get('Authorization') || ''); need(m, 'invalid_token', 401);
+    await db.prepare('DELETE FROM oauth_tokens WHERE token_hash=?').bind(await sha256Hex(m[1])).run();
+    return json({ ok: true });
   }
   throw new HttpError(404, '찾을 수 없습니다.');
 }

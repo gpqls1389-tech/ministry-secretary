@@ -19,7 +19,7 @@ const proOrigin = env => { try { return new URL(String(env.PRO_URL || '')).origi
 
 export async function currentAccount(db, request, secure, now) {
   const t = cookieOf(request, SESSION(secure)); if (!t) return null;
-  return db.prepare('SELECT a.sub, a.email, a.name FROM sessions s JOIN accounts a ON a.sub=s.sub WHERE s.token_hash=? AND s.expires_at>?').bind(await sha256Hex(t), now).first();
+  return db.prepare('SELECT a.sub, a.email, a.name, s.pro_token FROM sessions s JOIN accounts a ON a.sub=s.sub WHERE s.token_hash=? AND s.expires_at>?').bind(await sha256Hex(t), now).first();
 }
 
 export async function handle(request, env, now = Date.now()) {
@@ -50,18 +50,32 @@ export async function handle(request, env, now = Date.now()) {
       await db.prepare('INSERT INTO accounts(sub, email, name, created_at) VALUES(?,?,?,?) ON CONFLICT(sub) DO UPDATE SET email=excluded.email, name=excluded.name').bind(u.sub, String(u.email || '').slice(0, 254), String(u.name || '').slice(0, 40), now).run();
       const token = rand(32);
       await db.prepare('DELETE FROM sessions WHERE expires_at<?').bind(now).run();
-      await db.prepare('INSERT INTO sessions(token_hash, sub, created_at, expires_at) VALUES(?,?,?,?)').bind(await sha256Hex(token), u.sub, now, now + SESSION_MS).run();
+      await db.prepare('INSERT INTO sessions(token_hash, sub, created_at, expires_at, pro_token) VALUES(?,?,?,?,?)').bind(await sha256Hex(token), u.sub, now, now + SESSION_MS, String(t.access_token || '').slice(0, 100)).run();
       return go('/', [clear, setCookie(secure, SESSION(secure), token, SESSION_MS / 1000)]);
     }
 
     if (path === '/api/me' && method === 'GET') {
-      const a = await currentAccount(db, request, secure, now); return json({ ok: true, user: a ? { email: a.email, name: a.name } : null });
+      const a = await currentAccount(db, request, secure, now); return json({ ok: true, configured: true, user: a ? { email: a.email, name: a.name } : null });
+    }
+
+    if (path.startsWith('/api/teacher/')) { // 교사 연동 요청은 Pro로 그대로 전달한다(Pro가 연결·역할·반을 서버에서 확인). 브라우저는 Pro 토큰을 보지 못한다.
+      const a = await currentAccount(db, request, secure, now); if (!a || !a.pro_token) return json({ ok: false, error: '로그인이 필요해요.' }, 401);
+      if (method !== 'GET') {
+        const origin = request.headers.get('Origin'); if (origin && origin !== url.origin) return json({ ok: false, error: '허용되지 않은 요청입니다.' }, 403);
+        const sfs = request.headers.get('Sec-Fetch-Site'); if (sfs && sfs !== 'same-origin' && sfs !== 'none') return json({ ok: false, error: '허용되지 않은 요청입니다.' }, 403);
+        if (!(request.headers.get('Content-Type') || '').includes('application/json')) return json({ ok: false, error: 'JSON 요청만 받을 수 있습니다.' }, 415);
+      }
+      const text = method === 'GET' ? undefined : await request.text(); if (text !== undefined && text.length > 100_000) return json({ ok: false, error: '요청이 너무 커요.' }, 413);
+      let r; try { r = await fetchPro(`${pro}${path}${url.search}`, { method, headers: { Authorization: `Bearer ${a.pro_token}`, ...(text !== undefined ? { 'Content-Type': 'application/json' } : {}) }, body: text }); } catch { return json({ ok: false, error: '포네 서버에 연결하지 못했어요.' }, 502); }
+      if (r.status === 401) { const t = cookieOf(request, SESSION(secure)); await db.prepare('DELETE FROM sessions WHERE token_hash=?').bind(await sha256Hex(t)).run(); } // Pro가 토큰을 받아주지 않으면 이 세션도 끝낸다
+      const out = await r.text(); return new Response(out, { status: r.status, headers: { 'Content-Type': 'application/json; charset=utf-8', ...SEC } });
     }
 
     if (path === '/auth/logout' && method === 'POST') { // 같은 출처의 JSON 요청만(다른 사이트가 로그아웃시키지 못하게)
       const origin = request.headers.get('Origin'); if (origin && origin !== url.origin) return json({ ok: false, error: '허용되지 않은 요청입니다.' }, 403);
       if (!(request.headers.get('Content-Type') || '').includes('application/json')) return json({ ok: false, error: 'JSON 요청만 받을 수 있습니다.' }, 415);
-      const t = cookieOf(request, SESSION(secure)); if (t) await db.prepare('DELETE FROM sessions WHERE token_hash=?').bind(await sha256Hex(t)).run();
+      const t = cookieOf(request, SESSION(secure));
+      if (t) { const a = await currentAccount(db, request, secure, now); if (a && a.pro_token) { try { await fetchPro(`${pro}/api/oauth/revoke`, { method: 'POST', headers: { Authorization: `Bearer ${a.pro_token}`, 'Content-Type': 'application/json' }, body: '{}' }); } catch { /* 토큰은 14일 뒤 어차피 만료 */ } } await db.prepare('DELETE FROM sessions WHERE token_hash=?').bind(await sha256Hex(t)).run(); }
       return json({ ok: true }, 200, { 'Set-Cookie': setCookie(secure, SESSION(secure), '', 0) });
     }
     return json({ ok: false, error: '찾을 수 없습니다.' }, 404);
