@@ -10,4 +10,4 @@ PRO_URL = "https://ministry-secretary.pages.dev"
 [[d1_databases]]
 binding = "DB"
 database_name = "phone-teacher"
-database_id = "REPLACE_AFTER_CREATING_D1"
+database_id = "48cc5246-15bc-4597-ae6d-c12740b0a9d9"
