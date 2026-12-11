@@ -1,0 +1,42 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>포네 계정으로 로그인</title>
+<link rel="icon" href="../img/phone-symbol.svg" type="image/svg+xml">
+<style>
+  body{margin:0;font:17px/1.6 'IBM Plex Sans KR','Malgun Gothic',sans-serif;color:#1d2117;background:#f1f2ec;display:grid;min-height:100vh;place-items:center;padding:20px;box-sizing:border-box}
+  main{background:#fff;border:1px solid #d5d8cd;border-radius:4px;padding:28px 24px;width:min(420px,100%)}
+  h1{font-size:22px;margin:0 0 6px}
+  p{margin:8px 0;color:#565c4c}
+  label{display:block;margin:14px 0 4px;font-weight:700;font-size:15px}
+  input{width:100%;box-sizing:border-box;padding:10px;font:inherit;border:1.5px solid #b9bdb0;border-radius:3px}
+  button{margin-top:18px;padding:11px 22px;font:inherit;font-weight:700;border-radius:3px;border:1.5px solid #43512e;background:#43512e;color:#fff;cursor:pointer}
+  button.line{background:#fff;color:#43512e;margin-left:8px}
+  .err{color:#a02020;min-height:1.4em;margin-top:10px;font-size:15px}
+  ul{color:#565c4c;padding-left:1.2em}
+  :focus-visible{outline:3px solid #4c356b;outline-offset:2px}
+  [hidden]{display:none}
+</style>
+<script src="oauth.js" defer></script>
+</head>
+<body>
+<main>
+  <h1 id="title">포네 계정 확인 중…</h1>
+  <p id="lead"></p>
+  <form id="login" hidden>
+    <label for="email">이메일</label><input id="email" type="email" autocomplete="username" required>
+    <label for="pw">비밀번호</label><input id="pw" type="password" autocomplete="current-password" required>
+    <div id="totp" hidden><label for="code">인증 앱 6자리 코드</label><input id="code" inputmode="numeric" autocomplete="one-time-code" maxlength="6"></div>
+    <button type="submit">로그인</button>
+  </form>
+  <div id="consent" hidden>
+    <ul><li>이름과 이메일을 확인합니다.</li><li>포네 Pro의 학생·출석·기록은 이 단계에서 전달되지 않습니다.</li></ul>
+    <button id="ok" type="button">허용</button><button id="no" type="button" class="line">취소</button>
+  </div>
+  <div class="err" id="err" role="alert"></div>
+</main>
+</body>
+</html>
