@@ -5,7 +5,7 @@ import { ensureSignup, userCount, pendingCount, signupOpen, requestSignup, listS
 import { handleConsole, isSuspended, currentNotice, adminLog } from './console.js';
 import { handleChurch, churchPurge } from './church.js';
 import { handleTeacher, teacherPurge } from './teacher.js';
-import { handleOauth, oauthPurge, oauthEnabled } from './oauth.js';
+import { handleOauth, oauthPurge, oauthEnabled, bearerUser } from './oauth.js';
 import { handleTotp, totpEnabled, consumeCode } from './totp.js';
 import { IMAGE_KINDS, IMAGE_SIZES, IMAGE_QUALITIES, PROMPT_MIN, PROMPT_MAX, imageConfig, emailAllowed, callOpenAI, rateKeys, DAY_MS } from './imagegen.js';
 
@@ -231,8 +231,11 @@ export async function handle(request, env, now = Date.now()) {
       return json({ ok: true, user: { email: u.email, name: u.name } }, 200, { 'Set-Cookie': setCookie(secure, token, SESSION_MS / 1000) });
     }
 
-    const user = await currentUser(db, request, secure, now);
+    let user = await currentUser(db, request, secure, now);
     if (path.startsWith('/api/oauth/')) return await handleOauth({ db, env, user, request, url, path, method, now, body, json, HttpError, limited, fail, guard: () => blockSuspended(db, env, user), ip }); // 다른 포네 사이트 로그인(꺼져 있으면 404)
+    if (!user && oauthEnabled(env) && path.startsWith('/api/teacher/') && request.headers.has('Authorization')) { // 티처 사이트(서버)가 보낸 토큰: 교사 연동 경로만 열린다
+      user = await bearerUser(db, request, now); if (user) await blockSuspended(db, env, user);
+    }
     if (path === '/api/logout' && method === 'POST') {
       const t = readCookie(request, cookieName(secure)); if (t) await db.prepare('DELETE FROM sessions WHERE token_hash=?').bind(await sha256Hex(t)).run();
       return json({ ok: true }, 200, { 'Set-Cookie': setCookie(secure, '', 0) });

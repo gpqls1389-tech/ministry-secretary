@@ -2,13 +2,14 @@
 // 규칙: 사용자가 따로 말하기 전까지는 사이트를 고칠 때마다 번호를 하나씩 올립니다(MB11 → MB11.1 → MB11.2 …).
 //   1) 아래 CHANGELOG 맨 앞에 새 항목을 추가하고  2) VERSION 을 그 항목의 v 와 같게 바꿉니다(테스트가 둘이 같은지 확인합니다).
 // items 는 교사가 읽기 쉬운 짧은 문장으로 씁니다.
-export const VERSION = 'MB12.82';
+export const VERSION = 'MB12.83';
 
 // 데스크톱 프로그램(Windows 설치 파일). 사이트를 고칠 때마다 사이트 버전(MB11.N)과 같은 번호로 올립니다(MB11.5 ↔ 11.5.0).
 // desktop/package.json 의 version 과 같아야 하고, main 에 합쳐지면 GitHub Actions 가 설치 파일을 만들어 Release 로 올립니다(테스트가 세 값이 같은지 확인).
-export const DESKTOP = { version: '12.82.0', macFile: 'PHONE-Mac.dmg', macDownload: 'https://github.com/gpqls1389-tech/ministry-secretary/releases/latest/download/PHONE-Mac.dmg', file: 'PHONE-Setup.exe', download: 'https://github.com/gpqls1389-tech/ministry-secretary/releases/latest/download/PHONE-Setup.exe', page: 'https://github.com/gpqls1389-tech/ministry-secretary/releases/latest', sizeMB: 116 };
+export const DESKTOP = { version: '12.83.0', macFile: 'PHONE-Mac.dmg', macDownload: 'https://github.com/gpqls1389-tech/ministry-secretary/releases/latest/download/PHONE-Mac.dmg', file: 'PHONE-Setup.exe', download: 'https://github.com/gpqls1389-tech/ministry-secretary/releases/latest/download/PHONE-Setup.exe', page: 'https://github.com/gpqls1389-tech/ministry-secretary/releases/latest', sizeMB: 116 };
 
 export const CHANGELOG = [
+  { v: 'MB12.83', date: '2026-12-11', items: ['포네 티처 독립 사이트가 교사 연동을 쓸 수 있도록 길을 열었어요(교사 연동은 아직 꺼져 있어요).'] },
   { v: 'MB12.82', date: '2026-12-11', items: ['포네 티처를 독립 사이트로 분리하는 준비: 다른 포네 사이트가 포네 계정으로 로그인하게 하는 기능을 더했어요(켜기 전까지 동작하지 않아요).'] },
   { v: 'MB12.81', date: '2026-12-11', items: ['행정 서식의 개인정보 안내표에 들어 있던 보유 기간·수집 항목 같은 기본 문구를 없앴어요. 교회가 직접 적어 주세요.'] },
   { v: 'MB12.80', date: '2026-12-10', items: ['공과 일괄 배치: 원하는 예배 날짜와 교재 회차를 골라 한 번에 배치하고, 저장 전에 미리보기로 확인해요. 행사·공과 쉼·진행한 공과·기존 공과는 건드리지 않고, 날짜마다 공과를 고정할 수 있어요.', '공과 배치 현황에 ‘건너뛰기’(이번 회차만 비우기)와 ‘다음 예배로 미루기’(뒤의 공과를 미리보기 후 한 칸씩 이동)를 넣었어요.'] },
