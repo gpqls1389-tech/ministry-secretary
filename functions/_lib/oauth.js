@@ -22,6 +22,7 @@ export const oauthEnabled = env => {
   const u = oauthOrigin(env);
   return !!(u && typeof env.OAUTH_TEACHER_SECRET === 'string' && env.OAUTH_TEACHER_SECRET.length >= 32);
 };
+export const teacherSiteUrl = env => (oauthEnabled(env) ? oauthOrigin(env) : ''); // 교사 초대 링크가 열릴 독립 사이트 주소(설정되어 있을 때만)
 function oauthOrigin(env) { try { const u = new URL(String(env.OAUTH_TEACHER_URL || '')); return u.protocol === 'https:' || u.hostname === 'localhost' ? u.origin : ''; } catch { return ''; } }
 const redirectOf = env => `${oauthOrigin(env)}/auth/callback`;
 

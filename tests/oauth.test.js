@@ -91,3 +91,10 @@ test('화면 파일: 로그인·티처 첫 화면에 인라인 스크립트가 �
   for (const f of ['../public/oauth/index.html', '../teacher-site/public/index.html']) assert.ok(!/<script(?![^>]*\bsrc=)[^>]*>/.test(fs.readFileSync(new URL(f, import.meta.url), 'utf8')), f);
   assert.ok(fs.readFileSync(new URL('../teacher-site/public/_headers', import.meta.url), 'utf8').includes("script-src 'self'"));
 });
+
+test('Pro의 /api/me: 교사 연동이 켜져 있고 티처 사이트가 설정된 때만 초대 링크 주소를 준다', async () => {
+  const on = envOf({ TEACHER_ENABLED: '1', OAUTH_TEACHER_URL: SITE, OAUTH_TEACHER_SECRET: SECRET }); const ck = await signup(on, 'a@church.kr');
+  assert.equal((await call(on, 'GET', '/api/me', { cookie: ck })).json.teacherUrl, SITE);
+  const noSite = envOf({ TEACHER_ENABLED: '1' }); const c2 = await signup(noSite, 'b@church.kr'); assert.equal((await call(noSite, 'GET', '/api/me', { cookie: c2 })).json.teacherUrl, '');
+  const off = envOf({ OAUTH_TEACHER_URL: SITE, OAUTH_TEACHER_SECRET: SECRET }); const c3 = await signup(off, 'c@church.kr'); assert.equal((await call(off, 'GET', '/api/me', { cookie: c3 })).json.teacherUrl, '');
+});

@@ -117,7 +117,7 @@ export function makeTeacher({ $, $$, esc, page, toast, ask, modal, md, today, re
   function showCode(code) {
     const d = modal(`<div class="dlg"><h3>교사 초대 코드</h3><p style="font-size:1.5rem;font-weight:700;letter-spacing:2px;user-select:all">${esc(code)}</p><p class="small">7일 안에 한 번만 쓸 수 있고, 이 창을 닫으면 다시 볼 수 없어요. 교사가 코드를 넣으면 ‘승인’을 눌러 주세요.</p><p class="small">교사는 <b>${esc(location.origin)}/teacher/</b> 에서 코드를 넣어요. ‘링크 복사’를 보내면 코드가 채워진 화면이 열려요.</p><div class="dlg-foot"><button type="button" data-link>링크 복사</button><button type="button" data-copy>코드 복사</button><button type="button" class="pri" data-x>닫기</button></div></div>`);
     $('[data-x]', d).onclick = () => d.close(); const copy = text => navigator.clipboard.writeText(text).then(() => toast('복사했어요'), () => toast('코드를 길게 눌러 복사해 주세요', true));
-    $('[data-copy]', d).onclick = () => copy(code); $('[data-link]', d).onclick = () => copy(`${location.origin}/teacher/#code=${code}`);
+    $('[data-copy]', d).onclick = () => copy(code); $('[data-link]', d).onclick = () => copy(`${A.teacherUrl || location.origin + '/teacher'}/#code=${code}`);
   }
   return { vTeacher, start };
 }
