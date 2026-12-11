@@ -8,7 +8,7 @@ import { call, envOf, signup } from './_community_util.js';
 
 const SITE = 'https://teacher.test'; const SECRET = 's'.repeat(40);
 function siteDb() {
-  const db = new DatabaseSync(':memory:'); db.exec('PRAGMA foreign_keys=ON'); for (const m of ['0001_init', '0002_session_token']) db.exec(fs.readFileSync(new URL(`../teacher-site/migrations/${m}.sql`, import.meta.url), 'utf8'));
+  const db = new DatabaseSync(':memory:'); db.exec('PRAGMA foreign_keys=ON'); for (const m of ['0001_init', '0002_session_token', '0003_lesson_plans']) db.exec(fs.readFileSync(new URL(`../teacher-site/migrations/${m}.sql`, import.meta.url), 'utf8'));
   return { raw: db, prepare: sql => { const st = db.prepare(sql); return { bind: (...a) => ({ first: async () => st.get(...a) || null, all: async () => ({ results: st.all(...a) }), run: async () => ({ meta: st.run(...a) }) }) }; } };
 }
 const cookies = res => (res.headers.get('Set-Cookie') || '').split(/,(?=\s*[A-Za-z_-]+=)/).map(x => x.split(';')[0].trim());
@@ -71,4 +71,28 @@ test('Pro 쪽이 꺼져 있으면(OAUTH 없음) 토큰은 아무것도 열지 �
 test('티처 사이트가 쓰는 허용 목록 파일은 Pro와 같은 내용이다', () => {
   const r = f => fs.readFileSync(new URL(f, import.meta.url), 'utf8').replace(/\r\n/g, '\n');
   assert.equal(r('../teacher-site/public/teachershare.js'), r('../public/js/teachershare.js'));
+});
+
+test('개인 공과 준비실: 본인 것만 만들고 고치고 지운다, 남의 것·로그인 전·다른 사이트 요청은 거부', async () => {
+  const w = await world(); const a = await w.login(w.teacher); const b = await w.login(w.other);
+  assert.equal((await w.S('GET', '/api/plans')).status, 401);
+  const made = await w.S('POST', '/api/plans', a, { title: ' 다윗과  골리앗 ', scripture: '삼상 17장', age: '초등', minutes: 30, goal: '용기', body: 'x'.repeat(5000), evil: '<script>' }, SITE); assert.equal(made.status, 201);
+  const id = (await made.json()).id; const got = await (await w.S('GET', `/api/plans/${id}`, a)).json();
+  assert.equal(got.plan.title, '다윗과 골리앗'); assert.equal(got.plan.age, '초등'); assert.equal(got.plan.minutes, 30); assert.equal(got.plan.body.length, 1200); assert.equal(got.plan.evil, undefined);
+  assert.equal((await w.S('PUT', `/api/plans/${id}`, a, { title: '다윗', age: '없는부서', minutes: 999 }, SITE)).status, 200);
+  const re = (await (await w.S('GET', `/api/plans/${id}`, a)).json()).plan; assert.equal(re.age, ''); assert.equal(re.minutes, 0);
+  const list = await (await w.S('GET', '/api/plans', a)).json(); assert.equal(list.items.length, 1); assert.equal(list.items[0].title, '다윗');
+  assert.equal((await w.S('GET', `/api/plans/${id}`, b)).status, 404); assert.equal((await w.S('PUT', `/api/plans/${id}`, b, { title: '탈취' }, SITE)).status, 404); assert.equal((await w.S('DELETE', `/api/plans/${id}`, b, undefined, SITE)).status, 404);
+  assert.equal((await (await w.S('GET', '/api/plans', b)).json()).items.length, 0);
+  assert.equal((await w.S('POST', '/api/plans', a, { title: '나쁜 요청' }, 'https://evil.test')).status, 403);
+  assert.equal((await w.S('POST', '/api/plans', a, { title: '' }, SITE)).status, 400);
+  assert.equal((await w.S('DELETE', `/api/plans/${id}`, a, undefined, SITE)).status, 200); assert.equal((await w.S('GET', `/api/plans/${id}`, a)).status, 404);
+});
+
+test('개인 공과 준비실: 200개 한도, 계정이 지워지면 노트도 지워진다', async () => {
+  const w = await world(); const a = await w.login(w.teacher);
+  const sub = w.tenv.DB.raw.prepare('SELECT sub FROM accounts').get().sub;
+  const ins = w.tenv.DB.raw.prepare("INSERT INTO lesson_plans(sub, title, body, created_at, updated_at) VALUES(?, 't', '{}', 1, 1)"); for (let i = 0; i < 200; i++) ins.run(sub);
+  const over = await w.S('POST', '/api/plans', a, { title: '201번째' }, SITE); assert.equal(over.status, 409);
+  w.tenv.DB.raw.prepare('DELETE FROM accounts WHERE sub=?').run(sub); assert.equal(w.tenv.DB.raw.prepare('SELECT COUNT(*) AS c FROM lesson_plans').get().c, 0);
 });

@@ -1,5 +1,6 @@
 // PHŌNĒ Teacher 서버. Pro와 따로 배포되는 독립 사이트이며, 로그인은 Pro(ID 제공자)의 OIDC 호환 흐름(Authorization Code + PKCE)을 쓰고
 // 이 사이트는 자기 세션(자기 쿠키·자기 D1)을 따로 발급한다. Pro의 토큰이나 쿠키를 공유하지 않는다.
+import { handlePlans } from './plans.js';
 const SESSION_MS = 14 * 864e5;
 const LOGIN_MS = 10 * 60e3;
 const enc = new TextEncoder();
@@ -58,6 +59,16 @@ export async function handle(request, env, now = Date.now()) {
       const a = await currentAccount(db, request, secure, now); return json({ ok: true, configured: true, user: a ? { email: a.email, name: a.name } : null });
     }
 
+    if (path === '/api/plans' || path.startsWith('/api/plans/')) { // 개인 공과 준비실(교회 연결과 무관, 로그인한 본인 것만)
+      const account = await currentAccount(db, request, secure, now); if (!account) return json({ ok: false, error: '로그인이 필요해요.' }, 401);
+      if (method !== 'GET') {
+        const origin = request.headers.get('Origin'); if (origin && origin !== url.origin) return json({ ok: false, error: '허용되지 않은 요청입니다.' }, 403);
+        const sfs = request.headers.get('Sec-Fetch-Site'); if (sfs && sfs !== 'same-origin' && sfs !== 'none') return json({ ok: false, error: '허용되지 않은 요청입니다.' }, 403);
+        if (method !== 'DELETE' && !(request.headers.get('Content-Type') || '').includes('application/json')) return json({ ok: false, error: 'JSON 요청만 받을 수 있습니다.' }, 415);
+      }
+      const readJson = async req => { const t = await req.text(); if (t.length > 20_000) throw Object.assign(new Error('big'), { status: 413 }); try { return JSON.parse(t); } catch { return {}; } };
+      const res = await handlePlans({ db, account, request, path, method, now, json, readJson }); if (res) return res; return json({ ok: false, error: '찾을 수 없습니다.' }, 404);
+    }
     if (path.startsWith('/api/teacher/')) { // 교사 연동 요청은 Pro로 그대로 전달한다(Pro가 연결·역할·반을 서버에서 확인). 브라우저는 Pro 토큰을 보지 못한다.
       const a = await currentAccount(db, request, secure, now); if (!a || !a.pro_token) return json({ ok: false, error: '로그인이 필요해요.' }, 401);
       if (method !== 'GET') {
@@ -80,6 +91,7 @@ export async function handle(request, env, now = Date.now()) {
     }
     return json({ ok: false, error: '찾을 수 없습니다.' }, 404);
   } catch (e) {
+    if (e && e.status === 413) return json({ ok: false, error: '내용이 너무 길어요.' }, 413);
     return json({ ok: false, error: '서버에서 처리하지 못했어요.' }, 500);
   }
 }

@@ -51,3 +51,4 @@ nav button.on { background:var(--soft); color:var(--pri); font-weight:700; }
 nav svg { width:22px; height:22px; fill:none; stroke:currentColor; stroke-width:1.8; stroke-linecap:round; stroke-linejoin:round; }
 a.pri { display:flex; align-items:center; justify-content:center; min-height:48px; padding:6px 16px; margin:12px 0; border-radius:99px; background:var(--pri); color:#fff; font-weight:700; text-decoration:none; }
 a.pri:focus-visible { outline:3px solid var(--dk); outline-offset:3px; }
+button.plan { display:flex; flex-direction:column; align-items:flex-start; gap:2px; width:100%; margin:8px 0; text-align:left; min-height:56px; }

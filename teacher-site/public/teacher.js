@@ -1,5 +1,6 @@
 // Phone-Teacher(교사용) 화면. 서버는 /api/teacher, 모든 글자는 esc()를 거친다.
 // 반 자료와 보내지 못한 기록은 이 기기에 계정별로 보관하고, 로그아웃하거나 연결이 끊기면 지운다.
+import { makePrep } from './prep.js';
 import { kstDay, dayLabel, weekService, attendanceOf, students, queue, flush } from './logic.js';
 
 const root = document.getElementById('app');
@@ -110,7 +111,7 @@ function joinView() {
     ${waiting.map(c => `<div class="card"><b>${esc(c.dept)} ${esc(c.className)}</b><p class="mute small">${esc(c.owner)} 님의 승인을 기다리고 있어요.</p><div class="row"><button data-act="reload">다시 확인</button><button class="link" data-act="leave" data-id="${c.id}">신청 취소</button></div></div>`).join('')}
     <form data-form="accept" class="card">${field('code', '교역자에게 받은 초대 코드', 'text', `required autocomplete="off" autocapitalize="characters" placeholder="XXXX-XXXX-XXXX" value="${esc(invite)}"`)}
     <label class="check"><input type="checkbox" name="agree" required> 학생 정보는 맡은 반을 돌보는 데에만 쓰고, 다른 곳에 옮기거나 알리지 않겠습니다.</label><button class="pri">연결 신청</button></form>
-    <div class="row">${D.cur ? '<button data-act="back">우리 반으로</button>' : ''}<button class="link" data-act="logout">로그아웃(${esc(D.user.email)})</button></div>`);
+    <div class="row">${D.cur ? '<button data-act="back">우리 반으로</button>' : ''}<button data-act="prep">내 공과 준비실</button><button class="link" data-act="logout">로그아웃(${esc(D.user.email)})</button></div>`);
 }
 
 const TABS = [['week', '이번 주'], ['les', '공과'], ['att', '출석'], ['cls', '우리 반'], ['share', '나눔']];
@@ -180,19 +181,20 @@ function mainView() {
   const body = p ? ({ week: weekView, les: lessonView, att: attView, cls: clsView, share: shareView })[UI.tab](p, b, today) : '<section class="card"><p><b>아직 반 자료가 오지 않았어요.</b></p><p class="mute small">교역자가 Pro를 열면 학생과 공과가 보여요.</p><button data-act="reload">다시 확인</button></section>';
   return `<header><div class="line">${brand}${many.length > 1 ? `<select data-class aria-label="반 바꾸기">${many.map(x => `<option value="${x.id}"${x.id === c.id ? ' selected' : ''}>${esc(x.dept)} ${esc(x.className)}</option>`).join('')}</select>` : `<span class="mute small">${esc(c.dept)} ${esc(c.className)}</span>`}</div>
       <h1>${{ week: '이번 주 우리 반', les: '공과', att: '출석', cls: '우리 반', share: '나눔' }[UI.tab]}</h1>${UI.offline ? '<div class="msg">오프라인이에요. 저장해 둔 자료를 보여 드려요.</div>' : ''}</header>
-    <main>${msg()}${body}<div class="row foot"><button class="link" data-act="reload">새로 받기</button><button class="link" data-act="join">반 추가</button><button class="link" data-act="leave" data-id="${c.id}">이 반 나가기</button><button class="link" data-act="logout">로그아웃</button></div></main>
+    <main>${msg()}${body}<div class="row foot"><button class="link" data-act="reload">새로 받기</button><button class="link" data-act="prep">내 공과 준비실</button><button class="link" data-act="join">반 추가</button><button class="link" data-act="leave" data-id="${c.id}">이 반 나가기</button><button class="link" data-act="logout">로그아웃</button></div></main>
     <nav aria-label="화면 이동">${TABS.map(([k, l]) => `<button data-act="tab" data-tab="${k}"${UI.tab === k ? ' class="on" aria-current="page"' : ''}><svg aria-hidden="true" viewBox="0 0 24 24">${ICON[k]}</svg>${l}</button>`).join('')}</nav>`;
 }
 function paint() {
   const y = window.scrollY;
-  root.innerHTML = V.screen === 'login' ? loginView() : V.screen === 'join' ? joinView() : V.screen === 'main' ? mainView()
-    : V.screen === 'off' ? plain('<h1>아직 준비 중이에요</h1><p>교사 연동은 준비가 끝나면 열려요.</p>')
+  root.innerHTML = V.screen === 'login' ? loginView() : V.screen === 'join' ? joinView() : V.screen === 'main' ? mainView() : V.screen === 'prep' ? PREP.view()
+    : V.screen === 'off' ? plain('<h1>교사 연동은 준비 중이에요</h1><p>교역자와 반을 연결하는 기능은 준비가 끝나면 열려요. 그동안 개인 공과 준비실은 쓸 수 있어요.</p><button class="pri" data-act="prep">내 공과 준비실</button><div class="row"><button class="link" data-act="logout">로그아웃</button></div>')
       : V.screen === 'error' ? plain(`<h1>열지 못했어요</h1><p>${esc(V.error)}</p><button data-act="reload">다시 시도</button>`) : plain('<p class="mute">불러오는 중…</p>');
   window.scrollTo(0, y);
 }
 
 // ----- 동작 -----
 const clearDevice = () => { try { Object.keys(localStorage).filter(k => k.startsWith(PREFIX)).forEach(k => localStorage.removeItem(k)); } catch { /* */ } };
+const PREP = makePrep({ req, esc, say, paint: () => paint(), plain, setScreen: s => { V = { screen: s }; }, back: () => { V = D && D.cur ? { screen: 'main' } : D && D.classes ? { screen: 'join' } : { screen: 'off' }; paint(); } });
 const ACT = {
   reload: () => { UI.msg = ''; load(); },
   tab: d => { UI.tab = d.tab; UI.msg = ''; paint(); window.scrollTo(0, 0); },
@@ -224,6 +226,7 @@ const FORM = {
   note: async () => { if (!UI.who) return say('어느 아이인지 먼저 골라 주세요.', true); const t = UI.text.note.trim(); if (!t) return say('내용을 적어 주세요.', true); const r = { kind: 'note', key: crypto.randomUUID(), data: { person_id: UI.who, type: UI.type, text: t } }; UI.text.note = ''; await submit([r], '보냈어요.'); },
   report: async () => { const t = UI.text.report.trim(); if (!t) return say('보고 내용을 적어 주세요.', true); const r = { kind: 'report', key: crypto.randomUUID(), data: { date: kstDay(), text: t } }; UI.text.report = ''; await submit([r], '보고를 올렸어요.'); },
 };
+Object.assign(ACT, PREP.act); Object.assign(FORM, PREP.form); // 개인 공과 준비실
 root.addEventListener('click', e => { const b = e.target.closest('[data-act]'); if (b) ACT[b.dataset.act](b.dataset); });
 root.addEventListener('submit', async e => {
   e.preventDefault(); const f = e.target; if (UI.busy) return; UI.busy = true; const button = f.querySelector('button:not([type=button])'); if (button) button.disabled = true;
