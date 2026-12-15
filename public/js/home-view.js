@@ -81,7 +81,8 @@ export function makeHome(ctx) {
 
     // 처음 설정·백업 안내
     const prog = store.guideProgress(); const pending = GUIDE_STEPS.filter(s => !prog[s.key]);
-    const guide = pending.length ? `<details class="guide noprint"><summary>처음 시작하기 ${GUIDE_STEPS.length - pending.length}/${GUIDE_STEPS.length}</summary>${pending.slice(0, 3).map(s => `<div class="gstep"><div class="sp"><b>${esc(s.title)}</b><br><span class="mute small">${esc(s.hint)}</span></div><button class="sm" data-go="${s.go}">${esc(s.btn)}</button></div>`).join('')}<button class="sm ghost" data-act="help">도움말 열기</button></details>` : '';
+    const fresh = pending.length === GUIDE_STEPS.length && !S0.demo && !S0.people.length; // 아직 아무것도 하지 않은 새 사용자: 맨 위에 펼쳐 다음 행동을 바로 보여 준다
+    const guide = pending.length ? `<details class="guide noprint${fresh ? ' fresh' : ''}"${fresh ? ' open' : ''}><summary>처음 시작하기 ${GUIDE_STEPS.length - pending.length}/${GUIDE_STEPS.length}</summary>${pending.slice(0, 3).map(s => `<div class="gstep"><div class="sp"><b>${esc(s.title)}</b><br><span class="mute small">${esc(s.hint)}</span></div><button class="sm" data-go="${s.go}">${esc(s.btn)}</button></div>`).join('')}<button class="sm ghost" data-act="help">도움말 열기</button></details>` : '';
     const sinceExport = store.daysSinceExport();
     const backupNote = !S0.demo && (S0.people.length + S0.events.length + S0.transactions.length > 0) && (sinceExport === null || sinceExport >= 30) ? `<div class="callout warn noprint homenote"><span class="ci">${IC.alert}</span><div class="sp">${sinceExport === null ? '아직 백업 파일을 받은 적이 없어요.' : `마지막 백업 파일이 ${sinceExport}일 전이에요.`} 설정의 ‘내보내기’로 파일을 받아 두세요.</div><button class="sm" data-go="#settings">설정 열기</button></div>` : '';
 
@@ -93,7 +94,7 @@ export function makeHome(ctx) {
     const mast = `<h1 class="title"><span class="vh">홈 · </span>${month}월 ${Number(t.slice(8))}일 ${dow(t)}요일</h1><p class="sub"><span class="season"><i class="sdot" aria-hidden="true"></i>${esc(churchLabel(t))}</span><span>${esc(scope)}</span>${overN ? `<b class="late">기한 지난 업무 ${overN}건</b>` : ''}${seasonLink}</p>`;
     const actions = `<button class="pri" data-go="#checkin">출석 체크</button><details class="more addmenu"><summary>새로 만들기</summary><div class="menu"><button data-act="newEvent">행사</button><button data-act="newService">예배</button><button data-act="newSchedule">일정</button><button data-act="newTx">지출 등록</button><button data-act="notice" data-kind="week">이번 주 안내 문구</button></div></details>`;
 
-    page('', '홈', '', `${backupNote}
+    page('', '홈', '', `${backupNote}${fresh ? guide : ''}
     <div class="dash"><div class="dcol">
       <section class="lst d-worship">${head('오늘의 예배와 출석', todays.length || '', '<a data-go="#services">예배 보기</a>')}${serviceRows(todays, services)}</section>
       <section class="lst d-today">${head('오늘 일정과 급한 일', sched.length + urg.length || '', '<a data-go="#plan">일정 보기</a>')}${list('today', [...urg, ...sched], '오늘 잡힌 일정이나 급한 업무가 없어요.')}</section>
@@ -104,7 +105,7 @@ export function makeHome(ctx) {
       <section class="lst d-check">${head('확인이 필요한 사역', check.length || '')}${list('check', checkRows, '확인할 사역이 없어요.')}</section>
       <section class="lst d-prep">${head('행사 준비 업무', H.tasks.length || '', '<a data-go="#events">행사 보기</a>')}${list('prep', prepRows, S0.events.length ? '남은 준비 업무가 없어요.' : '행사를 만들 때 ‘예시로 시작’을 고르면 준비 업무와 마감일이 생겨요.')}</section>
     </div></div>
-    ${calHtml}${budgetHtml}${guide}`, actions);
+    ${calHtml}${budgetHtml}${fresh ? '' : guide}`, actions);
     $('#main .pagehead').classList.add('home-head'); $('#main .pagehead > div:first-child').innerHTML = mast;
   }
 

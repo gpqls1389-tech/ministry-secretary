@@ -27,3 +27,20 @@ test('화면 코드 점검: 검색칸, 전원 출석 범위, 숨김 규칙', () 
   assert.ok(/allPresent: d => \{[^}]*visiblePeople\(/.test(app), '전원 출석은 보이는 사람에게만 적용한다');
   assert.ok(/\[hidden\]\s*\{\s*display:\s*none\s*!important/.test(css), 'hidden 속성이 다른 display 규칙에 밀리지 않는다');
 });
+
+import { syncAttendanceFilter } from '../public/js/attsearch.js';
+
+test('예배 전환 시 반과 검색어 초기화, 같은 예배에서는 선택 유지', () => {
+  const filter = { id: 1, cls: '달님반', q: '이' };
+  syncAttendanceFilter(filter, 1, ['달님반']);
+  assert.equal(visiblePeople(people, filter).length, 1);
+  syncAttendanceFilter(filter, 2, ['청년부']);
+  assert.deepEqual(filter, { id: 2, cls: '', q: '' });
+  filter.cls = '폐지된 반';
+  syncAttendanceFilter(filter, 2, ['청년부']);
+  assert.equal(filter.cls, '');
+});
+
+test('검색 결과가 없을 때 일괄 출석 대신 복구 방법 안내', () => {
+  assert.match(scopeText(people, { q: '없는이름' }), /이름을 지우거나/);
+});

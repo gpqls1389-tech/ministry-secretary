@@ -30,7 +30,7 @@ export function makeFileAdapter(ld, initial, { savedStr = initial, onStatus = ()
     },
     flush,
     // 창을 닫거나 숨기기 직전: 기다리지 않고 동기로 저장한다
-    flushSync() { if (!dirty || closed) return true; timers.clear(timer); timer = null; try { const r = ld.writeSync ? ld.writeSync(cache) : null; if (r && r.ok) { saved = cache; dirty = false; first = 0; status('saved'); return true; } } catch (e) { /* 아래에서 실패로 둔다 */ } status('failed', '파일에 저장하지 못했어요.'); return false; },
+    flushSync() { if (!dirty || closed) return true; timers.clear(timer); timer = null; try { const r = ld.writeSync ? ld.writeSync(cache) : null; if (r && r.ok) { saved = cache; dirty = false; first = 0; status('saved'); return true; } } catch (e) { /* 아래에서 실패로 둔다 */ } status('failed', '파일에 저장하지 못했어요. 자동으로 다시 시도합니다.'); schedule(5000); return false; },
     close() { closed = true; timers.clear(timer); },
     get dirty() { return dirty; },
     current: () => cache,
