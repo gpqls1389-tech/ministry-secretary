@@ -3,7 +3,7 @@
 import { evCls } from './theme.js';
 import * as OV from './overview.js';
 import { addDays } from './dashboard.js';
-import { churchLabel, churchInfo } from './templates.js';
+import { churchLabel, churchInfo, GUIDE_STEPS } from './templates.js';
 import { toCsv } from './csv.js';
 import { searchAll, SEARCH_MAX } from './search.js';
 
@@ -66,7 +66,9 @@ export function makeOverview(ctx) {
       ${cell('확인할 사항', r.check ? `<span class="tag warn">${r.check}건</span><small>${esc(r.checkNote)}</small>` : '<span class="mute">없음</span>')}
       <td class="mgo"><button type="button" class="sm" data-act="ovDept" data-id="${r.dept.id}">${esc(r.dept.name)} 홈 열기</button></td></tr>`; }).join('');
     const todays = store.services().filter(x => x.date === t).sort((a, b) => String(a.time).localeCompare(String(b.time)));
-    page('', '전체 사역 현황', `${md(t)} · ${churchLabel(t)}`, `${tabs('home')}<div class="ovhome">${strip}
+    const S0 = store.get(); const prog = store.guideProgress(); const nextStep = GUIDE_STEPS.find(s => !prog[s.key]);
+    const fresh = nextStep && !S0.demo && !S0.people.length && !GUIDE_STEPS.some(s => prog[s.key]) ? `<details class="guide fresh noprint" open><summary>처음 시작하기 0/${GUIDE_STEPS.length}</summary><div class="gstep"><div class="sp"><b>${esc(nextStep.title)}</b><br><span class="mute small">${esc(nextStep.hint)}</span></div><button class="pri" data-go="${nextStep.go}">${esc(nextStep.btn)}</button></div></details>` : ''; // 새 사용자에게 0으로 가득한 표 대신 다음 행동을 먼저 보여 준다
+    page('', '전체 사역 현황', `${md(t)} · ${churchLabel(t)}`, `${tabs('home')}${fresh}<div class="ovhome">${strip}
       <section class="lst ovdepts"><header class="lh"><h2>부서별 현황</h2><span class="seg noprint" role="group" aria-label="집계 주">${[['this', '이번 주'], ['last', '지난주']].map(([k, l]) => `<button type="button" class="sm ${W.kind === k ? 'on' : ''}" data-act="dashWeek" data-k="${k}" aria-pressed="${W.kind === k}">${l}</button>`).join('')}</span><a data-act="ovGo" data-to="people">출석 통계</a></header>
         <p class="basis">집계: <b>${W.label}</b> ${esc(range)} 정기예배${W.auto && W.kind === 'last' ? ' (이번 주 기록이 아직 없어 지난주를 보여요)' : ''}${s.pending ? ` · 기록이 덜 된 부서 ${s.pending}곳` : ''}</p>
         <div class="tablewrap"><table class="t depttable"><thead><tr><th>부서</th><th class="num">재적</th><th class="num">출석</th><th class="num">출석률</th><th>기록 완료</th><th class="num">전주 대비</th><th>다음 예배</th><th class="num">행사·업무</th><th>확인할 사항</th><th class="mgo"></th></tr></thead><tbody>${body}</tbody></table></div>

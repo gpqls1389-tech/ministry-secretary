@@ -1248,3 +1248,5 @@ dialog:has(.dlg.bulk) { width:min(900px,96vw); } .bulk .bksteps { display:flex; 
   .attbar #att-q { flex:1 1 150px; min-width:0; }
 }
 .att-group:has(.att-row):not(:has(.att-row:not([hidden]))) { display:none; }
+
+.guide.fresh { border-left:4px solid var(--primary); margin:0 0 16px; } .guide.fresh summary { font-size:16px; }

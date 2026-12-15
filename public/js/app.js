@@ -918,6 +918,7 @@ function vScheduleList(tabs) {
 // ----- 인원·출석 -----
 const peopleTabs = () => `<div class="tabs"><a data-pptab="att" class="${UI.peopleTab === 'att' ? 'on' : ''}">출석 현황</a><a data-pptab="roster" class="${UI.peopleTab === 'roster' ? 'on' : ''}">명단</a><a data-pptab="visit" class="${UI.peopleTab === 'visit' ? 'on' : ''}">심방·돌봄</a></div>`;
 function vPeople() {
+  { const g = store.get(); if (!UI.ppTouched && !g.demo && !g.people.length) UI.peopleTab = 'roster'; } // 아직 명단이 비어 있으면(처음 쓰는 사람) 0으로 가득한 통계 대신 명단(등록)부터 보여 준다. 탭을 직접 누르면 그 선택을 따른다
   const tabs = peopleTabs();
   if (UI.peopleTab === 'att' && !did()) return overview().attendance();
   if (UI.peopleTab === 'att') {
@@ -1924,7 +1925,7 @@ document.addEventListener('click', e => {
   if ((el = t.closest('[data-go]'))) { location.hash = el.dataset.go; render(); return; }
   if ((el = t.closest('[data-dept]'))) { UI.dept = el.dataset.dept; try { localStorage.setItem('ms:dept', UI.dept); } catch { /* 무시 */ } render(); return; }
   if ((el = t.closest('[data-ptab]'))) { UI.planTab = el.dataset.ptab; render(); return; }
-  if ((el = t.closest('[data-pptab]'))) { UI.peopleTab = el.dataset.pptab; render(); return; }
+  if ((el = t.closest('[data-pptab]'))) { UI.peopleTab = el.dataset.pptab; UI.ppTouched = true; render(); return; }
   if ((el = t.closest('[data-month]'))) { UI.month = el.dataset.month; render(); return; }
   if ((el = t.closest('[data-evview]'))) { UI.evView = el.dataset.evview === 'tl' ? 'tl' : 'list'; render(); return; }
   if ((el = t.closest('[data-evtl]'))) { UI.evTl = UI.evTl === Number(el.dataset.evtl) ? 0 : Number(el.dataset.evtl); render(); return; }
