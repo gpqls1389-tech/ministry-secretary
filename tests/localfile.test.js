@@ -70,3 +70,20 @@ test('연결: 시작 화면 버튼·파일 시작·계정 옮기기·저장 방�
   assert.ok(!/path|filePath|dir/i.test(pre.slice(pre.indexOf('localdata: {'))), '화면이 경로를 넘길 수 없다(preload)'); assert.ok(pkg.build.files.includes('localdata.js'), '설치 파일에 localdata.js 포함');
   assert.ok(/const SITE = 'https:\/\/ministry-secretary\.pages\.dev\/';/.test(main) && /const BASE = \(DEV && process\.env\.MB_SITE\) \|\| SITE;/.test(main), '주소 환경 변수는 개발 중에만(설치본은 항상 SITE)');
 });
+
+test('창을 숨길 때 동기 저장 실패 후 새 입력 없이 최신 내용을 다시 저장한다', async () => {
+  let next, delay, saved;
+  const timers = { set(f, ms) { next = f; delay = ms; }, clear() { next = null; } };
+  const ad = makeFileAdapter({
+    writeSync: () => ({ ok: false }),
+    write: async v => { saved = v; return { ok: true }; }
+  }, 'A', { timers });
+  ad.setItem(KEY, 'B');
+  assert.equal(ad.flushSync(), false);
+  assert.equal(ad.dirty, true);
+  assert.equal(delay, 5000);
+  await next();
+  assert.equal(saved, 'B');
+  assert.equal(ad.dirty, false);
+  ad.close();
+});

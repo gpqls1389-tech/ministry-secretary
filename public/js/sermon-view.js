@@ -29,7 +29,7 @@ export function makeSermonUI(ctx) {
   const snapshot = () => ({ title: SM.sm.title, blocks: SM.sm.blocks, core: SM.sm.core, scripture: SM.sm.scripture });
   function flush() { if (SM.timer) { clearTimeout(SM.timer); SM.timer = null; save(); } }
   function queue() { const el = $('#ssave'); if (el) el.textContent = '저장 중…'; clearTimeout(SM.timer); SM.timer = setTimeout(() => { SM.timer = null; save(); }, 500); }
-  const now = () => { flush(); save(); };
+  const now = () => { clearTimeout(SM.timer); SM.timer = null; save(); };
 
   // ----- 목록·아카이브 -----
   function list() {

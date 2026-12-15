@@ -54,7 +54,7 @@ test('저장소: 만들기·고치기·복제·삭제·검사, 예배 연결은 
 
 test('화면 연결: 예배 상세 버튼, 10단계 작업대, 자동 저장·떠날 때 저장, 점검, 강단·연습·출력, 인쇄 스타일', () => {
   const app = text('js/app.js'); const view = text('js/sermon-view.js'); const css = text('style.css');
-  for (const k of ["import { makeSermonUI } from './sermon-view.js'", 'sermon: vSermon', 'data-act="sermonForService"', 'flushSermon()', "addEventListener('pagehide', flushSermon)", 'SERMON.leave()']) assert.ok(app.includes(k), k);
+  for (const k of ["import { makeSermonUI } from './sermon-view.js'", 'sermon: vSermon', 'data-act="sermonForService"', 'flushSermon()', "addEventListener('pagehide', flushSermon, true)", 'SERMON.leave()']) assert.ok(app.includes(k), k);
   for (const k of ['data-sm="step"', 'data-sm="mode"', 'autoChecks', 'data-ck=', 'keepRevision', 'wakeLock', 'requestFullscreen', 'docBlocks', 'downloadHwpx', 'sermonNew:', 'serviceMismatch']) assert.ok(view.includes(k), k);
   assert.ok(/'sermon', '설교'|sermon: '설교'/.test(text('js/nav.js'))); for (const k of ['.sw.ref-open', '.sw-steps', '.chk .ok', '.pulpit.dark', 'body.printing-doc', '@page sermon']) assert.ok(css.includes(k), k);
 });

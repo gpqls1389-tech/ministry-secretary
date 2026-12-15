@@ -27,7 +27,7 @@ function fontSection() {
     <details id="font-all" class="small"><summary><b>모든 글꼴 미리보기 (${FC.FONTS.length}개)</b> — 열면 글꼴을 불러와요</summary><div style="margin-top:8px">${FC.FONTS.map(f => `<div class="row fontrow"><span class="fname">${esc(f.name)}<br><span class="mute small">${f.group} · ${f.license ? 'SIL OFL 1.1' : '시스템 글꼴'}</span></span><span class="sp fsample" style="font-family:${esc(f.stack)}">주일학교 예배 안내 가나다라 ABC 123</span><button class="sm" data-act="fontUse" data-id="${f.id}" data-for="body">본문</button><button class="sm" data-act="fontUse" data-id="${f.id}" data-for="head">제목</button></div>`).join('')}</div></details>
     <details class="small" style="margin-top:8px"><summary>내장 글꼴 라이선스 전문 (${emb.length}종)</summary><p>${emb.map(f => f.id === 'pretendard' ? '<a href="fonts/pretendard/LICENSE.txt" target="_blank" rel="noopener">프리텐다드</a>' : `<a href="fonts/kr/${f.id}/LICENSE.txt" target="_blank" rel="noopener">${esc(f.name)}</a>`).join(' · ')}<br>글꼴 파일은 Fontsource(npm) 배포본(원본: Google Fonts)을 수정 없이 한글·영문 조각만 골라 사용합니다. 글꼴 파일을 따로 판매하거나 이름을 바꿔 배포하면 안 되고, 라이선스 전문과 함께 배포해야 합니다.</p></details></div>`;
 }
-import { visiblePeople, inClass, scopeText } from './attsearch.js';
+import { visiblePeople, inClass, scopeText, syncAttendanceFilter } from './attsearch.js';
 const lsGet = k => { try { return localStorage.getItem(k); } catch { return null; } };
 const lsSet = (k, v) => { try { localStorage.setItem(k, v); } catch { /* 저장소 사용 불가 */ } };
 
@@ -553,15 +553,15 @@ function attGroups(list) {
   return [...m].map(([cls, ps]) => { const all = ps.slice().sort((a, b) => rank(a) - rank(b)); return { cls, staff: all.filter(p => p.kind === 'teacher'), all }; })
     .sort((a, b) => (!a.cls) - (!b.cls)); // 반이 없는 묶음은 맨 뒤
 }
-function attBoard(s, id, shown, att, visIds, vis, fit) {
+function attBoard(s, id, shown, att, visIds, fit) {
   const groups = attGroups(shown); const tag = p => (p.kind === 'teacher' ? '<span class="mute small"> 교사</span>' : p.kind === 'volunteer' ? '<span class="mute small"> 봉사자</span>' : '');
   const nm = p => (p.display === p.name ? p.name : `${p.name} (${p.birth_year ? p.birth_year + '년생' : '#' + p.id})`); // 반으로 묶었으니 반 이름은 빼고, 동명이인만 구분
   const row = p => `<label class="att-row ${att.get(p.id) ? 'on' : ''}" data-pid="${p.id}"${visIds.has(p.id) ? '' : ' hidden'}><span class="who"><span class="avatar dk-${dk(s.dept_id)}">${esc(p.name.slice(0, 1))}</span><span style="min-width:0"><b>${esc(nm(p))}${tag(p)}</b></span></span><span class="chk"><input type="checkbox" data-att="${id}/${p.id}" ${att.get(p.id) ? 'checked' : ''} aria-label="${esc(p.name)} 출석"><i><span class="y">✓ 출석</span><span class="n">출석</span></i></span></label>`;
-  const head = g => { const names = g.staff.map(p => p.name).join('·'); const kids = g.all.filter(p => p.kind !== 'teacher').length;
-    return `<header><span class="gt"><b>${names ? esc(names) + ' 선생님' : esc(g.cls || '반 미정')}</b><span class="mute small">${names ? esc(g.cls || '반 미정') + ' · ' : ''}아이 ${kids}명</span></span><span class="gc tag" data-gc></span></header>`; };
+  const head = g => { const names = g.staff.map(p => p.name).join('·'); const kids = g.all.filter(p => p.kind !== 'teacher' && p.kind !== 'volunteer').length;
+    return `<header><span class="gt"><b>${names ? esc(names) + ' 선생님' : esc(g.cls || '반 미정')}</b><span class="mute small">${names ? esc(g.cls || '반 미정') + ' · ' : ''}학생·부원 ${kids}명</span></span><span class="gc tag" data-gc></span></header>`; };
   const body = groups.map(g => `<section class="att-group">${head(g)}${g.all.map(row).join('')}</section>`).join('')
     || emptyState('명단이 없어요', '인원·출석에서 이 부서의 인원을 먼저 등록하세요.', '<button class="sm pri" data-go="#people">인원 등록하러 가기</button>');
-  return `<div class="att-board${fit ? ' fit' : ''}">${body}</div>${shown.length ? `<p class="mute" id="att-none"${vis.length ? ' hidden' : ''}>검색어에 맞는 사람이 없습니다.</p>` : ''}`;
+  return `<div class="att-board${fit ? ' fit' : ''}">${body}</div>`;
 }
 // 묶음마다 ‘출석 n/전체’ 표시와, 검색으로 비게 된 묶음 숨기기
 function paintGroupCounts() {
@@ -599,9 +599,9 @@ async function attFinish(id) {
 function vAtt(id) {
   const s = store.service(id); if (!s) { page('✅', '출석', '', '<div class="callout bad">예배를 찾을 수 없습니다.</div>'); return; }
   const people = store.people({ deptId: s.dept_id }); const classes = [...new Set(people.map(p => p.class_name).filter(Boolean))]; const att = new Map(store.get().attendance.filter(a => a.service_id === id).map(a => [a.person_id, a.present]));
-  if (AT.id !== id) { AT.id = id; AT.q = ''; } const shown = inClass(people, AT.cls); const vis = visiblePeople(people, AT); const visIds = new Set(vis.map(p => p.id)); const c = store.attendanceCount(id);
-  page('✅', `${s.title} 출석`, `${deptTag(s.dept_id)} ${md(s.date)} ${esc(s.time)}`, `<div class="row noprint attbar"><button data-go="#service/${id}">예배</button><h2 id="att-sec" class="attsum">출석 <span class="tag ok">출석 ${c.present}명</span> <span class="tag">기록 ${c.recorded}명</span></h2><span class="seg" role="group" aria-label="반 거르기"><button class="sm ${!AT.cls ? 'on' : ''}" data-cls="" aria-pressed="${!AT.cls}">전체</button>${classes.map(x => `<button class="sm ${AT.cls === x ? 'on' : ''}" data-cls="${esc(x)}" aria-pressed="${AT.cls === x}">${esc(x)}</button>`).join('')}</span><input type="search" id="att-q" data-attq placeholder="이름으로 찾기" aria-label="출석 명단에서 이름 찾기" value="${esc(AT.q)}" autocomplete="off" style="max-width:170px"><span class="sp"></span><button data-act="allPresent" data-id="${id}" id="att-all">보이는 ${vis.length}명 전원 출석</button><button data-act="newPersonHere" data-id="${id}">+ 새 사람</button></div><span id="att-scope" class="mute small" hidden></span>
-  ${attBoard(s, id, shown, att, visIds, vis, true)}
+  syncAttendanceFilter(AT, id, classes); const shown = inClass(people, AT.cls); const vis = visiblePeople(people, AT); const visIds = new Set(vis.map(p => p.id)); const c = store.attendanceCount(id);
+  page('✅', `${s.title} 출석`, `${deptTag(s.dept_id)} ${md(s.date)} ${esc(s.time)}`, `<div class="row noprint attbar"><button data-go="#service/${id}">예배</button><h2 id="att-sec" class="attsum">출석 <span class="tag ok">출석 ${c.present}명</span> <span class="tag">기록 ${c.recorded}명</span></h2><span class="seg att-classes" role="group" aria-label="반 거르기"><button class="sm ${!AT.cls ? 'on' : ''}" data-cls="" aria-pressed="${!AT.cls}">전체</button>${classes.map(x => `<button class="sm ${AT.cls === x ? 'on' : ''}" data-cls="${esc(x)}" aria-pressed="${AT.cls === x}">${esc(x)}</button>`).join('')}</span><input type="search" id="att-q" data-attq placeholder="이름으로 찾기" aria-label="출석 명단에서 이름 찾기" value="${esc(AT.q)}" autocomplete="off" style="max-width:170px"><span class="sp"></span><button data-act="allPresent" data-id="${id}" id="att-all" ${vis.length ? '' : 'disabled'}>보이는 ${vis.length}명 전원 출석</button><button data-act="newPersonHere" data-id="${id}">+ 새 사람</button></div><span id="att-scope" class="mute small noprint" aria-live="polite">${esc(scopeText(people, AT))}</span>
+  ${attBoard(s, id, shown, att, visIds, true)}
   <div class="attfoot noprint" id="attfoot">${attFootHtml(s)}</div>`);
   if (!$('#main').classList.contains('kept')) window.scrollTo(0, 0); fitAtt();
 }
@@ -609,7 +609,7 @@ function vAtt(id) {
 function paintAttSearch() {
   const s = store.service(Number(AT.id)); if (!s || !$('#att-q')) return; const people = store.people({ deptId: s.dept_id }); const vis = visiblePeople(people, AT); const ids = new Set(vis.map(p => p.id));
   $$('.att-board label[data-pid]').forEach(l => { l.hidden = !ids.has(Number(l.dataset.pid)); });
-  $('#att-scope').textContent = scopeText(people, AT); const none = $('#att-none'); if (none) none.hidden = !!vis.length || !inClass(people, AT.cls).length; const b = $('#att-all'); if (b) b.textContent = `보이는 ${vis.length}명 전원 출석`; fitAtt();
+  $('#att-scope').textContent = scopeText(people, AT); const b = $('#att-all'); if (b) { b.disabled = !vis.length; b.textContent = `보이는 ${vis.length}명 전원 출석`; } fitAtt();
 }
 function attTags(id) {
   const x = store.serviceStat(id); const n = x.recorded.size; const left = x.enrolled.size - n;
@@ -618,7 +618,7 @@ function attTags(id) {
 function vService(id) {
   const s = store.service(id); if (!s) { page('⛪', '예배', '', '<div class="callout bad">예배를 찾을 수 없습니다.</div>'); return; }
   const people = store.people({ deptId: s.dept_id }); const classes = [...new Set(people.map(p => p.class_name).filter(Boolean))]; const att = new Map(store.get().attendance.filter(a => a.service_id === id).map(a => [a.person_id, a.present]));
-  if (AT.id !== id) { AT.id = id; AT.q = ''; } const shown = inClass(people, AT.cls); const vis = visiblePeople(people, AT); const visIds = new Set(vis.map(p => p.id)); const c = store.attendanceCount(id);
+  syncAttendanceFilter(AT, id, classes); const shown = inClass(people, AT.cls); const vis = visiblePeople(people, AT); const visIds = new Set(vis.map(p => p.id)); const c = store.attendanceCount(id);
   page('⛪', s.title, `${deptTag(s.dept_id)} ${md(s.date)} ${esc(s.time)} ${esc(s.place)} · ${esc(churchLabel(s.date))}`, `<div class="row noprint"><button data-go="#services">목록</button><button class="pri" data-go="#att/${id}">출석 체크(한 화면)</button><button data-act="orderEdit" data-id="${id}">순서 짜기</button><button data-act="sermonForService" data-id="${id}">설교 준비</button><button data-go="#brief/${id}">교사 브리핑</button><button data-act="familyMsg" data-id="${id}">가정 메시지</button><details class="more"><summary>더 보기 ▾</summary><div class="menu"><button data-act="editService" data-id="${id}">수정</button><button data-act="cloneService" data-id="${id}">다음 예배로 복제</button><button data-act="notice" data-kind="service" data-id="${id}">안내 문구</button><button data-act="print">인쇄</button>${store.seriesCount('service', id) > 1 ? `<button data-act="delSeries" data-kind="service" data-id="${id}">이 날짜부터 반복 ${store.seriesCount('service', id)}개 삭제</button>` : ''}<button class="dng" data-act="delService" data-id="${id}">예배 삭제</button></div></details></div>
   <section class="svhero" style="--lc:${LITU_HEX[churchInfo(s.date).color] || '#3f9d5f'}"><div class="lc"><span class="lcdot" style="background:var(--lc)"></span>${esc(churchLabel(s.date))} <span class="mute small">(${churchInfo(s.date).official ? '감리회 공식 표' : '자동 계산'} · 전례 색 ${esc(churchInfo(s.date).color)})</span></div>${churchInfo(s.date).readings ? `<div class="lcread">${lectionHtml(churchInfo(s.date))}</div>` : ''}<div class="sv-main"><div><div class="k">성경 본문</div><div class="v">${esc(s.scripture) || '<span class="mute">미정</span>'}</div></div><div><div class="k">설교 제목</div><div class="v">${esc(s.sermon_title) || '<span class="mute">미정</span>'}</div></div></div></section>
   ${lessonBlock(s)}
@@ -627,9 +627,9 @@ function vService(id) {
   ${orderBlock(s)}
   ${serviceRetro(s)}
   <h2 id="att-sec">출석 체크 <span class="tag ok">출석 ${c.present}명</span> ${attTags(id)}</h2><p class="help mute small noprint">이름을 누르면 바로 저장됩니다. 같은 회차에서 한 사람은 한 번만 집계되고, 복제한 예배의 출석은 비어 있습니다.</p>
-  <div class="row noprint" style="margin-bottom:10px"><button data-go="#att/${id}">한 화면으로 보기</button><span class="seg" role="group" aria-label="반 거르기"><button class="sm ${!AT.cls ? 'on' : ''}" data-cls="" aria-pressed="${!AT.cls}">전체</button>${classes.map(x => `<button class="sm ${AT.cls === x ? 'on' : ''}" data-cls="${esc(x)}" aria-pressed="${AT.cls === x}">${esc(x)}</button>`).join('')}</span><span class="sp"></span><button data-act="allPresent" data-id="${id}" id="att-all">보이는 ${vis.length}명 전원 출석</button><button data-act="newPersonHere" data-id="${id}">+ 새 사람</button></div>
+  <div class="row noprint" style="margin-bottom:10px"><button data-go="#att/${id}">한 화면으로 보기</button><span class="seg att-classes" role="group" aria-label="반 거르기"><button class="sm ${!AT.cls ? 'on' : ''}" data-cls="" aria-pressed="${!AT.cls}">전체</button>${classes.map(x => `<button class="sm ${AT.cls === x ? 'on' : ''}" data-cls="${esc(x)}" aria-pressed="${AT.cls === x}">${esc(x)}</button>`).join('')}</span><span class="sp"></span><button data-act="allPresent" data-id="${id}" id="att-all" ${vis.length ? '' : 'disabled'}>보이는 ${vis.length}명 전원 출석</button><button data-act="newPersonHere" data-id="${id}">+ 새 사람</button></div>
   <div class="row noprint" style="margin-bottom:10px"><input type="search" id="att-q" data-attq placeholder="이름으로 찾기" aria-label="출석 명단에서 이름 찾기" value="${esc(AT.q)}" autocomplete="off" style="max-width:240px"><span class="mute small" id="att-scope" aria-live="polite">${esc(scopeText(people, AT))}</span></div>
-  ${attBoard(s, id, shown, att, visIds, vis, false)}`);
+  ${attBoard(s, id, shown, att, visIds, false)}`);
 }
 
 // ----- 부서 사역(MB12): 주간 체크·달란트, 가정 안내문, 시험 기간, 새가족 정착, 장기 부재 -----
@@ -1240,7 +1240,7 @@ function saveWorship() {
 }
 function flushWorship() { if (W.timer) { clearTimeout(W.timer); W.timer = null; saveWorship(); } }
 function queueSave() { const el = $('#wsave'); if (el) el.textContent = '저장 중…'; clearTimeout(W.timer); W.timer = setTimeout(() => { W.timer = null; saveWorship(); }, 500); }
-window.addEventListener('pagehide', flushWorship);
+window.addEventListener('pagehide', flushWorship, true);
 
 function vWorship(id) {
   if (!id) return vWorshipList();
@@ -1341,7 +1341,13 @@ const sermonUI = () => (SERMON = SERMON || makeSermonUI({ store, $, $$, esc, pag
   related: o => portal().related('sermon', o),
   scope: A.mode === 'account' && A.user ? `account:${A.user.email.toLowerCase()}` : A.mode }));
 function flushSermon() { if (SERMON) SERMON.flush(); }
-window.addEventListener('pagehide', flushSermon);
+window.addEventListener('pagehide', flushSermon, true);
+// 파일 어댑터의 일반 이벤트 처리보다 먼저 편집기의 마지막 입력을 반영한다.
+function commitEditors() { flushWorship(); flushSermon(); }
+window.addEventListener('beforeunload', commitEditors, true);
+document.addEventListener('visibilitychange', () => {
+  if (document.visibilityState === 'hidden') commitEditors();
+}, true);
 function vSermon(id) { sermonUI().view(id); }
 function vShelf() { sermonUI().shelf(); }
 
