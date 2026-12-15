@@ -1250,3 +1250,9 @@ dialog:has(.dlg.bulk) { width:min(900px,96vw); } .bulk .bksteps { display:flex; 
 .att-group:has(.att-row):not(:has(.att-row:not([hidden]))) { display:none; }
 
 .guide.fresh { border-left:4px solid var(--primary); margin:0 0 16px; } .guide.fresh summary { font-size:16px; }
+
+/* 감사 2026-12-15: 휴대폰(폭 700px 이하)에서 작은 글자 링크·체크 라벨의 터치 영역을 44px로(보이는 크기는 그대로) */
+@media (max-width:700px) {
+  .lh a { padding:11px 8px; margin-top:-11px; margin-bottom:-11px; margin-right:-8px; }
+  #main label.small:has(input[type=checkbox]) { min-height:44px; display:inline-flex; align-items:center; gap:8px; }
+}

@@ -21,3 +21,9 @@ test('인원·출석: 명단이 비어 있으면 명단 탭으로 열고, 사용
   assert.match(a, /!UI\.ppTouched && !g\.demo && !g\.people\.length\) UI\.peopleTab = 'roster'/);
   assert.match(a, /UI\.peopleTab = el\.dataset\.pptab; UI\.ppTouched = true/);
 });
+
+test('휴대폰(700px 이하): 작은 글자 링크와 체크 라벨의 터치 영역이 44px', () => {
+  const css = fs.readFileSync(new URL('../public/style.css', import.meta.url), 'utf8');
+  assert.match(css, /@media \(max-width:700px\) \{\s*\.lh a \{ padding:11px 8px;/);
+  assert.match(css, /#main label\.small:has\(input\[type=checkbox\]\) \{ min-height:44px;/);
+});
