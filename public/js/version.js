@@ -2,13 +2,14 @@
 // 규칙: 사용자가 따로 말하기 전까지는 사이트를 고칠 때마다 번호를 하나씩 올립니다(MB11 → MB11.1 → MB11.2 …).
 //   1) 아래 CHANGELOG 맨 앞에 새 항목을 추가하고  2) VERSION 을 그 항목의 v 와 같게 바꿉니다(테스트가 둘이 같은지 확인합니다).
 // items 는 교사가 읽기 쉬운 짧은 문장으로 씁니다.
-export const VERSION = 'MB12.88';
+export const VERSION = 'MB12.89';
 
 // 데스크톱 프로그램(Windows 설치 파일). 사이트를 고칠 때마다 사이트 버전(MB11.N)과 같은 번호로 올립니다(MB11.5 ↔ 11.5.0).
 // desktop/package.json 의 version 과 같아야 하고, main 에 합쳐지면 GitHub Actions 가 설치 파일을 만들어 Release 로 올립니다(테스트가 세 값이 같은지 확인).
-export const DESKTOP = { version: '12.88.0', macFile: 'PHONE-Mac.dmg', macDownload: 'https://github.com/gpqls1389-tech/ministry-secretary/releases/latest/download/PHONE-Mac.dmg', file: 'PHONE-Setup.exe', download: 'https://github.com/gpqls1389-tech/ministry-secretary/releases/latest/download/PHONE-Setup.exe', page: 'https://github.com/gpqls1389-tech/ministry-secretary/releases/latest', sizeMB: 116 };
+export const DESKTOP = { version: '12.89.0', macFile: 'PHONE-Mac.dmg', macDownload: 'https://github.com/gpqls1389-tech/ministry-secretary/releases/latest/download/PHONE-Mac.dmg', file: 'PHONE-Setup.exe', download: 'https://github.com/gpqls1389-tech/ministry-secretary/releases/latest/download/PHONE-Setup.exe', page: 'https://github.com/gpqls1389-tech/ministry-secretary/releases/latest', sizeMB: 116 };
 
 export const CHANGELOG = [
+  { v: 'MB12.89', date: '2026-12-16', items: ['전체 사역 현황에서 미기록이 남은 부서는 ‘출석 7/9명, 기록 중’으로 보여 주고, 바로 이어서 기록할 수 있어요.', '홈 화면을 오늘의 예배·급한 일·빠른 실행·이번 주 일정·돌봄 순서로 정리했어요.'] },
   { v: 'MB12.88', date: '2026-12-15', items: ['Phone-Basic을 현재 버전에 맞춰 다시 만들었어요(새 사용자 첫 화면·출석 개선·휴대폰 터치 영역 등 MB12.82~87 내용 포함).'] },
   { v: 'MB12.87', date: '2026-12-15', items: ['처음 쓰는 계정은 ‘처음 시작하기’가 맨 위에 나와 다음 할 일을 바로 알 수 있어요. 명단이 비어 있으면 인원·출석이 명단 탭으로 열려요.', '출석: 예배를 바꾸면 반·검색어가 초기화되고, 검색 결과가 없으면 일괄 출석이 꺼지며, 일괄 출석이 적용되는 범위를 문구로 보여 줘요.', '휴대폰에서 섹션 링크와 체크 칸의 터치 영역을 넓혔고, 파일 저장에 실패하면 5초 뒤 다시 시도해요.'] },
   { v: 'MB12.86', date: '2026-12-11', items: ['교사 연동을 열었어요. 교사 연동 메뉴에서 교사를 초대하고 승인할 수 있어요.'] },

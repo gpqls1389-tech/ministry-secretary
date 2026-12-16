@@ -1,5 +1,5 @@
 // 홈(업무 대시보드)과 출석 시작 화면(MB12.37). app.js에서 필요한 도우미를 ctx로 받아 그린다.
-// 홈의 순서: ① 날짜·교회력·부서 ② 오늘의 예배와 출석 ③ 오늘 일정·급한 일·내가 적은 할 일 ④ 돌봄·연락 ⑤ 확인이 필요한 사역·행사 준비 ⑥ 달력 ⑦ 예산
+// 홈의 순서: ① 날짜·교회력·부서 ② 오늘의 예배와 출석 ③ 지금 처리할 일(급한 일·할 일) ④ 빠른 실행 ⑤ 이번 주 일정 ⑥ 돌봄·연락 ⑦ 확인·행사 준비, 달력·예산
 import { evCls } from './theme.js';
 import { churchInfo, churchLabel, GUIDE_STEPS } from './templates.js';
 import { addDays, servicesOn, attendanceTarget, attendanceSummary, splitBriefing, careContacts, dueLabel } from './dashboard.js';
@@ -71,7 +71,9 @@ export function makeHome(ctx) {
     const cells = Array.from({ length: Math.ceil((lead + dim) / 7) * 7 }, (_, n) => { const d = n - lead + 1; if (d < 1 || d > dim) return '<div class="mc out"></div>';
       const ds = `${ym}-${pad(d)}`; const l = onDay(ds);
       return `<div class="${['mc', ds === t ? 'today' : '', dow(ds) === '일' ? 'sun' : ''].filter(Boolean).join(' ')}" data-day="${ds}" tabindex="0" role="button" aria-label="${month}월 ${d}일 일정 ${l.length}건 보기"><b>${d}</b>${l.slice(0, 3).map(i => `<span class="chipev dk-${dk(i.dept_id)}${evCls(i.color)}" title="${esc((i.time ? i.time + ' ' : '') + i.title)}">${esc(i.title)}</span>`).join('')}${l.length > 3 ? `<span class="mcmore">${l.length - 3}건 더</span>` : ''}</div>`; }).join('');
-    const calHtml = `<section class="homecal"><div class="lh"><h2>${year}년 ${month}월</h2><a data-go="#plan">일정·계획 열기</a></div><div class="week" aria-label="오늘부터 7일">${week}</div><div class="monthp"><div class="mgrid">${['월', '화', '수', '목', '금', '토', '일'].map(w => `<div class="mh">${w}</div>`).join('')}${cells}</div><p class="mlegend">${store.depts().map(x => `<span class="lg dk-${dk(x.id)}"></span>${esc(x.name)}`).join('')}</p></div></section>`;
+    // 이번 주(오늘부터 7일)는 휴대폰에서 돌봄보다 위에, PC에서는 아래의 달력으로 본다
+    const weekHtml = `<section class="homecal d-week">${head('이번 주 일정', '', '<a data-go="#plan">일정·계획 열기</a>')}<div class="week" aria-label="오늘부터 7일">${week}</div></section>`;
+    const calHtml = `<section class="homecal homemonth"><div class="lh"><h2>${year}년 ${month}월</h2><a data-go="#plan">일정·계획 열기</a></div><div class="monthp"><div class="mgrid">${['월', '화', '수', '목', '금', '토', '일'].map(w => `<div class="mh">${w}</div>`).join('')}${cells}</div><p class="mlegend">${store.depts().map(x => `<span class="lg dk-${dk(x.id)}"></span>${esc(x.name)}`).join('')}</p></div></section>`;
 
     // ⑦ 예산·회계
     const totE = H.budget.reduce((a, b) => a + b.expense, 0);
@@ -92,7 +94,9 @@ export function makeHome(ctx) {
     const seasonLink = seasonOn || adv !== null ? `<a class="noprint" href="#season">${seasonOn ? '대림절·성탄절 준비' : adv === 0 ? '오늘부터 대림절' : `대림절까지 ${adv}일`}</a>` : '';
     const scope = UI.dept === 'all' ? allScope() : (store.dept(did()) || {}).name; const overN = H.tasks.filter(k => k.overdue).length;
     const mast = `<h1 class="title"><span class="vh">홈 · </span>${month}월 ${Number(t.slice(8))}일 ${dow(t)}요일</h1><p class="sub"><span class="season"><i class="sdot" aria-hidden="true"></i>${esc(churchLabel(t))}</span><span>${esc(scope)}</span>${overN ? `<b class="late">기한 지난 업무 ${overN}건</b>` : ''}${seasonLink}</p>`;
-    const actions = `<button class="pri" data-go="#checkin">출석 체크</button><details class="more addmenu"><summary>새로 만들기</summary><div class="menu"><button data-act="newEvent">행사</button><button data-act="newService">예배</button><button data-act="newSchedule">일정</button><button data-act="newTx">지출 등록</button><button data-act="notice" data-kind="week">이번 주 안내 문구</button></div></details>`;
+    // 오늘 예배가 있으면 그 줄의 ‘출석 체크’가 첫 행동이므로 머리글 버튼은 약하게 둔다
+    const actions = `<button class="${todays.length ? '' : 'pri'}" data-go="#checkin">출석 체크</button>`;
+    const quick = `<section class="lst d-quick noprint">${head('빠른 실행', '')}<div class="quick"><button data-act="newService">예배 등록</button><button data-act="newSchedule">일정 추가</button><button data-act="newEvent">행사 만들기</button><button data-act="newPerson">인원 등록</button><button data-act="newTx">지출 등록</button><button data-act="notice" data-kind="week">안내 문구</button></div></section>`;
 
     page('', '홈', '', `${backupNote}${fresh ? guide : ''}
     <div class="dash"><div class="dcol">
@@ -100,10 +104,11 @@ export function makeHome(ctx) {
       <section class="lst d-today">${head('오늘 일정과 급한 일', sched.length + urg.length || '', '<a data-go="#plan">일정 보기</a>')}${list('today', [...urg, ...sched], '오늘 잡힌 일정이나 급한 업무가 없어요.')}</section>
       <div class="d-todo">${todoHtml}</div>
       </div><div class="dcol">
-      <div class="d-search">${ctx.searchBox()}</div>
+      ${quick}${weekHtml}
       <section class="lst d-care">${head('돌봄·연락이 필요한 사람', care.length || '')}${list('care', careRows, '지금 연락이 필요한 사람이 없어요.')}</section>
       <section class="lst d-check">${head('확인이 필요한 사역', check.length || '')}${list('check', checkRows, '확인할 사역이 없어요.')}</section>
       <section class="lst d-prep">${head('행사 준비 업무', H.tasks.length || '', '<a data-go="#events">행사 보기</a>')}${list('prep', prepRows, S0.events.length ? '남은 준비 업무가 없어요.' : '행사를 만들 때 ‘예시로 시작’을 고르면 준비 업무와 마감일이 생겨요.')}</section>
+      <div class="d-search">${ctx.searchBox()}</div>
     </div></div>
     ${calHtml}${budgetHtml}${fresh ? '' : guide}`, actions);
     $('#main .pagehead').classList.add('home-head'); $('#main .pagehead > div:first-child').innerHTML = mast;
