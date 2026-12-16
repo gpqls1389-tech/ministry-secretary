@@ -81,7 +81,7 @@ export function weekAttendance(store, day, t = store.today()) {
       const u = k => new Set(held.flatMap(x => [...x[k]])); const enrolled = u('enrolled'), recorded = u('recorded'), present = u('present');
       const state = !mine.length ? 'none' : !held.length ? 'upcoming' : !recorded.size ? 'unrecorded' : held.some(x => x.recorded.size < x.enrolled.size) ? 'partial' : 'done';
       return [d.id, { from, to, state, services: mine.length, enrolled: enrolled.size, recorded: recorded.size, present: present.size, absent: recorded.size - present.size, unrecorded: enrolled.size - recorded.size,
-        rate: pct(present.size, recorded.size), completion: held.length ? pct(recorded.size, enrolled.size) : null, estimated: held.some(x => x.estimated), presentIds: present }];
+        rate: pct(present.size, recorded.size), completion: held.length ? pct(recorded.size, enrolled.size) : null, estimated: held.some(x => x.estimated), presentIds: present, openSvc: (held.find(x => x.recorded.size < x.enrolled.size) || {}).s?.id || null }];
     }));
   });
 }

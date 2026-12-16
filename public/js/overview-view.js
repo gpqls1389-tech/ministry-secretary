@@ -46,7 +46,7 @@ export function makeOverview(ctx) {
     const range = `${md(W.from)} ~ ${md(W.to)}`;
     const stat = (to, k, v, sub) => `<button type="button" data-act="ovGo" data-to="${to}"><span class="k">${k}</span><span class="v">${v}</span><span class="s">${sub}</span></button>`;
     const strip = `<div class="ovsum"><div class="ovstrip" role="group" aria-label="전체 요약">
-      ${stat('people', `${W.label} 출석`, s.attendance ? `${s.attendance.present}명` : '<span class="nodata">기록 없음</span>', s.attendance ? `출석률 ${s.attendance.rate}% · 기록 완료 ${s.completion}%` : esc(range))}
+      ${stat('people', `${W.label} 출석`, s.attendance ? `${s.attendance.present}명` : '<span class="nodata">기록 없음</span>', s.attendance ? `${s.attendance.unrecorded ? `<b class="warnt">미기록 ${s.attendance.unrecorded}명</b> · ` : ''}출석률 ${s.attendance.rate}%(기록자 기준) · 기록 완료 ${s.completion}%` : esc(range))}
       ${stat('allwork', '확인이 필요한 사역', `${s.check}건`, '지남·오늘·곧')}
       ${stat('tasks', '미완료 업무', `${s.tasks}건`, '행사 준비 업무')}
       ${stat('events', '진행 중·예정 행사', `${s.events}건`, '끝나지 않은 행사')}
@@ -55,11 +55,11 @@ export function makeOverview(ctx) {
       ${s.suspects ? `<p class="basis noprint">같은 사람일 수 있는 기록 ${s.suspects}건이 있어요. <button type="button" class="sm" data-act="ovGo" data-to="dups">확인하기</button></p>` : ''}</div>`;
     const cell = (label, html, cls = '') => `<td data-l="${label}" class="${cls}">${html}</td>`;
     const body = rows.map(r => { const a = r.att; const st = STATE[a.state]; const open = UI.open.has(r.dept.id); return `<tr class="dk-${dk(r.dept.id)} ${open ? 'open' : ''}">
-      <th scope="row"><button type="button" class="deptlink" data-act="ovDept" data-id="${r.dept.id}">${esc(r.dept.name)}</button><span class="msum">${a.recorded ? `출석 ${a.present}/${a.enrolled} ` : ''}<span class="tag ${st[0]}">${st[1]}</span></span><button type="button" class="sm fold" data-act="ovFold" data-id="${r.dept.id}" aria-expanded="${open}" aria-label="${esc(r.dept.name)} 자세히 보기">${open ? '접기' : '펼치기'}</button></th>
+      <th scope="row"><button type="button" class="deptlink" data-act="ovDept" data-id="${r.dept.id}">${esc(r.dept.name)}</button><span class="msum">${a.recorded ? `출석 ${a.present}/${a.enrolled}${a.unrecorded ? ` · 미기록 ${a.unrecorded}` : ''} ` : ''}<span class="tag ${st[0]}">${a.state === 'partial' ? '기록 중' : st[1]}</span></span><button type="button" class="sm fold" data-act="ovFold" data-id="${r.dept.id}" aria-expanded="${open}" aria-label="${esc(r.dept.name)} 자세히 보기">${open ? '접기' : '펼치기'}</button></th>
       ${cell('재적', a.state === 'none' ? `${r.people}명` : `${a.enrolled}명${a.estimated ? '<small>추정</small>' : ''}`, 'num')}
-      ${cell('출석', a.recorded ? `${a.present}명<small>결석 ${a.absent} · 미기록 ${a.unrecorded}</small>` : '<span class="nodata">–</span>', 'num')}
-      ${cell('출석률', `${rateText(a.rate)}${meter(a.rate)}`, 'num')}
-      ${cell('기록 완료', `<span class="tag ${st[0]}">${st[1]}</span>${a.completion === null ? '' : `<small>${a.completion}%</small>`}`)}
+      ${cell('출석', a.recorded ? `${a.present}/${a.enrolled}명<small>결석 ${a.absent}${a.unrecorded ? ` · <b class="warnt">미기록 ${a.unrecorded}</b>` : ' · 미기록 0'}</small>` : '<span class="nodata">–</span>', 'num')}
+      ${cell('출석률', `${rateText(a.rate)}${meter(a.rate)}${a.rate !== null ? `<small>${a.unrecorded ? '기록한 ' + a.recorded + '명 기준' : '기록자 기준'}</small>` : ''}`, 'num')}
+      ${cell('기록 완료', `<span class="tag ${st[0]}">${a.state === 'partial' ? '기록 중' : st[1]}</span>${a.completion === null ? '' : `<small>${a.completion}%</small>`}${a.openSvc ? `<a class="sm recgo noprint" href="#service/${a.openSvc}">출석 이어서 기록</a>` : ''}`)}
       ${cell('전주 대비', r.delta === null ? '<span class="nodata">비교 없음</span>' : `<span class="${r.delta > 0 ? 'up' : r.delta < 0 ? 'down' : ''}">${r.delta > 0 ? '▲ ' + r.delta : r.delta < 0 ? '▼ ' + -r.delta : '변화 없음'}</span>`, 'num')}
       ${cell('다음 예배', r.next ? `${esc(md(r.next.date))}<small>${esc(r.next.title)}</small>` : '<span class="nodata">미등록</span>')}
       ${cell('행사·업무', `${r.events} · ${r.tasks}`, 'num')}
@@ -72,7 +72,7 @@ export function makeOverview(ctx) {
       <section class="lst ovdepts"><header class="lh"><h2>부서별 현황</h2><span class="seg noprint" role="group" aria-label="집계 주">${[['this', '이번 주'], ['last', '지난주']].map(([k, l]) => `<button type="button" class="sm ${W.kind === k ? 'on' : ''}" data-act="dashWeek" data-k="${k}" aria-pressed="${W.kind === k}">${l}</button>`).join('')}</span><a data-act="ovGo" data-to="people">출석 통계</a></header>
         <p class="basis">집계: <b>${W.label}</b> ${esc(range)} 정기예배${W.auto && W.kind === 'last' ? ' (이번 주 기록이 아직 없어 지난주를 보여요)' : ''}${s.pending ? ` · 기록이 덜 된 부서 ${s.pending}곳` : ''}</p>
         <div class="tablewrap"><table class="t depttable"><thead><tr><th>부서</th><th class="num">재적</th><th class="num">출석</th><th class="num">출석률</th><th>기록 완료</th><th class="num">전주 대비</th><th>다음 예배</th><th class="num">행사·업무</th><th>확인할 사항</th><th class="mgo"></th></tr></thead><tbody>${body}</tbody></table></div>
-        <p class="fine">출석률 = 출석 ÷ 기록한 인원. 기록 완료율 = 기록한 인원 ÷ 재적. ‘추정’은 예배 당시 명단이 남아 있지 않아 지금 명단으로 센 값이에요.</p></section>
+        <p class="fine">출석률 = 출석 ÷ 기록한 인원(미기록은 빼고 계산해요). 기록 완료율 = 기록한 인원 ÷ 재적. ‘추정’은 예배 당시 명단이 남아 있지 않아 지금 명단으로 센 값이에요.</p></section>
       <div class="dash ovnow"><div class="dcol">
         <section class="lst"><header class="lh"><h2>오늘의 예배와 출석</h2>${todays.length ? `<span class="n">${todays.length}</span>` : ''}<a data-go="#services">예배 보기</a></header>${parts().serviceRows(todays, store.services())}</section>
         ${parts().todoSection()}

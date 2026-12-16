@@ -962,7 +962,10 @@ a.plain { color:inherit; text-decoration:none; }
 .ovstrip .k, .ovstrip .s { font-size: .78rem; opacity: .75; font-weight: 500; }
 .ovstrip .v { font-size: 1.35rem; font-weight: 700; font-variant-numeric: tabular-nums; }
 .t .nodata, .nodata { opacity: .6; font-size: .85em; font-weight: 400; }
-.depttable td small { display: block; opacity: .7; font-size: .76rem; }
+.depttable td small { display: block; color: var(--ink-2); font-size: .8rem; }
+.warnt { color: var(--orange); font-weight: 700; }
+.depttable .recgo { display: inline-flex; align-items: center; min-height: 32px; margin-top: 4px; font-weight: 600; }
+@media (max-width: 700px) { .depttable .recgo { min-height: 44px; } }
 .depttable td, .depttable th { vertical-align: top; }
 .depttable tbody th { text-align: left; border-left: 3px solid var(--c, var(--line)); }
 tr.dk-toddler, .rep.dk-toddler { --c: var(--tdl); } tr.dk-kid, .rep.dk-kid { --c: var(--kid); } tr.dk-elem, .rep.dk-elem { --c: var(--elm); } tr.dk-teen, .rep.dk-teen { --c: var(--teen); } tr.dk-youth, .rep.dk-youth { --c: var(--yth); } tr.dk-adult, .rep.dk-adult { --c: var(--adt, #6b6f4e); }

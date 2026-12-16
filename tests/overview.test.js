@@ -140,3 +140,12 @@ test('MB12.39: 예배 화면은 결석·미기록·재적을 보여 주고, 명�
   const people = app.slice(app.indexOf('function vPeople('));
   assert.match(people.slice(0, people.search(/\r?\n\}/)), /if \(UI\.pq\) filterRoster\(\);/);
 });
+
+test('일부 미기록이면 이어서 기록할 예배(openSvc)를 알려 주고, 모두 기록하면 없다', () => {
+  const s = fresh(); const [a] = ids(s); const p1 = person(s, '가', a, 2018), p2 = person(s, '나', a, 2018);
+  const s1 = service(s, a, '2026-11-29'); s.setAttendance(s1, p1, true);
+  let w = OV.weekAttendance(s, '2026-11-29', T).get(a);
+  assert.deepEqual([w.state, w.present, w.enrolled, w.unrecorded, w.rate, w.openSvc], ['partial', 1, 2, 1, 100, s1]);
+  s.setAttendance(s1, p2, false); w = OV.weekAttendance(s, '2026-11-29', T).get(a);
+  assert.deepEqual([w.state, w.openSvc], ['done', null]);
+});
