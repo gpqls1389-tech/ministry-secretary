@@ -791,7 +791,7 @@ button.pri, .btnlike.pri, .addmenu > summary, #side .dept-box button.pri { backg
 button.pri:hover, .btnlike.pri:hover { background:#27272a; border-color:#27272a; filter:none; }
 button.ghost, .whandle, .wact button, .stabs button, .seg button, #side #dept-box button { box-shadow:none; }
 button.ghost { border-color:transparent; }
-input, select, textarea { border-color:var(--line); border-radius:8px; }
+input, select, textarea { border-color:var(--input-line, var(--field)); border-radius:8px; }
 input:focus, select:focus, textarea:focus { outline:2px solid #18181b; outline-offset:0; }
 input[type=checkbox], input[type=radio] { accent-color:#18181b; }
 dialog { border:1px solid var(--line); border-radius:14px; }
@@ -823,7 +823,7 @@ dialog { border:1px solid var(--line); border-radius:14px; }
 @media (max-width:860px) { .auth-wrap { grid-template-rows:auto 1fr; } .auth-hero { padding:28px 20px 22px; gap:16px; } .auth-say { font-size:.98rem; } .auth-logo { width:min(210px,56%); } .auth-pane { justify-content:flex-start; } }
 
 /* ===== 한 단계 차분한 밝기(MB12.29): 로고의 올리브색과 어울리는 회녹색 바탕. 밝기를 바꾸려면 여기만 고치세요. ===== */
-:root { --page:var(--c-page,#d9dcd5); --card:var(--c-card,#eceee8); --raised:var(--c-raised,#f5f6f2); --dim:var(--c-dim,#e5e7e0); --soft:var(--c-soft,#dfe2da); --line:var(--c-line,#cdd1c7); --field:var(--c-field,#bcc1b5); --side:var(--c-side,#e3e6de); --bg:var(--c-page,#d9dcd5); --ink:#161a12; --ink-2:#2b3025; --mute:#53584b; --faint:#757a6c; }
+:root { --page:var(--c-page,#d9dcd5); --card:var(--c-card,#eceee8); --raised:var(--c-raised,#f5f6f2); --dim:var(--c-dim,#e5e7e0); --soft:var(--c-soft,#dfe2da); --line:var(--c-line,#cdd1c7); --field:var(--c-field,#bcc1b5); --input-line:var(--c-input,#767c6b); --side:var(--c-side,#e3e6de); --bg:var(--c-page,#d9dcd5); --ink:#161a12; --ink-2:#2b3025; --mute:#53584b; --faint:#565b4d; }
 body { --line:#cdd1c7; --zl:#cdd1c7; --zm:#53584b; --zi:#161a12; --zs:#dfe2da; background:var(--page); color:var(--ink); }
 #side { background:var(--side); border-right-color:var(--line); } #nav a:hover { background:var(--soft); } #nav a.on { background:var(--primary-bg); }
 #topbar { background:color-mix(in srgb, var(--side) 95%, transparent); } #tabbar { background:color-mix(in srgb, var(--side) 97%, transparent); }
@@ -864,7 +864,7 @@ body:not(.detail) .res-desc, body:not(.detail) .res-note { display:none !importa
 label.f.checkf { display:flex; align-items:center; gap:8px; flex-wrap:wrap; font-size:.95rem; color:var(--ink); } label.f.checkf > input { display:inline-block; width:18px; height:18px; margin:0; } label.f.checkf .hint { flex-basis:100%; }
 html:not(.splash-on) #splash { display:none; } /* 처음 로그인할 때는 로딩 화면 없이 */
 /* 글자 대비(옅은 글자도 읽히게) */
-:root { --faint:#5f6456; --orange:#9f2d21; --red:#9a3d00; }
+:root { --orange:#9f2d21; --red:#9a3d00; }
 .att .n .mk { color:var(--faint); } .strip .warn .v, .sc.warn .v, .att .lo { color:var(--orange); }
 /* 내려받기: Windows 와 Mac 을 나란히 */
 .dlgrid { display:grid; grid-template-columns:repeat(auto-fit,minmax(260px,1fr)); gap:12px; align-items:start; margin:8px 0; }
