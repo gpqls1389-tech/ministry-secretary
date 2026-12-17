@@ -181,7 +181,8 @@ export function makeCommunity({ $, $$, esc, page, toast, ask, modal, A, UI, api,
     page('🗨️', '대화방', '', `<div class="row noprint" style="margin-bottom:8px;align-items:center"><a class="btnlike" href="#community" id="chatback">◀ 대화방</a><div><b id="chatname"></b><div class="small mute" id="chattopic"></div></div><span class="sp"></span><span class="small mute" id="chatactive"></span><button class="sm ghost" id="chatrefresh">새로 고침</button></div>
       <div id="chatpause" class="callout warn small noprint" hidden><div class="sp">한동안 아무것도 하지 않아 자동 새로 고침을 멈췄어요.</div><button class="sm" id="chatresume">다시 켜기</button></div>
       <div id="chatlist" class="chatlist" aria-live="polite" tabindex="0"><p class="mute small">불러오는 중…</p></div>
-      <form id="chatform" class="chatform noprint"><textarea name="body" rows="2" maxlength="500" placeholder="메시지 (Enter로 보내기, Shift+Enter로 줄바꿈 · 500자까지)" aria-label="메시지" required></textarea><button class="pri">보내기</button></form>
+      <form id="chatform" class="chatform noprint"><textarea name="body" rows="2" maxlength="500" placeholder="메시지 입력" aria-label="메시지" aria-describedby="chathelp" required></textarea><button class="pri">보내기</button></form>
+      <p class="mute small noprint" id="chathelp">Enter로 보내기, Shift+Enter로 줄바꿈 · <span id="chatcount">0/500</span></p>
       <p class="mute small noprint">새 글은 몇 초마다 확인해요. 아이들의 개인정보와 저작권이 있는 자료는 올리지 마세요. 이 방의 글은 로그인한 모든 계정이 볼 수 있어요.</p>`);
     $('#chatback').onclick = () => { S.tab = 'chat'; };
     const list = $('#chatlist');
@@ -216,10 +217,10 @@ export function makeCommunity({ $, $$, esc, page, toast, ask, modal, A, UI, api,
     chatCleanup = () => { ['pointerdown', 'keydown', 'touchstart'].forEach(ev => document.removeEventListener(ev, act)); document.removeEventListener('visibilitychange', vis); };
     $('#chatresume').onclick = resume; $('#chatrefresh').onclick = () => { T.last = 0; poll(true); };
     poll(true).then(() => { if (here('#chat/' + rid) && !chatTimer) chatTimer = setTimeout(tick, delay()); });
-    const f = $('#chatform'); const ta = f.elements.body;
+    const f = $('#chatform'); const ta = f.elements.body; const count = () => { $('#chatcount').textContent = `${ta.value.length}/500`; }; ta.oninput = count;
     ta.onkeydown = e => { if (e.key === 'Enter' && !e.shiftKey && !e.isComposing) { e.preventDefault(); f.requestSubmit(); } };
     f.onsubmit = async e => { e.preventDefault(); const text = ta.value.trim(); if (!text || T.room?.closed) return; if (hasPersonalInfo(text) && !(await ask('글에 전화번호나 주민등록번호처럼 보이는 숫자가 들어 있어요. 이 방은 모두가 볼 수 있어요. 그래도 보낼까요?', '보내기'))) return;
-      const btn = f.querySelector('button.pri'); btn.disabled = true; try { await api.sendChat(rid, text); ta.value = ''; quiet = 0; lastAct = Date.now(); await poll(false); list.scrollTop = list.scrollHeight; } catch (er) { fail(er); } btn.disabled = !!T.room?.closed; ta.focus(); };
+      const btn = f.querySelector('button.pri'); btn.disabled = true; try { await api.sendChat(rid, text); ta.value = ''; count(); quiet = 0; lastAct = Date.now(); await poll(false); list.scrollTop = list.scrollHeight; } catch (er) { fail(er); } btn.disabled = !!T.room?.closed; ta.focus(); };
   }
 
   // ----- 쪽지 대화 -----

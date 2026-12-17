@@ -110,7 +110,7 @@ export function makeSermonUI(ctx) {
       const series = [...new Set(store.sermons().map(x => x.series).filter(Boolean))];
       return `<div class="sw-grid">${inp('date', '설교 날짜', 'type="date"')}${sel('service_id', '연결할 예배', [['', '연결 안 함'], ...svs.map(x => [x.id, `${md(x.date)} ${x.title}`])])}${sel('dept_id', '부서', deptOpts())}${sel('audience', '청중', Object.entries(SMN.AUDIENCES))}</div>
         <div id="smis"></div>
-        ${inp('scripture', '성경 본문', `maxlength="60" placeholder="예: 눅 19:1-10 · 창 1:1-2:3 · 시 23 · 롬 8:1; 요 3:16"`)}<p class="small" id="sref" aria-live="polite"></p>
+        ${inp('scripture', '성경 본문', `maxlength="60" placeholder="예: 눅 19:1-10"`, '여러 본문은 ;로 나눠요. 예: 롬 8:1; 요 3:16')}<p class="small" id="sref" aria-live="polite"></p>
         <label class="f">제목 <span class="mute small">(선택 — 연구한 뒤에 정해도 돼요)</span><input data-s="title" maxlength="80" value="${esc(sm.titleAuto ? '' : sm.title)}" placeholder="${esc(SMN.tempTitle(sm))} (임시 제목)"></label>
         <div class="sw-grid">${inp('minutes', '목표 설교 시간(분)', 'type="number" min="0" max="120" inputmode="numeric"')}${sel('season', '교회력·절기', SMN.SEASONS.map(x => [x, x || '해당 없음']))}${inp('series', '설교 시리즈', `maxlength="60" list="dl-series"`)}${inp('topics', '주제·신학 낱말', 'maxlength="200" placeholder="예: 은혜, 환대, 회개"')}</div>
         <datalist id="dl-series">${series.map(x => `<option value="${esc(x)}">`).join('')}</datalist>

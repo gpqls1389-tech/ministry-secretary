@@ -474,13 +474,15 @@ a.cpost.unreadpost { border-color:var(--primary,#15803d); background:#f3faf5; }
 .wpartrow { display:flex; align-items:center; gap:8px; }
 .wpl { flex:none; font-size:11px; letter-spacing:.08em; color:var(--primary); font-weight:700; }
 .wfields { display:flex; flex-wrap:wrap; gap:6px 10px; align-items:flex-end; }
-.wfields label { font-size:12px; color:var(--mute); display:flex; flex-direction:column; gap:2px; }
-.wfields input { font-size:14px; }
-.wfields input[data-f=who] { width:110px; } .wfields input[data-f=min] { width:62px; } .wprep { flex:1; min-width:140px; } .wprep input { width:100%; }
+.wfields label, .wmemo { font-size:13px; color:var(--mute); display:flex; flex-direction:column; gap:2px; }
+.wfields input { font-size:15px; }
+.wmemo textarea { display:block; margin-top:2px; }
+.namesearch { flex:1 1 180px; max-width:320px; }
+.wfields input[data-f=who] { width:190px; max-width:100%; } .wfields input[data-f=min] { width:72px; } .wprep { flex:1; min-width:140px; } .wprep input { width:100%; }
 .wat, .wpt { font-variant-numeric:tabular-nums; font-size:13px; color:var(--mute); white-space:nowrap; }
 .wblk.item .wat { align-self:flex-end; padding-bottom:7px; min-width:42px; }
 .wpt { margin-left:auto; padding-right:6px; }
-.wbody textarea { width:100%; font-size:14px; background:#fffdf0; border-color:#e5d9a6; }
+.wbody textarea { width:100%; font-size:15px; background:#fffdf0; border-color:#e5d9a6; }
 .wact { flex:none; display:flex; flex-wrap:wrap; justify-content:flex-end; gap:2px; max-width:132px; }
 .wact button { min-width:30px; min-height:30px; padding:0 4px; border:1px solid transparent; background:transparent; border-radius:var(--radius-sm); cursor:pointer; color:var(--ink-2); }
 .wact button:hover { border-color:var(--line); background:var(--soft); }
@@ -1200,6 +1202,7 @@ button, a, summary, label, select, input { touch-action:manipulation; }
   button, .btnlike, select, input:not([type=checkbox]):not([type=radio]):not([type=range]):not([type=color]) { min-height:40px; }
   button.sm, a.btnlike.sm, label.btnlike.sm { min-height:38px; }
   input, select, textarea { font-size:max(16px,1em); }
+  :is(#main, dialog) :is(input, select, textarea) { font-size:max(16px,1em); } /* 화면별 작은 글자 규칙이 있어도 휴대폰에서는 16px: 누를 때 화면이 확대되지 않게 */
   summary { padding-top:8px; padding-bottom:8px; }
   #side #nav a { height:auto; min-height:40px; }
   #side #dept-box button { min-height:38px; }
@@ -1231,6 +1234,7 @@ button, a, summary, label, select, input { touch-action:manipulation; }
 .lcread { margin-top:6px; }
 .ovcal .cs { display:block; font-size:11px; line-height:1.3; color:var(--muted); margin:2px 0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; } .ovcal .cs i { display:inline-block; width:7px; height:7px; border-radius:50%; margin-right:3px; vertical-align:middle; }
 /* 입력 창에서 짝이 되는 칸은 한 줄에 */
+label.f > textarea, .wmemo textarea { field-sizing:content; min-height:5.5em; max-height:60vh; } /* 적는 만큼 늘어난다(지원하지 않는 브라우저는 그대로) */
 .frow { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:0 12px; align-items:start; } .frow input, .frow select { min-width:0; max-width:100%; } .frow ~ label.f textarea { min-height:56px; height:56px; }
 dialog:has(form.wide) { width:min(820px,96vw); }
 @media (min-width:700px) { .frow.n3 { grid-template-columns:repeat(3,minmax(0,1fr)); } .frow.n4 { grid-template-columns:repeat(4,minmax(0,1fr)); } }

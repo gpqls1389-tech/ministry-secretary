@@ -208,7 +208,7 @@ export function makeLibraryUI(ctx) {
     $('#f-fav').onchange = e => { F.fav = e.target.checked; paint(); };
     const byRef = async () => { F.ref = $('#lib-ref').value; const out = $('#lib-res'); const { refs, errors } = SC.parseRefs(F.ref); if (!refs.length || errors.length) { out.innerHTML = `<p class="warnt">${esc(errors[0] ? `‘${errors[0].text}’ ${errors[0].why}` : '본문을 적어 주세요.')}</p>`; return; } const res = searchIndex(await safeDocs(), refs); out.innerHTML = res.length ? `<ul class="sw-hits">${hitRows(res, false)}</ul>` : '<p class="mute small">색인에서 찾지 못했어요.</p>'; fillPrinted(out); };
     const byWord = () => { F.word = $('#lib-word').value; return wordSearch(F.word, $('#lib-res'), false); };
-    $('#lib-ref').onkeydown = e => { if (e.key === 'Enter') byRef(); }; $('#lib-word').onkeydown = e => { if (e.key === 'Enter') byWord(); };
+    $('#lib-ref').onkeydown = e => { if (e.key === 'Enter' && !e.isComposing) byRef(); }; $('#lib-word').onkeydown = e => { if (e.key === 'Enter' && !e.isComposing) byWord(); };
     $('#main').onclick = async e => {
       if (e.target.closest('[data-lib]')) { click(e); return; }
       const b = e.target.closest('button[data-s]'); if (!b) return; const k = b.dataset.s; const id = Number(b.dataset.id);

@@ -54,3 +54,7 @@ test('화면 연결: 서가의 이름 가져오기는 이름만 읽고, 파일 �
   assert.ok(!/FileReader|\.text\(\)|arrayBuffer|readAs/.test(view.slice(view.indexOf('function confirmNames'))), '이름 가져오기는 파일 내용을 읽지 않는다');
   for (const f of ['scripture.js', 'sermon.js', 'sermon-view.js', 'library-view.js', 'library.js', 'libindex.js']) assert.ok(!/fetch\(|XMLHttpRequest|sendBeacon|WebSocket/.test(text('js/' + f)), f + ': 서버로 보내지 않는다');
 });
+
+test('‘9절부터 14절’처럼 풀어 쓴 범위도 읽는다', () => {
+  for (const t of ['요 1:9-14', '요한복음 1장 9절부터 14절', '요한복음 1장 9절-14절', '요한복음 1장 9-14절']) assert.deepEqual(SC.parseRef(t), { book: SC.parseRef('요 1:1').book, chapter: 1, from: 9, to: 14 }, t);
+});
