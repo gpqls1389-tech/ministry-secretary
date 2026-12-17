@@ -14,7 +14,7 @@ export function themeVars(id) {
   const p = th[2]; const w = t => mix(p, '#ffffff', t);
   return {
     '--c-primary': p, '--c-primary-dk': mix(p, '#000000', 0.72), '--c-primary-bg': w(0.18), '--c-primary-line': w(0.38), '--c-primary-grad': w(0.12),
-    '--c-page': w(0.15), '--c-card': w(0.08), '--c-raised': w(0.035), '--c-dim': w(0.11), '--c-soft': w(0.14), '--c-line': w(0.21), '--c-field': w(0.31), '--c-side': w(0.12),
+    '--c-page': w(0.15), '--c-card': w(0.08), '--c-raised': w(0.035), '--c-dim': w(0.11), '--c-soft': w(0.14), '--c-line': w(0.21), '--c-field': w(0.31), '--c-input': w(0.72), '--c-side': w(0.12),
   };
 }
 const ALL = Object.keys(themeVars('blue'));

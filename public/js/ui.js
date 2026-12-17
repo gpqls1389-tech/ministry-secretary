@@ -35,7 +35,7 @@ export async function enhanceDates(root) {
       } catch (e) { /* popover 미지원이면 달력이 대화상자 뒤에 가려질 수 있음 */ }
     };
     for (const input of inputs) {
-      const v = input.value; input.type = 'text'; input.value = v; input.placeholder = 'YYYY-MM-DD'; input.autocomplete = 'off'; input.maxLength = 10; input.setAttribute('inputmode', 'numeric');
+      const v = input.value; input.type = 'text'; input.value = v; input.placeholder = '예: 2026-12-25'; input.autocomplete = 'off'; input.maxLength = 10; input.setAttribute('inputmode', 'numeric');
       const cal = new Calendar(input, {
         inputMode: true, locale: 'ko-KR', firstWeekday: 0, selectedTheme: 'light', positionToInput: 'auto', selectedDates: DATE.test(v) ? [v] : [],
         onShow(self) { const cur = DATE.test(input.value) ? [input.value] : []; self.selectedDates = cur; if (cur[0]) { self.selectedYear = Number(cur[0].slice(0, 4)); self.selectedMonth = Number(cur[0].slice(5, 7)) - 1; } self.update({ dates: true, month: true, year: true }); toTop(self.context.mainElement, input); },
