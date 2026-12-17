@@ -42,7 +42,7 @@ export function detectBooks(text) {
 // ‘누가복음 2:1-7’, ‘눅 2:1~7’, ‘시 23’ 같은 표기 → { book, chapter, from, to } (못 읽으면 null)
 export function parseRef(text) {
   const t = String(text || '').trim(); if (!t) return null;
-  const m = t.match(/^([가-힣0-9]+(?:\s*[가-힣]+)?)\s*(\d{1,3})(?:\s*[:장.]\s*(\d{1,3})(?:\s*[-~–]\s*(\d{1,3}))?)?/);
+  const m = t.match(/^([가-힣0-9]+(?:\s*[가-힣]+)?)\s*(\d{1,3})(?:\s*[:장.]\s*(\d{1,3})(?:\s*(?:절\s*)?(?:[-~–]|부터)\s*(\d{1,3}))?)?/);
   if (!m) return null; const name = m[1].replace(/\s+/g, '').replace(/\d+$/, '');
   let id = null; for (const [n, i] of NAMES) if (name === n) { id = i; break; } if (id == null) id = ABBR.get(name) ?? null; if (id == null) { const d = detectBooks(name); id = d.length === 1 ? d[0] : null; }
   if (id == null) return null;
