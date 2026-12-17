@@ -4,7 +4,7 @@
 | 도구 | 상태 |
 |---|---|
 | Figma | 연결됨(학생 요금제, 자리 View). 파일 생성·Variables 쓰기 성공: https://www.figma.com/design/SdH7x4yjiJFlXnxyTpbgw9 |
-| Lucide | 미설치. 지금 아이콘(`public/js/icons.js`)은 직접 그린 SVG(24칸, 선 1.75, 둥근 끝)라 모양 규칙은 Lucide와 같음. 교체하려면 lucide-static 내려받기 승인 필요 |
+| Lucide | 1.93.0(ISC) 적용: `public/js/icons.js`의 업무 아이콘 21개만 복사, `THIRD_PARTY_NOTICES.md`에 고지 |
 | 브라우저 | 내장 브라우저 사용. Playwright는 Chrome 미설치로 실행 안 됨 |
 
 ## 지켜야 할 장점
@@ -21,10 +21,10 @@
 | 3 | 홍보 사이트 img | `phone-devices.png` 2MB, HTML·CSS·JS에서 참조를 찾지 못함 | 남음 — 확인 후 제거 |
 
 ## 아직 하지 않은 것
-Figma 컴포넌트·A/B/C 시안·프로토타입, 아이콘 교체, 홍보 사이트 이미지·카피·OG, 일러스트 교체, 사진·생성 프롬프트, 성능(LCP·CLS·INP) 측정, 사용자 시나리오, 125~200% 확대, 종합 점수.
+Figma 컴포넌트·A/B/C 시안·프로토타입, (업무 아이콘은 교체함, 닫기·화살표 등 글자 기호는 남음), 홍보 사이트 이미지·카피·OG, 일러스트 교체, 사진·생성 프롬프트, 성능(LCP·CLS·INP) 측정, 사용자 시나리오, 125~200% 확대, 종합 점수.
 
 ## 다음 단계
 1. 대표 화면(홈·출석) 시안 3안을 Figma에 만들고 하나를 고른다.
 2. 홍보 사이트 첫 화면(휴대폰 전용 그림 포함).
-3. 아이콘 결정(Lucide 교체 여부).
+3. 글자 기호(↑↓✕)를 아이콘으로 바꿀지 확인.
 4. 업무 시나리오(출석부터)와 style.css 정리.
