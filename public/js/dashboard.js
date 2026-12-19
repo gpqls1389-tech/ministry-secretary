@@ -4,7 +4,7 @@ export const addDays = (s, n) => new Date(Date.parse(s + 'T00:00:00Z') + n * DAY
 export const daysBetween = (from, to) => Math.round((Date.parse(to + 'T00:00:00Z') - Date.parse(from + 'T00:00:00Z')) / DAY);
 
 const byTime = (a, b) => String(a.time || '99:99').localeCompare(String(b.time || '99:99')) || a.id - b.id;
-export const servicesOn = (services, date) => services.filter(s => s.date === date).sort(byTime);
+export const servicesOn = (services, date) => services.filter(s => s.date === date && !s.cancelled).sort(byTime);
 
 // 모든 ‘출석 체크’ 진입 경로의 공통 규칙: 그날 예배가 하나면 바로 출석부, 여럿이면 고르기, 없으면 날짜 선택·예배 등록
 export function attendanceTarget(services, date) {
@@ -59,4 +59,17 @@ export function similarServices(services, { date, title = '', time = '' }, selfI
   const norm = v => String(v || '').replace(/\s+/g, '').replace(/예배$/, '');
   const mine = norm(title);
   return services.filter(s => s.id !== selfId && s.date === date && ((time && s.time === time) || (mine.length >= 2 && (norm(s.title).includes(mine) || (norm(s.title).length >= 2 && mine.includes(norm(s.title)))))));
+}
+
+// ----- 예배 상태(MB12.93) -----
+export const missingPrep = s => [!s.scripture && '성경 본문', !s.sermon_title && '설교 제목', !String(s.order_text || '').trim() && !(s.order_items || []).length && '순서'].filter(Boolean);
+// 한국 시각. t가 실제 오늘이 아니면(지난 날 기준 계산) 그날은 모두 시작한 것으로 본다
+export const kstClock = t => { const d = new Date(Date.now() + 9 * 36e5).toISOString(); return d.slice(0, 10) === t ? d.slice(11, 16) : '23:59'; };
+export const hasStarted = (s, t, now = kstClock(t)) => s.date < t || (s.date === t && (!s.time || s.time <= now));
+// [색, 글자]. a: attendanceSummary 결과
+export function serviceStatus(s, a, t, now) {
+  if (s.cancelled) return ['', '예배 취소'];
+  if (!a.recorded && !hasStarted(s, t, now)) { const n = missingPrep(s).length; return !n ? ['ok', '준비 완료'] : n === 3 && daysBetween(t, s.date) > 7 ? ['plan', '진행 예정'] : ['warn', '준비 중']; }
+  if (!a.recorded) return ['warn', '출석 기록 필요'];
+  return a.unrecorded.length ? ['warn', '출석 기록 중'] : ['ok', '기록 완료'];
 }
