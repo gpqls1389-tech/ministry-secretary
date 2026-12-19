@@ -2,13 +2,14 @@
 // 규칙: 사용자가 따로 말하기 전까지는 사이트를 고칠 때마다 번호를 하나씩 올립니다(MB11 → MB11.1 → MB11.2 …).
 //   1) 아래 CHANGELOG 맨 앞에 새 항목을 추가하고  2) VERSION 을 그 항목의 v 와 같게 바꿉니다(테스트가 둘이 같은지 확인합니다).
 // items 는 교사가 읽기 쉬운 짧은 문장으로 씁니다.
-export const VERSION = 'MB12.91';
+export const VERSION = 'MB12.92';
 
 // 데스크톱 프로그램(Windows 설치 파일). 사이트를 고칠 때마다 사이트 버전(MB11.N)과 같은 번호로 올립니다(MB11.5 ↔ 11.5.0).
 // desktop/package.json 의 version 과 같아야 하고, main 에 합쳐지면 GitHub Actions 가 설치 파일을 만들어 Release 로 올립니다(테스트가 세 값이 같은지 확인).
-export const DESKTOP = { version: '12.91.0', macFile: 'PHONE-Mac.dmg', macDownload: 'https://github.com/gpqls1389-tech/ministry-secretary/releases/latest/download/PHONE-Mac.dmg', file: 'PHONE-Setup.exe', download: 'https://github.com/gpqls1389-tech/ministry-secretary/releases/latest/download/PHONE-Setup.exe', page: 'https://github.com/gpqls1389-tech/ministry-secretary/releases/latest', sizeMB: 116 };
+export const DESKTOP = { version: '12.92.0', macFile: 'PHONE-Mac.dmg', macDownload: 'https://github.com/gpqls1389-tech/ministry-secretary/releases/latest/download/PHONE-Mac.dmg', file: 'PHONE-Setup.exe', download: 'https://github.com/gpqls1389-tech/ministry-secretary/releases/latest/download/PHONE-Setup.exe', page: 'https://github.com/gpqls1389-tech/ministry-secretary/releases/latest', sizeMB: 116 };
 
 export const CHANGELOG = [
+  { v: 'MB12.92', date: '2026-12-17', items: ['여러 예배가 있는 주에 출석 완료율이 100%인데 ‘기록 중’으로 보이던 것을 고쳤어요. 예배마다 완료 여부를 보여 주고, 미기록이 있으면 ‘잠정’이라고 표시해요.', '같은 날 비슷한 예배를 또 만들면 알려 드려요.', '홈 맨 위에 ‘지금 할 일’ 한 가지를 크게 보여 줘요. 출석이 남았으면 이어서 기록하는 버튼이 바로 나와요.', '출석을 한 명씩 큰 버튼으로 기록할 수 있어요. 휴대폰에서는 기본이고, 다른 기기는 ‘한 명씩 기록’을 누르세요.'] },
   { v: 'MB12.91', date: '2026-12-17', items: ['입력칸 테두리와 옅은 보조 글씨를 더 또렷하게 했어요.', '메뉴 아이콘을 새 모양(Lucide)으로 바꿨어요.'] },
   { v: 'MB12.90', date: '2026-12-17', items: ['입력칸을 다듬었어요. 휴대폰에서 누를 때 화면이 확대되지 않고, 예배 순서의 담당 칸과 진행 메모가 넓어졌어요.', '성경 본문·공과·명단 붙여 넣기 예시를 알기 쉽게 바꾸고, 생일은 달력에서 고를 수 있어요.', '‘요한복음 1장 9절부터 14절’처럼 적어도 본문을 읽어요.'] },
   { v: 'MB12.89', date: '2026-12-16', items: ['전체 사역 현황에서 미기록이 남은 부서는 ‘출석 7/9명, 기록 중’으로 보여 주고, 바로 이어서 기록할 수 있어요.', '홈 화면을 오늘의 예배·급한 일·빠른 실행·이번 주 일정·돌봄 순서로 정리했어요.'] },
