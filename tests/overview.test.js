@@ -149,3 +149,20 @@ test('일부 미기록이면 이어서 기록할 예배(openSvc)를 알려 주�
   s.setAttendance(s1, p2, false); w = OV.weekAttendance(s, '2026-11-29', T).get(a);
   assert.deepEqual([w.state, w.openSvc], ['done', null]);
 });
+
+test('같은 주에 예배가 둘이고 하나만 덜 기록했으면 완료율은 100%가 아니고 잠정 상태다', () => {
+  const s = fresh(); const [a] = ids(s); const p1 = person(s, '가', a, 2018), p2 = person(s, '나', a, 2018);
+  const s1 = service(s, a, '2026-11-29'), s2 = service(s, a, '2026-11-29', { title: '저녁예배', time: '19:00' });
+  s.setAttendance(s1, p1, true); s.setAttendance(s1, p2, true); s.setAttendance(s2, p1, true);
+  const w = OV.weekAttendance(s, '2026-11-29', T).get(a);
+  assert.deepEqual([w.state, w.completion, w.unrecorded, w.openSvc, w.per.length, w.ofEnrolled], ['partial', 75, 1, s2, 2, 100]);
+});
+
+test('같은 날짜의 비슷한 예배를 알려 준다', async () => {
+  const { similarServices } = await import('../public/js/dashboard.js');
+  const list = [{ id: 1, date: '2026-12-20', title: '어린이 주일예배', time: '11:00' }];
+  assert.equal(similarServices(list, { date: '2026-12-20', title: '어린이주일 예배' }).length, 1);
+  assert.equal(similarServices(list, { date: '2026-12-20', title: '새벽기도', time: '11:00' }).length, 1);
+  assert.equal(similarServices(list, { date: '2026-12-27', title: '어린이 주일예배' }).length, 0);
+  assert.equal(similarServices(list, { date: '2026-12-20', title: '어린이 주일예배' }, 1).length, 0);
+});

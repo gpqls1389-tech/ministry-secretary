@@ -25,7 +25,7 @@ export function makeHome(ctx) {
       return `<div class="svnone"><p class="blank">오늘은 등록된 예배가 없어요.${next ? ` 다음 예배: <a href="#service/${next.id}">${esc(md(next.date))} ${esc(next.title)}</a>` : ''}</p><div class="row noprint"><button class="pri" data-go="#checkin">다른 날짜 출석</button><button data-act="newService">예배 등록</button></div></div>`;
     }
     return todays.map(s => { const a = attendanceSummary(s, people, S.attendance, today()); const done = a.total > 0 && !a.unrecorded.length;
-      return `<div class="svrow"><a class="svinfo" href="#service/${s.id}"><b>${esc(s.title)}</b><small>${[s.time, s.place, s.sermon_title].filter(Boolean).map(esc).join(' · ') || '시간 미정'}</small></a>${deptTag(s.dept_id)}<span class="svcount ${done ? 'done' : ''}">${a.recorded ? `출석 ${a.present}/${Math.max(a.total, a.recorded)}` : `명단 ${a.total}명`}</span><button class="${done ? '' : 'pri'} noprint" data-go="#att/${s.id}">${done ? '출석 현황' : a.recorded ? '출석 이어서' : '출석 체크'}</button></div>`; }).join('');
+      return `<div class="svrow"><a class="svinfo" href="#service/${s.id}"><b>${esc(s.title)}</b><small>${[s.time, s.place, s.sermon_title].filter(Boolean).map(esc).join(' · ') || '시간 미정'}</small></a>${deptTag(s.dept_id)}<span class="svcount ${done ? 'done' : ''}">${a.recorded ? `출석 ${a.present}/${Math.max(a.total, a.recorded)}${a.unrecorded.length ? ` · 미기록 ${a.unrecorded.length}` : ''}` : `명단 ${a.total}명`}</span><button class="${done ? '' : 'pri'} noprint" data-go="#att/${s.id}">${done ? '출석 현황' : a.recorded ? '출석 이어서' : '출석 체크'}</button></div>`; }).join('');
   }
 
   // 내가 적은 할 일(부서 홈과 전체 현황이 함께 쓴다)
@@ -54,9 +54,22 @@ export function makeHome(ctx) {
 
     // ③ 오늘 일정 + 급한 일
     const sched = onDay(t).filter(i => i.type !== 'service').map(i => `<a class="care" ${i.type === 'birthday' ? `data-act="personCard" data-id="${i.id}"` : `href="#${i.type}/${i.id}"`}><i aria-hidden="true"></i><span><b>${esc(i.title)}</b><small>${[i.time, i.type === 'event' ? '행사' : i.kind || '일정'].filter(Boolean).map(esc).join(' · ')}</small></span></a>`);
-    const urg = urgent.map(c => `<a class="care p${c.pri}" href="#${c.go}"><i aria-hidden="true"></i><span><b>${esc(c.title)}</b><small>${esc(c.reason)}${c.detail ? ' · ' + esc(c.detail) : ''}</small></span><em class="tag bad">급함</em></a>`);
+    const urgAll = urgent.map(c => `<a class="care p${c.pri}" href="#${c.go}"><i aria-hidden="true"></i><span><b>${esc(c.title)}</b><small>${esc(c.reason)}${c.detail ? ' · ' + esc(c.detail) : ''}</small></span><em class="tag bad">급함</em></a>`);
 
     const todoHtml = todoSection();
+
+    // B안(MB12.92): 지금 할 일 한 가지를 크게. 오늘 예배의 출석이 남았으면 그것, 없으면 가장 급한 일
+    const sums = todays.map(x => ({ s: x, a: attendanceSummary(x, S0.people, S0.attendance, t) }));
+    const heroOpen = sums.find(x => x.a.total > 0 && x.a.unrecorded.length);
+    const heroCovers = todays.length > 0 && sums.every(x => x.a.total > 0);
+    let heroHtml = ''; let urgRest = urgent;
+    const heroCard = (title, sub, pct, go, btnTxt, pri = true, more = '') => `<section class="lst d-worship d-hero" aria-labelledby="hero-t"><p class="hk">지금 할 일</p><h2 class="ht" id="hero-t">${title}</h2><p class="hs">${sub}</p>${pct === null ? '' : `<div class="hbar" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${pct}" aria-label="출석 기록 진행"><i style="width:${pct}%"></i></div>`}<div class="row noprint"><button class="${pri ? 'pri ' : ''}hbtn" data-go="${go}">${btnTxt}</button></div>${more}</section>`;
+    const otherSv = (cur) => { const o = todays.filter(x => x.id !== cur); return o.length ? `<p class="fine noprint hmore">오늘 예배 ${o.length}개 더: ${o.map(x => `<a href="#service/${x.id}">${esc(x.title)}</a>`).join(' · ')}</p>` : ''; };
+    if (heroCovers && heroOpen) { const { s, a } = heroOpen; heroHtml = heroCard(`${esc(s.title)} ${a.recorded ? '출석 이어서 기록' : '출석 기록'}`, `명단 ${a.total}명 중 ${a.recorded}명 기록 · 미기록 ${a.unrecorded.length}명`, Math.min(100, Math.round(a.recorded / a.total * 100)), `#att/${s.id}`, `${esc(md(s.date))} ${esc(s.title)} ${a.recorded ? '이어서 기록' : '출석 기록'}`, true, otherSv(s.id)); }
+    else if (heroCovers) { const { s, a } = sums[0]; heroHtml = heroCard(`${esc(s.title)} 출석 기록 완료`, `출석 ${a.present}명 · 결석 ${a.absent}명`, 100, `#att/${s.id}`, '출석 현황', false, otherSv(s.id)); }
+    else if (!todays.length && urgent.length) { const c = urgent[0]; urgRest = urgent.slice(1); heroHtml = heroCard(esc(c.title), `${esc(c.reason)}${c.detail ? ' · ' + esc(c.detail) : ''}`, null, `#${c.go}`, '열어서 처리'); }
+
+    const urg = urgAll.slice(urgent.length - urgRest.length);
 
     // ④ 돌봄·연락
     const careRows = care.map(c => `<button type="button" class="care ${c.over ? 'p1' : ''}" data-act="careOpen" data-id="${c.personId}" data-go-kind="${c.go}" data-dept-id="${c.deptId}"><i aria-hidden="true"></i><span><b>${esc(c.name)}</b><small>${esc(c.reason)}</small></span>${deptTag(c.deptId)}</button>`);
@@ -100,7 +113,7 @@ export function makeHome(ctx) {
 
     page('', '홈', '', `${backupNote}${fresh ? guide : ''}
     <div class="dash"><div class="dcol">
-      <section class="lst d-worship">${head('오늘의 예배와 출석', todays.length || '', '<a data-go="#services">예배 보기</a>')}${serviceRows(todays, services)}</section>
+      ${heroHtml || `<section class="lst d-worship">${head('오늘의 예배와 출석', todays.length || '', '<a data-go="#services">예배 보기</a>')}${serviceRows(todays, services)}</section>`}
       <section class="lst d-today">${head('오늘 일정과 급한 일', sched.length + urg.length || '', '<a data-go="#plan">일정 보기</a>')}${list('today', [...urg, ...sched], '오늘 잡힌 일정이나 급한 업무가 없어요.')}</section>
       <div class="d-todo">${todoHtml}</div>
       </div><div class="dcol">

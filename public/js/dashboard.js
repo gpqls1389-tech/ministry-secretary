@@ -53,3 +53,10 @@ export function dueLabel(due, t) {
   if (!due) return ['', '기한 없음']; const n = daysBetween(t, due);
   return n < 0 ? ['bad', `${-n}일 지남`] : n === 0 ? ['bad', '오늘'] : n <= 3 ? ['warn', `D-${n}`] : ['', `D-${n}`];
 }
+
+// 같은 날짜에 이름이 비슷하거나 시간이 같은 예배(중복 등록 안내용)
+export function similarServices(services, { date, title = '', time = '' }, selfId) {
+  const norm = v => String(v || '').replace(/\s+/g, '').replace(/예배$/, '');
+  const mine = norm(title);
+  return services.filter(s => s.id !== selfId && s.date === date && ((time && s.time === time) || (mine.length >= 2 && (norm(s.title).includes(mine) || (norm(s.title).length >= 2 && mine.includes(norm(s.title)))))));
+}

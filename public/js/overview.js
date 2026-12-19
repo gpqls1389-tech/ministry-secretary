@@ -79,9 +79,13 @@ export function weekAttendance(store, day, t = store.today()) {
     return new Map(store.depts().map(d => {
       const mine = list.filter(x => x.s.dept_id === d.id); const held = mine.filter(x => x.s.date <= t || x.recorded.size);
       const u = k => new Set(held.flatMap(x => [...x[k]])); const enrolled = u('enrolled'), recorded = u('recorded'), present = u('present');
-      const state = !mine.length ? 'none' : !held.length ? 'upcoming' : !recorded.size ? 'unrecorded' : held.some(x => x.recorded.size < x.enrolled.size) ? 'partial' : 'done';
-      return [d.id, { from, to, state, services: mine.length, enrolled: enrolled.size, recorded: recorded.size, present: present.size, absent: recorded.size - present.size, unrecorded: enrolled.size - recorded.size,
-        rate: pct(present.size, recorded.size), completion: held.length ? pct(recorded.size, enrolled.size) : null, estimated: held.some(x => x.estimated), presentIds: present, openSvc: (held.find(x => x.recorded.size < x.enrolled.size) || {}).s?.id || null }];
+      // 완료 여부·완료율은 예배마다 센다(MB12.92). 사람을 합쳐 세면 한 예배가 덜 끝나도 100%로 보인다
+      const per = held.map(x => ({ id: x.s.id, title: x.s.title, date: x.s.date, time: x.s.time, enrolled: x.enrolled.size, recorded: [...x.enrolled].filter(v => x.recorded.has(v)).length }));
+      const open = per.filter(p => p.recorded < p.enrolled); const slots = per.reduce((n, p) => n + p.enrolled, 0); const filled = per.reduce((n, p) => n + p.recorded, 0);
+      const missing = new Set(held.flatMap(x => [...x.enrolled].filter(v => !x.recorded.has(v))));
+      const state = !mine.length ? 'none' : !held.length ? 'upcoming' : !recorded.size ? 'unrecorded' : open.length ? 'partial' : 'done';
+      return [d.id, { from, to, state, services: mine.length, enrolled: enrolled.size, recorded: recorded.size, present: present.size, absent: recorded.size - present.size, unrecorded: missing.size,
+        rate: pct(present.size, recorded.size), ofEnrolled: recorded.size ? pct(present.size, enrolled.size) : null, completion: held.length && slots ? Math.min(open.length ? 99 : 100, pct(filled, slots)) : null, slots, filled, per, estimated: held.some(x => x.estimated), presentIds: present, openSvc: open[0]?.id || null }];
     }));
   });
 }
@@ -148,7 +152,7 @@ export function summary(store, t = store.today(), rows = deptRows(store, t)) {
   return {
     depts: rows.length, ...headcount(S.people), suspects: suspects(store).length,
     attendance: rec.length ? { present, recorded: base, rate: pct(present, base), depts: rec.length } : null,
-    completion: held.length ? pct(sum(held, r => r.att.recorded), sum(held, r => r.att.enrolled)) : null,
+    completion: held.length ? Math.min(held.some(r => r.att.state !== 'done') ? 99 : 100, pct(sum(held, r => r.att.filled), sum(held, r => r.att.slots))) : null,
     pending: rows.filter(r => r.att.state === 'unrecorded' || r.att.state === 'partial').length,
     events: ongoingEvents(store, t).length, tasks: openTasks(store, t).length, check: workItems(store, t).filter(x => x.level <= 3).length,
   };
