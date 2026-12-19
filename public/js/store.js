@@ -273,7 +273,7 @@ export function createStore(storage, today = kstToday) {
         else if (p.today) cards.push({ pri: 2, kind: 'event', id: e.id, title: e.title, reason: `오늘 마감 업무 ${p.today}건`, detail: p.next ? p.next.title : '', go: `event/${e.id}` });
         else if (p.days >= 0 && p.days <= 14) cards.push({ pri: 3, kind: 'event', id: e.id, title: e.title, reason: `D-${p.days} · 남은 업무 ${p.open}건`, detail: p.next ? `다음: ${p.next.title}${p.next.due ? ' · ' + p.next.due : ''}` : '', go: `event/${e.id}` });
       }
-      for (const s of S.services) if (s.date >= t && s.date <= wk && (!deptId || s.dept_id === deptId) && !String(s.order_text || '').trim()) cards.push({ pri: 3, kind: 'service', id: s.id, title: s.title, reason: `${s.date} 예배 순서 미입력`, detail: '', go: `service/${s.id}` });
+      for (const s of S.services) if (!s.cancelled && s.date >= t && s.date <= wk && (!deptId || s.dept_id === deptId) && !String(s.order_text || '').trim()) cards.push({ pri: 3, kind: 'service', id: s.id, title: s.title, reason: `${s.date} 예배 순서 미입력`, detail: '', go: `service/${s.id}` });
       const care = (S.visits || []).filter(v => v.follow_up && v.follow_up >= t && v.follow_up <= wk && (!deptId || (person(v.person_id) || {}).dept_id === deptId)).length;
       if (care) cards.push({ pri: 4, kind: 'care', id: 0, title: '돌봄 연락 예정', reason: `이번 주 ${care}건`, detail: '', go: 'people' });
       // 시험 기간과 겹치는 행사(중고등부 등)
@@ -637,6 +637,7 @@ export function createStore(storage, today = kstToday) {
     },    schedule: id => (S.schedules || []).find(s => s.id === id),
     schedules(deptId) { return (S.schedules || []).filter(s => !deptId || s.dept_id === deptId || s.dept_id === 0).sort((a, b) => a.date.localeCompare(b.date) || (a.time || '').localeCompare(b.time || '')); },
     deleteSchedule(id) { S.schedules = (S.schedules || []).filter(s => s.id !== id); save(); },
+    setServiceCancelled(id, on) { const x = S.services.find(v => v.id === id); if (!x) throw new ValidationError('예배를 찾을 수 없습니다.'); if (on) x.cancelled = true; else delete x.cancelled; save(); },
     cloneService(id, newDate) { const s = S.services.find(x => x.id === id); return api.saveService({ ...s, id: undefined, date: newDate }); }, // 순서·담당만 복제, 출석은 복제 안 함
     service: id => S.services.find(s => s.id === id),
     services(deptId) { return S.services.filter(s => !deptId || s.dept_id === deptId).sort((a, b) => b.date.localeCompare(a.date)); },

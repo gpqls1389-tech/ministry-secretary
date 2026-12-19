@@ -177,15 +177,20 @@ export function makeOverview(ctx) {
     try { store.saveReport({ week: cur.R.from, dept_id: cur.dept, ...f, body: status !== 'final' && f.body === cur.auto ? '' : f.body, status }); cur.saved = store.report(cur.R.from, cur.dept); return true; } catch (e) { toast(e.message, true); return false; }
   };
   function weekrep() {
-    UI.weekDay = UI.weekDay || today(); const dept = did() || 0; const filtered = !did() && UI.flt.size > 0;
+    UI.weekDay = UI.weekDay || (UI.dweek ? OV.dashWeek(store, UI.dweek, today()).from : today()); const dept = did() || 0; const filtered = !did() && UI.flt.size > 0;
     const R = OV.weekReport(store, UI.weekDay, today(), { depts: scope() }); const saved = filtered ? null : store.report(R.from, dept); const final = !!saved && saved.status === 'final';
     cur = { R, dept, saved, auto: OV.reportText(R), canSave: !filtered && !final };
     const val = k => (saved ? saved[k] : ''); const text = OV.fullReportText(val('body') || cur.auto, saved || {}); const list = store.reports().filter(r => !did() || r.dept_id === did());
-    const status = filtered ? '<span class="tag">필터 보기</span>' : final ? `<span class="tag ok">확정 ${esc(saved.updated)}</span>` : saved ? `<span class="tag warn">임시 저장 ${esc(saved.updated)}</span>` : '<span class="tag">저장 전</span>';
+    const edited = !!(saved && saved.body && saved.body !== cur.auto);
+    const noAtt = R.blocks.some(b => b.check.some(x => x.includes('출석')));
+    const thisMon = OV.weekStart(today()); const weekSeg = `<span class="seg" role="group" aria-label="보고 주">${[['이번 주', thisMon], ['지난주', new Date(Date.parse(thisMon + 'T00:00:00Z') - 7 * 864e5).toISOString().slice(0, 10)]].map(([l, d]) => `<button type="button" class="sm ${R.from === d ? 'on' : ''}" data-act="repWeek" data-d="${d}" aria-pressed="${R.from === d}">${l}</button>`).join('')}</span>`;
+    const status = filtered ? '<span class="tag">필터 보기</span>' : final ? `<span class="tag ok">확정 ${esc(saved.updated)}</span>` : saved ? `<span class="tag warn">작성 중 · 임시 저장 ${esc(saved.updated)}</span>` : '<span class="tag">작성 전</span>';
     page('', '주간 사역 보고', `${md(R.from)} ~ ${md(R.to)}`, `${tabs('weekrep')}${filterBar()}
-      <div class="row noprint ovbar"><div class="mnav"><button data-act="repShift" data-n="-7" aria-label="이전 주">‹</button><b>${esc(md(R.from))} 주</b><button data-act="repShift" data-n="7" aria-label="다음 주">›</button></div>${status}<span class="sp"></span><button data-act="repCopy">복사</button><button data-act="repPrint">인쇄·PDF</button><button data-act="repCsv">CSV 내보내기</button></div>
+      <div class="row noprint ovbar"><div class="mnav"><button data-act="repShift" data-n="-7" aria-label="이전 주">‹</button><b>${esc(md(R.from))} 주</b><button data-act="repShift" data-n="7" aria-label="다음 주">›</button></div>${weekSeg}${status}<span class="tag">${dept ? esc(nameOf(dept)) + ' 보고서' : '전체 교회 보고서'}</span><span class="sp"></span><button data-act="repCopy">복사</button><button data-act="repPrint">인쇄·PDF</button><button data-act="repCsv">CSV 내보내기</button></div>
+      ${noAtt ? '<div class="callout warn noprint small"><span></span><div>출석 기록이 덜 끝난 예배가 있어요. 보고서의 출석 숫자는 잠정이에요. <a href="#checkin">출석 기록하기</a></div></div>' : ''}
       ${filtered ? '<p class="basis noprint">부서 필터를 켠 상태에서는 보기만 해요. 저장·확정은 ‘모든 부서’이거나 부서 하나를 고른 화면에서 해요.</p>' : final ? '<div class="row noprint ovbar"><button data-act="repReopen">확정 풀고 고치기</button><button class="dng" data-act="repDel">삭제</button></div>' : `<section class="repedit noprint">
-        <label class="f">보고서 본문 <span class="mute small">자동으로 채워져요. 고치면 고친 글을 저장해요.</span><textarea data-rep="body" rows="14" maxlength="20000">${esc(val('body') || cur.auto)}</textarea></label>
+        ${edited ? `<div class="callout warn small"><span></span><div>본문을 직접 고쳤어요. 고친 글은 그대로 두고, 이후 새로 입력한 기록은 본문에 저절로 들어가지 않아요.<details><summary>지금의 자동 내용 보기</summary><pre class="repauto">${esc(cur.auto)}</pre></details></div></div>` : ''}
+        <label class="f">보고서 본문 <span class="tag">${edited ? '직접 고친 글' : '자동 작성'}</span> <span class="mute small">${edited ? '아래 ‘본문을 자동 내용으로’를 누르면 되돌려요.' : '자동으로 채워져요. 고치면 고친 글을 저장해요.'}</span><textarea data-rep="body" rows="14" maxlength="20000">${esc(val('body') || cur.auto)}</textarea></label>
         ${OV.REPORT_NOTES.map(([k, l]) => `<label class="f">${l}<textarea data-rep="${k}" rows="3" maxlength="3000">${esc(val(k) || '')}</textarea></label>`).join('')}
         <div class="row ovbar"><button class="pri" data-act="repDraft">임시 저장</button><button data-act="repFinal">확정</button><button class="ghost" data-act="repReset">본문을 자동 내용으로</button>${saved ? '<span class="sp"></span><button class="dng" data-act="repDel">삭제</button>' : ''}</div></section>`}
       <article class="a4doc" id="a4doc">${docHtml(text)}</article>
@@ -193,6 +198,7 @@ export function makeOverview(ctx) {
       <section class="lst noprint"><header class="lh"><h2>저장한 보고서</h2>${list.length ? `<span class="n">${list.length}</span>` : ''}</header>${list.map(r => `<button type="button" class="workrow" data-act="repOpen" data-week="${r.week}" data-dept="${r.dept_id}"><span class="tag ${r.status === 'final' ? 'ok' : 'warn'}">${r.status === 'final' ? '확정' : '임시'}</span><span class="sp"><b>${esc(md(r.week))} 주</b><small>${esc(r.dept_id ? nameOf(r.dept_id) : '모든 부서')} · ${esc(r.updated)}</small></span></button>`).join('') || '<p class="blank">저장한 보고서가 아직 없어요.</p>'}</section>`);
   }
   Object.assign(ACT, {
+    repWeek: d => { UI.weekDay = d.d; render(); },
     repCopy: () => copyText(repText()),
     repPrint: () => { document.getElementById('a4doc').innerHTML = docHtml(repText()); window.print(); },
     repCsv: () => { const f = repFields(); download(`포네_주간보고_${cur.R.from}.csv`, toCsv([...OV.reportRows(cur.R), ...OV.REPORT_NOTES.filter(([k]) => f[k]).map(([k, l]) => ['', l, f[k]])])); },
@@ -257,7 +263,7 @@ export function makeOverview(ctx) {
     calMode: d => { UI.calMode = d.k; if (d.k === 'week') UI.calDay = today().startsWith(UI.month) ? today() : `${UI.month}-01`; else UI.month = (UI.calDay || today()).slice(0, 7); render(); },
     calShift: d => { UI.calDay = addDays(UI.calDay || today(), Number(d.n)); UI.month = UI.calDay.slice(0, 7); render(); },
     calType: d => { if (!UI.calTypes.delete(d.k)) UI.calTypes.add(d.k); if (UI.calTypes.size === OV.CAL_TYPES.length) UI.calTypes.clear(); render(); },
-    dashWeek: d => { UI.dweek = d.k; render(); },
+    dashWeek: d => { UI.dweek = d.k; UI.weekDay = null; render(); },
     ovFold: d => { const id = Number(d.id); if (!UI.open.delete(id)) UI.open.add(id); const on = UI.open.has(id); const b = document.querySelector(`.depttable .fold[data-id="${id}"]`); b.closest('tr').classList.toggle('open', on); b.setAttribute('aria-expanded', on); b.textContent = on ? '접기' : '펼치기'; },
     searchPerson: d => { const p = store.person(Number(d.id)); if (!p) return; if (!did()) UI.flt.clear(); UI.peopleTab = 'roster'; UI.pstatus = p.status; UI.pq = p.name; goTo('people'); },
     attKind: d => { if (d.k === 'custom' && !UI.att.from) [UI.att.from, UI.att.to] = OV.periodRange('month', today()); UI.att.kind = d.k; render(); },

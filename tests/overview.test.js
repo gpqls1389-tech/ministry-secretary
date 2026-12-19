@@ -166,3 +166,29 @@ test('같은 날짜의 비슷한 예배를 알려 준다', async () => {
   assert.equal(similarServices(list, { date: '2026-12-27', title: '어린이 주일예배' }).length, 0);
   assert.equal(similarServices(list, { date: '2026-12-20', title: '어린이 주일예배' }, 1).length, 0);
 });
+
+test('취소한 예배는 출석 집계·할 일에서 빠지고, 누락 업무는 처리하면 사라진다', async () => {
+  const s = fresh(); const [a] = ids(s); const p1 = person(s, '가', a, 2018);
+  const s1 = service(s, a, '2026-11-29'), s2 = service(s, a, '2026-11-29', { title: '저녁예배', time: '19:00' });
+  s.setAttendance(s1, p1, true);
+  const cats = () => OV.workItems(s, T).filter(w => w.deptId === a).map(w => w.cat);
+  assert.ok(cats().includes('attend')); assert.ok(cats().includes('schedule')); assert.ok(cats().includes('report'));
+  s.setServiceCancelled(s2, true);
+  assert.equal(OV.weekAttendance(s, '2026-11-29', T).get(a).state, 'done');
+  assert.ok(!cats().includes('attend'));
+  service(s, a, '2026-12-06'); assert.ok(!cats().includes('schedule'));
+  s.saveReport({ week: '2026-11-23', dept_id: a, status: 'final', body: '' }); assert.ok(!cats().includes('report'));
+});
+
+test('예배 상태: 시작 전에는 준비 상태, 시작 후에는 출석 기록 상태', async () => {
+  const { serviceStatus } = await import('../public/js/dashboard.js');
+  const sv = { date: '2026-12-06', time: '11:00', scripture: '요 3:16', sermon_title: '사랑', order_text: '찬양' };
+  const none = { recorded: 0, unrecorded: [1, 2] };
+  assert.equal(serviceStatus(sv, none, T)[1], '준비 완료');
+  assert.equal(serviceStatus({ ...sv, sermon_title: '' }, none, T)[1], '준비 중');
+  assert.equal(serviceStatus({ date: '2026-12-27' }, none, T)[1], '진행 예정');
+  assert.equal(serviceStatus({ ...sv, date: '2026-11-29' }, none, T)[1], '출석 기록 필요');
+  assert.equal(serviceStatus({ ...sv, date: '2026-11-29' }, { recorded: 1, unrecorded: [2] }, T)[1], '출석 기록 중');
+  assert.equal(serviceStatus({ ...sv, date: '2026-11-29' }, { recorded: 2, unrecorded: [] }, T)[1], '기록 완료');
+  assert.equal(serviceStatus({ ...sv, cancelled: true }, none, T)[1], '예배 취소');
+});

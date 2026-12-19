@@ -4,7 +4,7 @@
 //  · 출석률 = 출석 ÷ 기록한 인원(출석+결석). 기록 완료율 = 기록한 인원 ÷ 재적. 기록이 없으면 null(0명 출석과 구분).
 //  · 인원: 명단의 ‘재적(활동)’ 상태. 사용자가 같은 사람으로 연결한 기록(member_id)만 한 사람으로 센다.
 //  · 업무: 취소하지 않은 행사의 끝나지 않은 준비 업무.
-import { addDays, daysBetween, careContacts } from './dashboard.js';
+import { addDays, daysBetween, careContacts, missingPrep, hasStarted } from './dashboard.js';
 import { afterLine, sermonDate } from './sermon.js';
 import { retroLine } from './store.js';
 
@@ -55,7 +55,7 @@ export function linkedGroups(people) {
 
 const regulars = store => memo(store, 'regular', () => {
   const members = store.activeMembers();
-  return store.get().services.filter(s => s.kind === 'regular').sort(byDate).map(s => ({ s, ...store.serviceStat(s.id, members) }));
+  return store.get().services.filter(s => s.kind === 'regular' && !s.cancelled).sort(byDate).map(s => ({ s, ...store.serviceStat(s.id, members) }));
 });
 
 // 부서별 출석 회차(날짜 오름차순). 같은 날 예배가 여럿이면 사람을 한 번만 센다. all: 기록이 없는 지난 회차도 포함(완료율 계산용)
@@ -77,7 +77,7 @@ export function weekAttendance(store, day, t = store.today()) {
   return memo(store, `week:${from}:${t}`, () => {
     const list = regulars(store).filter(x => x.s.date >= from && x.s.date <= to);
     return new Map(store.depts().map(d => {
-      const mine = list.filter(x => x.s.dept_id === d.id); const held = mine.filter(x => x.s.date <= t || x.recorded.size);
+      const mine = list.filter(x => x.s.dept_id === d.id); const held = mine.filter(x => x.recorded.size || hasStarted(x.s, t)); // 시작 전 예배는 누락으로 보지 않는다
       const u = k => new Set(held.flatMap(x => [...x[k]])); const enrolled = u('enrolled'), recorded = u('recorded'), present = u('present');
       // 완료 여부·완료율은 예배마다 센다(MB12.92). 사람을 합쳐 세면 한 예배가 덜 끝나도 100%로 보인다
       const per = held.map(x => ({ id: x.s.id, title: x.s.title, date: x.s.date, time: x.s.time, enrolled: x.enrolled.size, recorded: [...x.enrolled].filter(v => x.recorded.has(v)).length }));
@@ -102,9 +102,9 @@ export function openTasks(store, t = store.today()) {
     .map(k => ({ ...k, dept_id: k.event.dept_id, overdue: !!k.due && k.due < t })); });
 }
 export const ongoingEvents = (store, t = store.today()) => store.get().events.filter(e => e.status === 'planned' && e.end_date >= t).sort((a, b) => a.start_date.localeCompare(b.start_date));
-export const missingPrep = s => [!s.scripture && '성경 본문', !s.sermon_title && '설교 제목', !String(s.order_text || '').trim() && !(s.order_items || []).length && '순서'].filter(Boolean);
+export { missingPrep };
 
-export const WORK_CATS = [['overdue', '기한 지난 업무'], ['today', '오늘 마감'], ['service', '예배 준비 미완료'], ['event', '다가오는 행사'], ['away', '장기 부재'], ['newcomer', '새가족 후속'], ['care', '돌봄 연락']];
+export const WORK_CATS = [['overdue', '기한 지난 업무'], ['today', '오늘 마감'], ['service', '예배 준비 미완료'], ['event', '다가오는 행사'], ['away', '장기 부재'], ['newcomer', '새가족 후속'], ['care', '돌봄 연락'], ['attend', '출석 기록'], ['consent', '동의 확인'], ['schedule', '일정 미등록'], ['report', '사역 보고']];
 // 확인이 필요한 일 목록. level 1 지남 · 2 오늘 · 3 곧 · 4 살펴보기
 export function workItems(store, t = store.today()) {
   return memo(store, `work:${t}`, () => collectWork(store, t));
@@ -112,13 +112,28 @@ export function workItems(store, t = store.today()) {
 function collectWork(store, t) {
   const out = []; const S = store.get(); const week = addDays(t, 7);
   for (const k of openTasks(store, t)) if (k.due && k.due <= t) out.push({ cat: k.due < t ? 'overdue' : 'today', level: k.due < t ? 1 : 2, date: k.due, deptId: k.dept_id, title: k.title, detail: k.event.title + (k.assignee ? ' · ' + k.assignee : ''), href: `#event/${k.event_id}` });
-  for (const s of S.services) { if (s.date < t || s.date > week) continue; const miss = missingPrep(s); if (miss.length) out.push({ cat: 'service', level: s.date === t ? 2 : 3, date: s.date, deptId: s.dept_id, title: s.title, detail: `비어 있음: ${miss.join('·')}`, href: `#service/${s.id}` }); }
+  for (const s of S.services) { if (s.cancelled || s.date < t || s.date > week) continue; const miss = missingPrep(s); if (miss.length) out.push({ cat: 'service', level: s.date === t ? 2 : 3, date: s.date, deptId: s.dept_id, title: s.title, detail: `비어 있음: ${miss.join('·')}`, href: `#service/${s.id}` }); }
   const open = new Map(); for (const k of openTasks(store, t)) open.set(k.event_id, (open.get(k.event_id) || 0) + 1);
   for (const e of ongoingEvents(store, t)) { const n = daysBetween(t, e.start_date); if (n > 30) continue; out.push({ cat: 'event', level: n <= 7 ? 3 : 4, date: e.start_date, deptId: e.dept_id, title: e.title, detail: `${n < 0 ? '진행 중' : n === 0 ? '오늘 시작' : 'D-' + n}${open.get(e.id) ? ` · 남은 업무 ${open.get(e.id)}건` : ''}`, href: `#event/${e.id}` }); }
   const due = new Set(store.awayList(null, t).filter(a => a.due).map(a => a.person.id));
   for (const a of store.awayList(null, t)) { const p = a.person; out.push({ cat: 'away', level: due.has(p.id) ? 3 : 4, date: '', deptId: p.dept_id, title: p.name, detail: `${(p.away && p.away.reason) || '장기 부재'}${due.has(p.id) ? ' · 연락할 때' : ''}`, person: p.id, go: 'away' }); }
   for (const n of store.newcomers(null, t)) if (n.next) out.push({ cat: 'newcomer', level: n.days >= 14 ? 3 : 4, date: n.person.newcomer.reg, deptId: n.person.dept_id, title: n.person.name, detail: `${n.days}일째 · 다음: ${n.next[1]}`, person: n.person.id, go: 'newcomer' });
   for (const c of careContacts(store, null, t)) if (c.key[0] === 'v') out.push({ cat: 'care', level: c.over ? 1 : c.order === 0 ? 2 : 3, date: addDays(t, c.order), deptId: c.deptId, title: c.name, detail: c.reason, person: c.personId, go: 'visit' });
+  // 빠지기 쉬운 일(MB12.93): 지난주·이번 주 출석 누락, 동의 기록, 정기예배 미등록, 지난주 사역 보고. 처리하면 저절로 사라진다
+  const thisMon = mondayOf(t); const lastMon = addDays(thisMon, -7);
+  for (const x of regulars(store)) { const s = x.s; if (s.date < lastMon || s.date > t || !x.enrolled.size || !hasStarted(s, t)) continue;
+    const left = [...x.enrolled].filter(v => !x.recorded.has(v)).length; if (!left) continue;
+    out.push({ cat: 'attend', level: s.date < thisMon ? 1 : 2, date: s.date, deptId: s.dept_id, title: s.title, detail: `${short(s.date)} 출석 ${x.recorded.size ? `미기록 ${left}명` : '기록 없음'}`, href: `#att/${s.id}` }); }
+  const sunday = addDays(thisMon, 6); const lastReport = dept => { const r = store.report(lastMon, dept); return r ? r.status : ''; };
+  for (const d of store.depts()) {
+    const noConsent = S.people.filter(p => p.dept_id === d.id && p.status === 'active' && ['child', 'teen'].includes(p.kind) && p.info && !p.info.consent).length;
+    if (noConsent) out.push({ cat: 'consent', level: 3, date: '', deptId: d.id, title: '개인정보 동의 확인', detail: `동의 기록이 없는 학생 ${noConsent}명`, href: '#people' });
+    const mine = S.services.filter(s => s.dept_id === d.id && s.kind === 'regular');
+    const weekly = mine.some(s => !s.cancelled && s.date >= addDays(sunday, -28) && s.date < sunday && new Date(s.date + 'T00:00:00Z').getUTCDay() === 0);
+    if (weekly && !mine.some(s => s.date === sunday)) out.push({ cat: 'schedule', level: 3, date: sunday, deptId: d.id, title: '정기예배 미등록 가능성', detail: `${short(sunday)} 주일 예배가 아직 없어요`, href: '#services' });
+    if (mine.some(s => !s.cancelled && s.date >= lastMon && s.date < thisMon) && lastReport(0) !== 'final' && lastReport(d.id) !== 'final')
+      out.push({ cat: 'report', level: 3, date: lastMon, deptId: d.id, title: '지난주 사역 보고서', detail: lastReport(d.id) || lastReport(0) ? '작성 중 · 확정 전' : '작성 전', href: '#weekrep/last' });
+  }
   return sortWork(out, 'level');
 }
 export function sortWork(list, by, deptOrder = []) {
@@ -132,7 +147,7 @@ export function sortWork(list, by, deptOrder = []) {
 export function deptRows(store, t = store.today(), day = dashWeek(store, 'auto', t).from) {
   const S = store.get(); const week = weekAttendance(store, day, t); const before = weekAttendance(store, addDays(mondayOf(day), -7), t);
   const tasks = openTasks(store, t); const events = ongoingEvents(store, t); const work = workItems(store, t);
-  const upcoming = S.services.filter(s => s.date >= t).sort((a, b) => a.date.localeCompare(b.date) || String(a.time).localeCompare(String(b.time)));
+  const upcoming = S.services.filter(s => s.date >= t && !s.cancelled).sort((a, b) => a.date.localeCompare(b.date) || String(a.time).localeCompare(String(b.time)));
   return store.depts().map(dept => {
     const a = week.get(dept.id); const p = before.get(dept.id);
     const w = work.filter(x => x.deptId === dept.id && x.level <= 3);
@@ -253,12 +268,12 @@ export function weekReport(store, day, t = store.today(), { depts = null } = {})
   const visits = S.visits || []; const members = store.activeMembers(); const mine = id => !depts || !depts.size || depts.has(id);
   const block = (id, name) => {
     const services = S.services.filter(s => s.dept_id === id && s.date >= from && s.date <= to).sort(byDate).map(s => { const x = store.serviceStat(s.id, members); const n = x.recorded.size;
-      return { id: s.id, date: s.date, title: s.title, present: n ? x.present.size : null, absent: n - x.present.size, recorded: n, enrolled: x.enrolled.size, retro: s.retro || null }; });
+      return { id: s.id, date: s.date, title: s.title, cancelled: !!s.cancelled, present: n ? x.present.size : null, absent: n - x.present.size, recorded: n, enrolled: x.enrolled.size, retro: s.retro || null }; });
     const spend = store.transactions({ deptId: id || -1 }).filter(x => x.kind === 'expense' && x.date >= from && x.date <= to);
     const held = started ? S.events.filter(e => e.dept_id === id && e.status !== 'cancelled' && e.start_date <= asOf && e.end_date >= from) : [];
     const check = [];
     if (started) {
-      for (const s of services) { if (s.date > asOf || (s.date === t && !s.recorded)) continue; if (!s.recorded) check.push(`${s.title} 출석 기록 없음`); else if (s.recorded < s.enrolled) check.push(`${s.title} 출석 미기록 ${s.enrolled - s.recorded}명`); }
+      for (const s of services) { if (s.cancelled || s.date > asOf || (s.date === t && !s.recorded)) continue; if (!s.recorded) check.push(`${s.title} 출석 기록 없음`); else if (s.recorded < s.enrolled) check.push(`${s.title} 출석 미기록 ${s.enrolled - s.recorded}명`); }
       for (const k of S.tasks) { const e = events.get(k.event_id); if (!e || e.dept_id !== id || e.status === 'cancelled' || !k.due || k.due > asOf || (k.created_at && k.created_at > to)) continue;
         if (k.status === 'done' && !(k.done_at > asOf)) continue; check.push(`${k.title} (${e.title} · ${k.due < asOf ? '기한 지남' : '마감'} ${short(k.due)})`); }
       for (const v of visits) { if (!v.follow_up || v.follow_up < from || v.follow_up > asOf) continue; const p = S.people.find(x => x.id === v.person_id); if (!p || p.dept_id !== id) continue;
@@ -281,7 +296,7 @@ const short = d => `${Number(d.slice(5, 7))}/${Number(d.slice(8))}`;
 // 보고서의 항목 줄(화면·복사·CSV가 같은 내용을 쓴다)
 export function reportLines(b) {
   return [
-    ['예배·출석', b.services.map(s => `${short(s.date)} ${s.title} ${s.present === null ? '기록 없음' : `출석 ${s.present}·결석 ${s.absent}·미기록 ${s.enrolled - s.recorded} (재적 ${s.enrolled})`}`)],
+    ['예배·출석', b.services.map(s => `${short(s.date)} ${s.title} ${s.cancelled ? '예배 취소' : s.present === null ? '기록 없음' : `출석 ${s.present}·결석 ${s.absent}·미기록 ${s.enrolled - s.recorded} (재적 ${s.enrolled})`}`)],
     ['진행한 행사', b.events],
     ['지출', b.spentCount ? [`${b.spent.toLocaleString('ko-KR')}원 (${b.spentCount}건)`] : []],
     ['완료한 업무', b.done],

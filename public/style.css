@@ -1293,3 +1293,5 @@ dialog:has(.dlg.bulk) { width:min(900px,96vw); } .bulk .bksteps { display:flex; 
 .svst li { display:flex; gap:6px; flex-wrap:wrap; } .svst b.ok { color:var(--good); } .svst b { white-space:nowrap; }
 .atttools { justify-content:center; margin:14px 0; flex-wrap:wrap; gap:8px; }
 @media (max-width:860px) { .att-one { gap:8px; } .att-one p { margin:0; } .att-card { padding:14px; gap:6px; } .att-card .avatar { width:56px; height:56px; font-size:1.4rem; } .att-card h2 { font-size:1.5rem; } .att-nav button { min-height:44px; } }
+.tag.plan { background:#e3ecfa; color:#1d4e89; }
+.repauto { white-space:pre-wrap; font:inherit; max-height:240px; overflow:auto; margin:6px 0 0; }
